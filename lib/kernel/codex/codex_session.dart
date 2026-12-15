@@ -453,6 +453,17 @@ class CodexSession
           _turn ??= (params['turn'] as Map?)?['id'] as String?;
           _first = false;
           if (_stopping) _sendInterrupt();
+        case 'turn/diff/updated':
+          if (_turn != null &&
+              params['turnId'] == _turn &&
+              params['diff'] is String) {
+            _system('open_bao_changes', {
+              'kind': 'cumulative',
+              'threadId': _thread,
+              'turnId': _turn,
+              'diff': params['diff'],
+            });
+          }
         case 'turn/completed':
           if (params['turn'] case final Map turn) {
             if (_turn != null && turn['id'] != _turn) return;

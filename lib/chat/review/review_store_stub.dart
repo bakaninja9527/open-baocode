@@ -10,3 +10,7 @@ Future<int> checkpointsSize() async => 0;
 Future<void> clearCheckpoints() async {}
 
 Future<String?> realPathOf(String path) async => null;
+
+Future<bool> journalLocalPath(String root, String path) async => false;
+
+Future<bool> journalSmallFile(String path) => Future.value(false);

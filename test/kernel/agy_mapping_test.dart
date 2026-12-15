@@ -8,6 +8,19 @@ AcpToolCall call(Map<String, Object?> update) =>
     AcpToolCall('${update['toolCallId'] ?? 'c1'}')..merge(update);
 
 void main() {
+  test('all ACP edit blocks survive a final status update', () {
+    final edits = call({
+      'kind': 'edit',
+      'content': [
+        {'type': 'diff', 'path': 'a', 'oldText': 'a1', 'newText': 'a2'},
+        {'type': 'diff', 'path': 'b', 'oldText': 'b1', 'newText': 'b2'},
+      ],
+    });
+    edits.merge({'status': 'completed', 'content': []});
+    expect(edits.diffs.map((e) => e.path), ['a', 'b']);
+    expect(edits.diff?.oldText, 'a1');
+  });
+
   group('tools as Claude Code\'s', () {
     test('an edit: the lines it changed, numbered as in the file', () {
       final edit = call({

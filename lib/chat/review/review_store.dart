@@ -6,7 +6,10 @@ import 'review_store_stub.dart'
     if (dart.library.io) 'review_store_io.dart'
     as platform;
 
-export 'package:bao_remote/review.dart';
+export 'package:bao_remote/review.dart' hide diffLines, LineHunk, isBinary;
+
+Future<bool> journalLocalPath(String root, String path) =>
+    platform.journalLocalPath(root, path);
 
 /// The store for the files of the project at [root]: its machine's; null
 /// where there is none (the web, or under test). A remote project's is
@@ -35,3 +38,5 @@ Future<int> checkpointsSize() => platform.checkpointsSize();
 /// Deletes this machine's checkpoints, but for those of the conversations
 /// open: the changes the others left can no longer be undone.
 Future<void> clearCheckpoints() => platform.clearCheckpoints();
+
+Future<bool> journalSmallFile(String path) => platform.journalSmallFile(path);

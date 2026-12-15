@@ -25190,6 +25190,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open Antigravity ACP'**
   String get agyOpenAcp;
+
+  /// No description provided for @turnDiff.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn changes'**
+  String get turnDiff;
+
+  /// No description provided for @turnDiffObserved.
+  ///
+  /// In en, this message translates to:
+  /// **'Observed changes'**
+  String get turnDiffObserved;
+
+  /// No description provided for @turnDiffGap.
+  ///
+  /// In en, this message translates to:
+  /// **'Untracked changes between edits'**
+  String get turnDiffGap;
+
+  /// No description provided for @turnDiffConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'Overlapping changes, source uncertain'**
+  String get turnDiffConflict;
+
+  /// No description provided for @turnDiffMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Snapshot unavailable'**
+  String get turnDiffMissing;
+
+  /// No description provided for @turnDiffEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No net change'**
+  String get turnDiffEmpty;
+
+  /// No description provided for @turnDiffPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Some edits may be missing'**
+  String get turnDiffPartial;
+
+  /// No description provided for @turnDiffShell.
+  ///
+  /// In en, this message translates to:
+  /// **'Commands may have changed other files'**
+  String get turnDiffShell;
+
+  /// No description provided for @turnDiffStale.
+  ///
+  /// In en, this message translates to:
+  /// **'Changed again since this turn'**
+  String get turnDiffStale;
+
+  /// No description provided for @turnDiffExcluded.
+  ///
+  /// In en, this message translates to:
+  /// **'Some files were excluded'**
+  String get turnDiffExcluded;
+
+  /// No description provided for @turnDiffCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'Created'**
+  String get turnDiffCreated;
+
+  /// No description provided for @turnDiffDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted'**
+  String get turnDiffDeleted;
+
+  /// No description provided for @turnDiffRecreated.
+  ///
+  /// In en, this message translates to:
+  /// **'Recreated'**
+  String get turnDiffRecreated;
+
+  /// No description provided for @turnDiffRenamed.
+  ///
+  /// In en, this message translates to:
+  /// **'Renamed'**
+  String get turnDiffRenamed;
 }
 
 class _AppLocalizationsDelegate

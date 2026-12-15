@@ -38,3 +38,32 @@ Future<String?> realPathOf(String path) async {
     return null;
   }
 }
+
+/// Do not offer a linked directory's files as project evidence. Missing
+/// components are possible for deletions, including a deleted parent.
+Future<bool> journalLocalPath(String root, String path) async {
+  if (!p.isWithin(root, path)) return false;
+  try {
+    final realRoot = await Directory(root).resolveSymbolicLinks();
+    var at = root;
+    for (final part in p.split(p.relative(path, from: root))) {
+      at = p.join(at, part);
+      final kind = await FileSystemEntity.type(at, followLinks: false);
+      if (kind == FileSystemEntityType.notFound) return true;
+      if (kind == FileSystemEntityType.link) return false;
+      if (kind == FileSystemEntityType.directory) {
+        if (p.equals(at, path)) return false;
+        final resolved = await Directory(at).resolveSymbolicLinks();
+        if (!p.isWithin(realRoot, resolved)) return false;
+      } else if (kind != FileSystemEntityType.file || !p.equals(at, path)) {
+        return false;
+      }
+    }
+    return true;
+  } on FileSystemException {
+    return false;
+  }
+}
+
+Future<bool> journalSmallFile(String path) async =>
+    (await File(path).stat()).size <= 512 * 1024;

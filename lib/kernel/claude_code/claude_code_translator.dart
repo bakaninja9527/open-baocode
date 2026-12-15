@@ -5,6 +5,7 @@ import '../../chat/chat_models.dart';
 import '../../chat/compaction_text.dart';
 import '../../l10n/l10n.dart';
 import '../../swarm/swarm_model.dart';
+import '../change_origin.dart';
 import '../kernel_event.dart';
 import '../kernel_types.dart';
 import '../output_meter.dart';
@@ -94,6 +95,7 @@ class ClaudeTranslator {
 
   /// The turn changes belong to (the user message uuid that began it).
   String? turnId;
+  ChangeOrigin? Function(String tool)? changeOrigin;
 
   String _ownModel(String model) => ownModel?.call(model) ?? model;
 
@@ -2335,7 +2337,8 @@ class ClaudeTranslator {
             FileEdited(
               nextSeq(),
               change,
-              turnId: turnId,
+              turnId: changeOrigin?.call(id)?.turn ?? turnId,
+              origin: changeOrigin?.call(id),
               original: _originalOf(tool),
             ),
           );
@@ -2568,7 +2571,8 @@ class ClaudeTranslator {
         FileEdited(
           nextSeq(),
           FileChange(path: path, added: added, removed: removed),
-          turnId: turnId,
+          turnId: changeOrigin?.call(id)?.turn ?? turnId,
+          origin: changeOrigin?.call(id),
           original: _original(result),
         ),
       );

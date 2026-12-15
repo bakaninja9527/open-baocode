@@ -74,6 +74,24 @@ void main() {
 
   Iterable<RpcMessage> results() => events.where((m) => m['type'] == 'result');
 
+  test('only matching cumulative patches are forwarded, including empty replacements', () async {
+    await initialize();
+    await send('u');
+    server
+      ..send('turn/diff/updated', {'threadId': 'other', 'diff': 'wrong-thread'})
+      ..send('turn/diff/updated', {'turnId': 'other', 'diff': 'wrong-turn'})
+      ..send('turn/diff/updated', {'diff': 'first'})
+      ..send('turn/diff/updated', {'diff': ''})
+      ..complete()
+      ..send('turn/diff/updated', {'diff': 'late'});
+    await pumpEventQueue();
+    final patches = events.where((e) => e['kind'] == 'cumulative').toList();
+    expect(patches.map((e) => e['diff']), ['first', '']);
+    expect(patches.first['threadId'], 't');
+    expect(patches.first['turnId'], server.turn);
+    expect(jsonEncode(store.chain), isNot(contains('open_bao_changes')));
+  });
+
   test('initialize precedes thread, project and bounded prior conversation pass through once', () async {
     await initialize();
     store.append({

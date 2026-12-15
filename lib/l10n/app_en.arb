@@ -9753,5 +9753,19 @@
   "ruleModelDefault": "Model default",
   "agyRetired": "Antigravity · Disabled",
   "agyRetiredHelp": "Direct subscription access is disabled. Your settings are preserved. Sign in through the official CLI, then select an ACP model.",
-  "agyOpenAcp": "Open Antigravity ACP"
+  "agyOpenAcp": "Open Antigravity ACP",
+  "turnDiff": "Turn changes",
+  "turnDiffObserved": "Observed changes",
+  "turnDiffGap": "Untracked changes between edits",
+  "turnDiffConflict": "Overlapping changes, source uncertain",
+  "turnDiffMissing": "Snapshot unavailable",
+  "turnDiffEmpty": "No net change",
+  "turnDiffPartial": "Some edits may be missing",
+  "turnDiffShell": "Commands may have changed other files",
+  "turnDiffStale": "Changed again since this turn",
+  "turnDiffExcluded": "Some files were excluded",
+  "turnDiffCreated": "Created",
+  "turnDiffDeleted": "Deleted",
+  "turnDiffRecreated": "Recreated",
+  "turnDiffRenamed": "Renamed"
 }

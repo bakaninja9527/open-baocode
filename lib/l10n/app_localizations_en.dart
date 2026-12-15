@@ -15523,4 +15523,46 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get agyOpenAcp => 'Open Antigravity ACP';
+
+  @override
+  String get turnDiff => 'Turn changes';
+
+  @override
+  String get turnDiffObserved => 'Observed changes';
+
+  @override
+  String get turnDiffGap => 'Untracked changes between edits';
+
+  @override
+  String get turnDiffConflict => 'Overlapping changes, source uncertain';
+
+  @override
+  String get turnDiffMissing => 'Snapshot unavailable';
+
+  @override
+  String get turnDiffEmpty => 'No net change';
+
+  @override
+  String get turnDiffPartial => 'Some edits may be missing';
+
+  @override
+  String get turnDiffShell => 'Commands may have changed other files';
+
+  @override
+  String get turnDiffStale => 'Changed again since this turn';
+
+  @override
+  String get turnDiffExcluded => 'Some files were excluded';
+
+  @override
+  String get turnDiffCreated => 'Created';
+
+  @override
+  String get turnDiffDeleted => 'Deleted';
+
+  @override
+  String get turnDiffRecreated => 'Recreated';
+
+  @override
+  String get turnDiffRenamed => 'Renamed';
 }

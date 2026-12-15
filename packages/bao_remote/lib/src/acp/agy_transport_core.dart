@@ -3775,6 +3775,27 @@ class AgyTransportCore {
     final isBrainArtifact = _isBrainArtifactPath(targetPath);
     final isPlanArtifact = _isPlanArtifactPath(targetPath);
     final diff = call.edits ? call.acp.diff : null;
+    if (call.edits && !isBrainArtifact && !isPlanArtifact) {
+      _emit({
+        'type': 'system',
+        'subtype': 'open_bao_changes',
+        'kind': 'blocks',
+        'tool_use_id': call.claudeId,
+        'parent_tool_use_id': call.parentToolUseId,
+        'failed': call.acp.failed,
+        'changes': [
+          for (final block in call.acp.diffs)
+            if (!_isBrainArtifactPath(block.path) &&
+                !_isPlanArtifactPath(block.path))
+              {
+                'path': block.path,
+                'oldText': block.oldText,
+                'newText': block.newText,
+              },
+          if (diff == null && targetPath != null) {'path': targetPath},
+        ],
+      });
+    }
     final needPlanText =
         call.edits &&
         !call.acp.failed &&

@@ -75,6 +75,10 @@ jobs:
             test/platform/child_process_registry_test.dart \
             test/diagnostics/{diagnostics_bundle,diagnostics_upload}_test.dart
           flutter test --no-pub test/claude_runtime_test.dart --name 'Settings → Engines'
+      - name: Check per-turn snapshots, background changes and read-only views
+        run: |
+          flutter test --no-pub test/chat/{change_review,change_journal,session_review,turn_diff_dialog}_test.dart \
+            test/kernel/{change_origin,native_codex_session,agy_mapping}_test.dart
       - name: Check chat selection, linked content and recycled editor rows
         run: |
           flutter test --no-pub test/chat/{selection_copy_parity,composer_embeds,chat_find}_test.dart

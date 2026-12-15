@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import '../kernel/agent_kernel.dart';
 import '../models/channel_routing.dart';
 import '../models/engine_route.dart';
+import '../kernel/change_origin.dart';
 import '../kernel/kernel_event.dart';
 import '../kernel/kernel_registry.dart';
 import '../kernel/kernel_types.dart';
@@ -280,17 +281,96 @@ class ChatSession extends ChangeNotifier implements ChatFeed {
     if (!_disposed) notifyListeners();
   }
 
+  void _record(void Function(ChangeReview review) apply) {
+    if (_disposed) return;
+    final active = _review;
+    if (active != null) {
+      active.session = sessionId;
+      apply(active);
+    } else {
+      unawaited(
+        _startReview()?.then((review) {
+          if (!_disposed && review != null) {
+            review.session = sessionId;
+            apply(review);
+          }
+        }),
+      );
+    }
+  }
+
+  String? _startedEditTurn;
   void _reviewEvent(KernelEvent event) {
-    final review = _review;
-    if (review == null) return;
-    review.session = sessionId;
+    _review?.session = sessionId;
     switch (event) {
-      case TurnEnded():
-        unawaited(review.look());
-      case FileEdited(:final change, :final original):
-        review.report(change, original: original);
+      case TurnStarted(
+        :final turnId,
+        :final unprompted,
+        :final continuesTurnId,
+      ):
+        _startedEditTurn = unprompted ? continuesTurnId : turnId;
+      case TurnEnded(:final turnId, :final interrupted):
+        final owner = _startedEditTurn ?? turnId;
+        _startedEditTurn = null;
+        _record(
+          (review) =>
+              unawaited(review.look(turn: owner, interrupted: interrupted)),
+        );
+      case FileEdited(
+        :final change,
+        :final original,
+        :final origin,
+        :final turnId,
+      ):
+        final id = turnId ?? _startedEditTurn;
+        final source = origin ?? (id == null ? null : ChangeOrigin(id));
+        _record(
+          (review) => review.report(change, original: original, origin: source),
+        );
       default:
     }
+  }
+
+  /// Only completed, delivered user messages may be review targets.
+  Map<String, String> get reviewTurns => {
+    for (var i = 0; i < _transcript.length; i++)
+      if (_transcript.itemAt(i) case UserMessageItem(
+        queued: false,
+        retryOnly: false,
+        fromAgent: null,
+        fromSession: null,
+        :final text,
+      ))
+        if (_transcript.idAt(i) case final id?
+            when id != _transcript.activeTurn)
+          id: text,
+  };
+
+  bool hasTurnEvidence(int prompt) {
+    final id = itemIdAt(prompt);
+    return id != null && _activeReview?.journal.containsTurn(id) == true;
+  }
+
+  Future<FrozenChanges> freezeChanges({
+    Set<String>? turns,
+    Set<String>? paths,
+  }) async {
+    final review = await _startReview();
+    if (review == null) {
+      throw const ReviewUnavailable('Change tracking is unavailable here.');
+    }
+    final available = reviewTurns;
+    if (turns != null &&
+        (turns.isEmpty || !turns.every(available.containsKey))) {
+      throw const ReviewUnavailable(
+        'Select completed user turns in this session.',
+      );
+    }
+    return review.freeze(
+      available.keys.where((id) => turns == null || turns.contains(id)),
+      latest: turns == null,
+      paths: paths,
+    );
   }
 
   Timer? _quietTimer;
@@ -1509,16 +1589,7 @@ class ChatSession extends ChangeNotifier implements ChatFeed {
     return review.planRewind(turns);
   }
 
-  /// The user message whose turn the agent's edits are of now: the last
-  /// taken up (one the agent takes up on its own goes with it).
-  String? get _editTurn {
-    for (var i = _transcript.length - 1; i >= 0; i--) {
-      if (_transcript.itemAt(i) case UserMessageItem(queued: false)) {
-        return _transcript.idAt(i);
-      }
-    }
-    return null;
-  }
+  String? get _editTurn => _startedEditTurn ?? _transcript.activeTurn;
 
   void stop() => _kernel.cancel();
 
@@ -1564,7 +1635,7 @@ class ChatSession extends ChangeNotifier implements ChatFeed {
 
 /// What [session]'s agent tells of its edits as it makes them, for the
 /// review of its changes (opened for them, where it was not yet).
-class _ReviewWatch implements EditWatch {
+class _ReviewWatch implements EditWatch, JournalWatch {
   _ReviewWatch(this.session);
 
   final ChatSession session;
@@ -1576,6 +1647,29 @@ class _ReviewWatch implements EditWatch {
   }
 
   @override
+  Future<void> beforeCommand(ChangeOrigin source, String command) async =>
+      (await _review())?.beforeCommand(source, command);
+  @override
+  void command(ChangeOrigin source, String command, String status) =>
+      session._record((review) => review.command(source, command, status));
+
+  @override
+  void nativeChanges(ChangeOrigin source, Map<String, Object?> event) =>
+      session._record((review) => review.nativeChanges(source, event));
+
+  @override
+  Future<void> edit(
+    ChangeOrigin source,
+    String path, {
+    required bool before,
+    bool failed = false,
+  }) async {
+    final review = await _review();
+    if (before) return review?.before(path, origin: source);
+    return review?.after(path, origin: source, failed: failed);
+  }
+
+  @override
   Future<void> beforeEdit(String path) async {
     final turn = session._editTurn;
     return (await _review())?.before(path, turn: turn);
@@ -1583,7 +1677,8 @@ class _ReviewWatch implements EditWatch {
 
   @override
   Future<void> afterEdit(String path) async {
-    final turn = session._editTurn;
-    return (await _review())?.after(path, turn: turn);
+    // The matching pre-write observation owns the turn even if another
+    // message is now running.
+    return (await _review())?.after(path);
   }
 }

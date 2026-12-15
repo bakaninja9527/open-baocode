@@ -15594,4 +15594,46 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get agyOpenAcp => 'Mở Antigravity ACP';
+
+  @override
+  String get turnDiff => 'Thay đổi trong lượt';
+
+  @override
+  String get turnDiffObserved => 'Thay đổi đã quan sát';
+
+  @override
+  String get turnDiffGap => 'Có thay đổi chưa theo dõi giữa các lần sửa';
+
+  @override
+  String get turnDiffConflict => 'Thay đổi chồng chéo, chưa rõ nguồn';
+
+  @override
+  String get turnDiffMissing => 'Thiếu bản chụp';
+
+  @override
+  String get turnDiffEmpty => 'Không còn thay đổi';
+
+  @override
+  String get turnDiffPartial => 'Có thể thiếu một số thay đổi';
+
+  @override
+  String get turnDiffShell => 'Lệnh có thể đã sửa tệp khác';
+
+  @override
+  String get turnDiffStale => 'Đã thay đổi sau lượt này';
+
+  @override
+  String get turnDiffExcluded => 'Đã loại trừ một số tệp';
+
+  @override
+  String get turnDiffCreated => 'Đã tạo';
+
+  @override
+  String get turnDiffDeleted => 'Đã xóa';
+
+  @override
+  String get turnDiffRecreated => 'Đã tạo lại';
+
+  @override
+  String get turnDiffRenamed => 'Đã đổi tên';
 }

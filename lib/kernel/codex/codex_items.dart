@@ -145,7 +145,15 @@ extension _CodexItems on CodexSession {
             'file_path': change['path'],
             'diff': change['diff'] ?? '',
           });
-          if (done) {
+          if (done && _calls.containsKey(key)) {
+            _system('open_bao_changes', {
+              'kind': 'file',
+              'tool_use_id': _calls[key],
+              'threadId': _thread,
+              'turnId': _turn,
+              'failed': failed,
+              'changes': [change],
+            });
             _endTool(
               key,
               '${change['diff'] ?? item['status'] ?? ''}',

@@ -14660,4 +14660,46 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get agyOpenAcp => '打开 Antigravity ACP';
+
+  @override
+  String get turnDiff => '本轮更改';
+
+  @override
+  String get turnDiffObserved => '观察到的更改';
+
+  @override
+  String get turnDiffGap => '两次编辑之间有未追踪的改动';
+
+  @override
+  String get turnDiffConflict => '修改有重叠，来源不确定';
+
+  @override
+  String get turnDiffMissing => '缺少快照';
+
+  @override
+  String get turnDiffEmpty => '没有净变化';
+
+  @override
+  String get turnDiffPartial => '可能有未记录的更改';
+
+  @override
+  String get turnDiffShell => '命令可能改动了其他文件';
+
+  @override
+  String get turnDiffStale => '本轮之后又有改动';
+
+  @override
+  String get turnDiffExcluded => '已排除部分文件';
+
+  @override
+  String get turnDiffCreated => '新建';
+
+  @override
+  String get turnDiffDeleted => '已删除';
+
+  @override
+  String get turnDiffRecreated => '删除后重建';
+
+  @override
+  String get turnDiffRenamed => '重命名';
 }

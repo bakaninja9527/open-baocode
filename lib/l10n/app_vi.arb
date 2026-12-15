@@ -4179,5 +4179,19 @@
   "ruleModelDefault": "Theo mô hình",
   "agyRetired": "Antigravity đã tắt",
   "agyRetiredHelp": "Đã tắt kết nối trực tiếp. Cấu hình cũ được giữ lại. Hãy đăng nhập bằng CLI chính thức rồi chọn mô hình ACP.",
-  "agyOpenAcp": "Mở Antigravity ACP"
+  "agyOpenAcp": "Mở Antigravity ACP",
+  "turnDiff": "Thay đổi trong lượt",
+  "turnDiffObserved": "Thay đổi đã quan sát",
+  "turnDiffGap": "Có thay đổi chưa theo dõi giữa các lần sửa",
+  "turnDiffConflict": "Thay đổi chồng chéo, chưa rõ nguồn",
+  "turnDiffMissing": "Thiếu bản chụp",
+  "turnDiffEmpty": "Không còn thay đổi",
+  "turnDiffPartial": "Có thể thiếu một số thay đổi",
+  "turnDiffShell": "Lệnh có thể đã sửa tệp khác",
+  "turnDiffStale": "Đã thay đổi sau lượt này",
+  "turnDiffExcluded": "Đã loại trừ một số tệp",
+  "turnDiffCreated": "Đã tạo",
+  "turnDiffDeleted": "Đã xóa",
+  "turnDiffRecreated": "Đã tạo lại",
+  "turnDiffRenamed": "Đã đổi tên"
 }

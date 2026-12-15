@@ -43,6 +43,7 @@ import 'composer/composer_draft.dart';
 import 'composer/composer_embeds.dart';
 import 'message_times.dart';
 import 'reply_scroll.dart';
+import 'review/turn_diff_dialog.dart';
 import 'rewind_files_prompt.dart';
 import 'side_panel/file_link_menu.dart';
 import 'side_panel/file_open.dart';
@@ -484,6 +485,14 @@ class _ChatHistoryViewState extends State<ChatHistoryView>
     }
     return TurnFooter(
       answer: words.isEmpty ? null : words.join('\n\n'),
+      onDiff: switch (_feed) {
+        final ChatSession session
+            when message.fromAgent == null &&
+                message.fromSession == null &&
+                session.hasTurnEvidence(prompt) =>
+          () => showTurnDiff(context, session, session.itemIdAt(prompt)!),
+        _ => null,
+      },
       onRetry: _canRetry(prompt, index)
           ? () => unawaited(_retryTurn(prompt))
           : null,

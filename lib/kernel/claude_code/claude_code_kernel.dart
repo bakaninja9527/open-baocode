@@ -42,6 +42,7 @@ import '../antigravity/agy_runtime.dart'
         maskEmail;
 import '../commit_attribution.dart';
 import '../extension_switches.dart';
+import '../change_origin.dart';
 import '../kernel_event.dart';
 import '../kernel_types.dart';
 import '../transcript.dart';
@@ -188,6 +189,7 @@ class ClaudeCodeKernel
             goalSaid: _syncGoal,
             ownModel: _ownModel,
           )
+          ..changeOrigin = _editOrigins.lookup
           ..onForkedCommand = _followForked
           ..onForkedCommandEnded = _forkedEnded;
     _providers.addListener(_providersChanged);
@@ -1381,6 +1383,7 @@ class ClaudeCodeKernel
       );
       transport.close();
     }
+    _editOrigins.reset();
     _transport = null;
     _cliWorking = false;
     _releaseWanted = false;
@@ -1807,6 +1810,7 @@ class ClaudeCodeKernel
     if (turn == null) return;
     final unprompted = _turnUnprompted;
     final continuesTurnId = _turnContinuesId;
+    _editOrigins.closeTurn(continuesTurnId ?? turn, interrupted: interrupted);
     _turn = null;
     _turnUnprompted = false;
     _turnContinuesId = null;
@@ -2674,6 +2678,11 @@ class ClaudeCodeKernel
 
   void _receiveEvent(Map<String, Object?> message) {
     if (_control?.receive(message) ?? false) return;
+    _editOrigins.receive(message);
+    if (message['type'] == 'system' &&
+        message['subtype'] == 'open_bao_changes') {
+      return;
+    }
     _usage?.receive(message);
     if (message['type'] == 'stream_event') {
       final told = _toldContext;
@@ -2905,15 +2914,28 @@ class ClaudeCodeKernel
   @override
   set editWatch(EditWatch? watch) => _editWatch = watch;
   EditWatch? _editWatch;
+  late final _editOrigins = ChangeTracker(
+    turn: () => _turnUnprompted ? _turnContinuesId : _turn,
+    engine: () => effectiveEngine.name,
+    watch: () => switch (_editWatch) {
+      final JournalWatch watch => watch,
+      _ => null,
+    },
+  );
 
   /// The hooks it has the CLI call back, around each edit of the agent's or
   /// a subagent's, for an [EditWatch].
+  static const _beforeShell = 'open-bao-before-command';
   static const _beforeEdit = 'baocode-before-edit';
   static const _afterEdit = 'baocode-after-edit';
   static const _editTools = 'Edit|Write|MultiEdit|NotebookEdit';
 
   static final Map<String, Object?> _editHooks = {
     'PreToolUse': [
+      {
+        'matcher': 'Bash|PowerShell',
+        'hookCallbackIds': [_beforeShell],
+      },
       {
         'matcher': _editTools,
         'hookCallbackIds': [_beforeEdit],
@@ -2943,12 +2965,46 @@ class ClaudeCodeKernel
     final tool = (input?['tool_input'] as Map?)?.cast<String, Object?>();
     final path = tool?['file_path'] ?? tool?['notebook_path'];
     final watch = _editWatch;
+    if (watch is JournalWatch && request['callback_id'] == _beforeShell) {
+      final toolId = request['tool_use_id'] ?? input?['tool_use_id'];
+      if (toolId is String && tool?['command'] is String) {
+        final owner = _editOrigins.source(
+          toolId,
+          parent: input?['parent_tool_use_id'] as String?,
+        );
+        if (owner != null) {
+          try {
+            await (watch as JournalWatch)
+                .beforeCommand(owner, tool!['command'] as String)
+                .timeout(const Duration(seconds: 2));
+          } on Object {
+            // Evidence is best effort. Never change the user's permission decision.
+          }
+        }
+      }
+    }
     // A plan is not a change to review.
     if (watch != null &&
         path is String &&
         path.isNotEmpty &&
         !ClaudeTranslator.isPlanPath(path)) {
+      final toolId = request['tool_use_id'] ?? input?['tool_use_id'];
+      final origin = _editOrigins.source(
+        toolId is String ? toolId : null,
+        parent: input?['parent_tool_use_id'] as String?,
+      );
       final told = switch (request['callback_id']) {
+        _beforeEdit || _afterEdit
+            when origin != null && watch is JournalWatch =>
+          (watch as JournalWatch).edit(
+            origin,
+            path,
+            before: request['callback_id'] == _beforeEdit,
+            failed: const {
+              'PostToolUseFailure',
+              'PermissionDenied',
+            }.contains(input?['hook_event_name']),
+          ),
         _beforeEdit => watch.beforeEdit(path),
         _afterEdit => watch.afterEdit(path),
         _ => null,
