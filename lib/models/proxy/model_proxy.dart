@@ -372,10 +372,7 @@ class ModelProxy {
         body,
         response,
         sessionHeader: request.headers.value(sessionHeaderName),
-        compacting:
-            request.headers.value(UsageHeaders.requestClass) == 'compaction' ||
-            request.headers.value(UsageHeaders.compaction) == 'true' ||
-            request.headers.value(UsageHeaders.compaction) == '1',
+        compacting: isSummaryRequest(body, request.headers.value),
         meter: meter,
         search: search,
         probe: probe,
@@ -513,6 +510,13 @@ class ModelProxy {
         // without replaying encrypted reasoning or starting another 24h job.
         reasoning: thinking && !compacting,
       );
+      if (compacting && provider.protocol == ProviderProtocol.openaiResponses) {
+        // The summary's ceiling was lost in Messages → Responses conversion.
+        // Codex subscription endpoints reject this field.
+        if (body['max_tokens'] case final int limit when limit > 0) {
+          outgoing['max_output_tokens'] = limit;
+        }
+      }
       if (thinking && !compacting) {
         if (isAstraModel(modelId) &&
             effort == 'persistent' &&
@@ -532,6 +536,7 @@ class ModelProxy {
           !body.containsKey('speed')) {
         outgoing['service_tier'] = 'priority';
       }
+      meter?.sentResponses(outgoing);
     }
     if (provider.promptCacheKey) {
       if (promptCacheKey(body, header: sessionHeader) case final key?) {

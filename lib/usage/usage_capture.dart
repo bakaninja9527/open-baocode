@@ -164,6 +164,36 @@ String _textOf(Object? content) => switch (content) {
   _ => '',
 };
 
+/// Protocol changes require a stronger match than the statistics heuristic.
+/// Explicit request classes take precedence. Without gateway headers the
+/// built-in core and CLI both end a tools-free summary request with a
+/// distinctive instruction, never in a tool result.
+bool isSummaryRequest(
+  Map<String, Object?> body,
+  String? Function(String) header,
+) {
+  final kind = UsageClass.parse(header(UsageHeaders.requestClass));
+  if (kind != null) return kind == UsageClass.compaction;
+  final flag = header(UsageHeaders.compaction)?.trim().toLowerCase();
+  if (flag != null) return const {'true', '1', 'auto', 'manual'}.contains(flag);
+  if (body['tools'] case final List tools when tools.isNotEmpty) return false;
+  final messages = body['messages'];
+  if (messages is! List || messages.isEmpty) return false;
+  if (messages.last case {'role': 'user', 'content': final content}) {
+    final text = switch (content) {
+      final String s => s,
+      [..., {'type': 'text', 'text': final String s}] => s,
+      _ => '',
+    };
+    final last = text.trimLeft();
+    return last.startsWith(_compactionMarks.first) ||
+        last.startsWith(
+          'The conversation above is about to be cleared, and the work will go on from a summary of it alone.',
+        );
+  }
+  return false;
+}
+
 /// "Read=120;Bash=3400", as Claude Code sends the calls' times, each name
 /// percent-encoded.
 Map<String, int> parseToolDurations(String? header) {
@@ -567,6 +597,35 @@ class UsageMeter {
   var _reasoning = 0;
   var _responseBytes = 0;
   String? _serviceTier;
+  bool? _requestedPriority;
+
+  /// A caller's explicit speed may override the model suffix. Record the
+  /// request as translated, independently of what the service delivers.
+  void sentResponses(Map<String, Object?> request) {
+    _requestedPriority = request['service_tier'] == 'priority';
+  }
+
+  /// A created event can say "auto" even when the response was ultimately
+  /// served at priority or default. Never read tier names out of tool output.
+  void _readTier(String line) {
+    final Object? event;
+    try {
+      event = jsonDecode(line.startsWith('data:') ? line.substring(5) : line);
+    } on FormatException {
+      return;
+    }
+    if (event is! Map) return;
+    final payload = switch (event['type']) {
+      'response.completed' || 'response.incomplete' => event['response'],
+      null => event, // A full response or a Chat Completions chunk.
+      _ => null,
+    };
+    if (payload case {'service_tier': final String tier}
+        when RegExp(r'^[A-Za-z_-]{1,64}$').hasMatch(tier)) {
+      _serviceTier = tier;
+    }
+  }
+
   String? _geo;
   final Map<String, int> _toolCalls = {};
 
@@ -670,11 +729,7 @@ class UsageMeter {
         if (tokens > _reasoning) _reasoning = tokens;
       }
     }
-    if (line.contains('"service_tier"')) {
-      final match = RegExp(r'"service_tier"\s*:\s*"([A-Za-z_-]+)"')
-          .firstMatch(line);
-      if (match != null) _serviceTier = match.group(1);
-    }
+    if (line.contains('"service_tier"')) _readTier(line);
     if (line.contains('web_search_call')) {
       if (line.contains('"response.output_item.done"')) {
         _searchesDone++;
@@ -811,7 +866,7 @@ class UsageMeter {
       model: model,
       upstreamModel: _upstreamModel == model ? null : _upstreamModel,
       effort: effort,
-      fast: fast,
+      fast: _requestedPriority ?? fast,
       serviceTier: _serviceTier,
       geo: _geo,
       serverTools: _serverToolsRun,

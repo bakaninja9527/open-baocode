@@ -13928,6 +13928,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ustatFieldModel => 'Model';
 
   @override
+  String get ustatFastRequested => 'Fast requested';
+
+  @override
+  String ustatTierReturned(String tier) {
+    return 'Returned tier $tier';
+  }
+
+  @override
+  String get ustatTierUnknown => 'No tier reported';
+
+  @override
   String get ustatFieldEffort => 'Effort';
 
   @override

@@ -22689,6 +22689,24 @@ abstract class AppLocalizations {
   /// **'Model'**
   String get ustatFieldModel;
 
+  /// No description provided for @ustatFastRequested.
+  ///
+  /// In en, this message translates to:
+  /// **'Fast requested'**
+  String get ustatFastRequested;
+
+  /// No description provided for @ustatTierReturned.
+  ///
+  /// In en, this message translates to:
+  /// **'Returned tier {tier}'**
+  String ustatTierReturned(String tier);
+
+  /// No description provided for @ustatTierUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'No tier reported'**
+  String get ustatTierUnknown;
+
   /// No description provided for @ustatFieldEffort.
   ///
   /// In en, this message translates to:

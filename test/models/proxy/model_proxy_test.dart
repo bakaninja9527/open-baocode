@@ -514,6 +514,55 @@ void main() {
       );
     }
 
+    for (final kind in ['compact', 'compaction', 'inferred', 'main']) {
+      test(
+        'Responses summary requests honor the output ceiling ($kind)',
+        () async {
+          provider = provider.copyWith(
+            protocol: ProviderProtocol.openaiResponses,
+          );
+          upstream.reply = (_) => (200, const []);
+          await post(
+            await messages(),
+            {
+              'model': 'gpt-6.3-astra(persistent)',
+              'stream': true,
+              'max_tokens': 4096,
+              'messages': [
+                {'role': 'user', 'content': 'initial'},
+                {'role': 'assistant', 'content': 'answer'},
+                {
+                  'role': 'user',
+                  'content': [
+                    {
+                      'type': 'text',
+                      'text': 'Your task is to create a detailed summary of the conversation so far.',
+                    },
+                  ],
+                },
+              ],
+            },
+            headers: {
+              'authorization': 'Bearer tok',
+              if (kind != 'inferred') 'x-claude-code-request-class': kind,
+            },
+          );
+          final sent = upstream.requests.single.body! as Map;
+          if (kind == 'main') {
+            expect(sent['reasoning'], contains('experimental'));
+            expect(sent['tools'], [
+              {'type': 'clock'},
+            ]);
+          } else {
+            expect(sent['max_output_tokens'], 4096);
+            expect(sent, isNot(contains('reasoning')));
+            expect(sent, isNot(contains('tools')));
+            expect(jsonEncode(sent['input']), contains('answer'));
+          }
+        },
+      );
+    }
+
     for (final explicit in <Map<String, Object?>>[
       {'speed': 'fast'},
       {'service_tier': 'fast'},

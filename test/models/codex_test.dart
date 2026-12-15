@@ -217,6 +217,48 @@ void main() {
   });
 
   group('quota', () {
+    test(
+      'the plan flag cannot make a partial week block the next five-hour reset',
+      () {
+        final short = now.add(const Duration(minutes: 10));
+        final long = now.add(const Duration(days: 2));
+        CodexUsage usage({
+          Object balance = '1.25',
+          num weekly = 42,
+          num seconds = 18000,
+        }) => CodexUsage.fromJson({
+          'rate_limit': {
+            'allowed': false,
+            'limit_reached': true,
+            'primary_window': {
+              'used_percent': 100,
+              'limit_window_seconds': seconds,
+              'reset_after_seconds': 600,
+            },
+            'secondary_window': {
+              'used_percent': weekly,
+              'limit_window_seconds': 604800,
+              'reset_after_seconds': 172800,
+            },
+          },
+          'credits': {'has_credits': true, 'balance': balance},
+        }, now);
+        expect(usage().requestLimit(useFiveHourCredits: false), short);
+        expect(usage().requestLimit(useFiveHourCredits: true), isNull);
+        expect(usage(weekly: 100).requestLimit(useFiveHourCredits: true), long);
+        expect(
+          usage(seconds: 3600).requestLimit(useFiveHourCredits: true),
+          short,
+        );
+        for (final balance in [0, -1, 'NaN', 'Infinity', 'unknown']) {
+          expect(
+            usage(balance: balance).requestLimit(useFiveHourCredits: true),
+            short,
+          );
+        }
+      },
+    );
+
     test('as /wham/usage answers', () {
       final usage = CodexUsage.fromJson({
         'plan_type': 'pro',
@@ -964,7 +1006,7 @@ void main() {
                     'reset_after_seconds': 86400,
                   },
                 },
-                'credits': {'has_credits': true, 'balance': '58069.73'},
+                'credits': {'has_credits': true, 'balance': '12.50'},
               }),
             ],
           );

@@ -13997,6 +13997,17 @@ class AppLocalizationsVi extends AppLocalizations {
   String get ustatFieldModel => 'Người mẫu';
 
   @override
+  String get ustatFastRequested => 'Đã yêu cầu Fast';
+
+  @override
+  String ustatTierReturned(String tier) {
+    return 'Mức thực tế $tier';
+  }
+
+  @override
+  String get ustatTierUnknown => 'Máy chủ không báo mức dịch vụ';
+
+  @override
   String get ustatFieldEffort => 'Cố gắng';
 
   @override

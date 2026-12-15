@@ -13212,6 +13212,17 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ustatFieldModel => '模型';
 
   @override
+  String get ustatFastRequested => '已请求 Fast';
+
+  @override
+  String ustatTierReturned(String tier) {
+    return '实际档位 $tier';
+  }
+
+  @override
+  String get ustatTierUnknown => '服务端未返回档位';
+
+  @override
   String get ustatFieldEffort => '推理强度';
 
   @override
