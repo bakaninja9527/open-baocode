@@ -46,6 +46,7 @@ import 'claude_settings_guard_dialog.dart';
 import 'codex_import_dialog.dart';
 import 'model_dialogs.dart';
 import 'global_rules_group.dart';
+import 'model_channels_group.dart';
 import 'settings_dropdown.dart';
 import 'settings_widgets.dart';
 import '../../ide/ide_back_button.dart';
@@ -184,6 +185,7 @@ class _ModelsSettingsPageState extends State<ModelsSettingsPage> {
       ),
     );
   }
+
   @override
   void dispose() {
     ModelsSettingsPage.reveal.removeListener(_reveal);
@@ -396,6 +398,7 @@ class _ModelsSettingsPageState extends State<ModelsSettingsPage> {
           ],
         ),
         if (!kIsWeb) GlobalRulesGroup(store: _providers),
+        if (!kIsWeb) ModelChannelsGroup(store: _providers),
         SettingsGroup(
           title: l10n.modelsProviders,
           children: [
@@ -1450,6 +1453,14 @@ class _ProviderSettingsPageState extends State<ProviderSettingsPage> {
         ],
         if (!kIsWeb) ...[
           const SizedBox(height: 16),
+          if (provider.protocol != ProviderProtocol.agy) ...[
+            ModelChannelsGroup(
+              key: ValueKey('channels-${provider.id}'),
+              store: _providers,
+              provider: provider,
+            ),
+            const SizedBox(height: 16),
+          ],
           GlobalRulesGroup(
             key: ValueKey('rules-${provider.id}'),
             store: _providers,

@@ -92,67 +92,14 @@ class _GlobalRulesGroupState extends State<GlobalRulesGroup> {
     String? suggestion,
     String? inherited,
   }) {
-    final l = context.l10n;
-    final path = widget.store.globalRules[key] ?? '';
-    final detected =
-        widget.store.autoRules && suggestion != null && path.isEmpty
-        ? GlobalRules.automatic(key)
-        : '';
-    final effective = path.isNotEmpty ? path : inherited ?? detected;
-    return SettingsRow(
+    return RuleFileEditor(
       key: ValueKey(key),
+      store: widget.store,
+      target: key,
       label: label,
-      description: path.isNotEmpty
-          ? path
-          : detected.isNotEmpty
-          ? '${l.ruleAuto} · $detected'
-          : inherited != null && inherited.isNotEmpty
-          ? '${l.ruleInherited} · $inherited'
-          : l.ruleUnconfigured,
-      below: [
-        LayoutBuilder(
-          builder: (context, box) => SettingsTextField(
-            key: ValueKey((key, path)),
-            value: path,
-            semanticLabel: label,
-            hint: detected.isNotEmpty
-                ? detected
-                : suggestion ?? inherited ?? l.rulePathHint,
-            width: box.maxWidth,
-            onSubmitted: (value) => unawaited(save(key, value)),
-          ),
-        ),
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: [
-            IdeButton(
-              label: l.ruleBrowse,
-              secondary: true,
-              onPressed: () async {
-                final paths = await WindowControls.pickOpenFiles(
-                  multiple: false,
-                );
-                if (mounted && paths.isNotEmpty) await save(key, paths.first);
-              },
-            ),
-            if (suggestion != null && suggestion != path && detected.isEmpty)
-              IdeButton(
-                label: l.ruleSuggested,
-                secondary: true,
-                onPressed: () => unawaited(save(key, suggestion)),
-              ),
-            if (path.isNotEmpty)
-              IdeButton(
-                label: l.ruleClear,
-                secondary: true,
-                onPressed: () => unawaited(save(key, '')),
-              ),
-          ],
-        ),
-        if (effective.isNotEmpty)
-          _RuleStatus(key: ValueKey(effective), path: effective),
-      ],
+      save: save,
+      inherited: inherited,
+      suggestion: suggestion,
     );
   }
 
@@ -299,6 +246,95 @@ class _GlobalRulesGroupState extends State<GlobalRulesGroup> {
                 ],
               ],
             ],
+    );
+  }
+}
+
+/// A single path to an original file. Family, provider, model and shared
+/// channel rules all validate and preview the same way.
+class RuleFileEditor extends StatelessWidget {
+  const RuleFileEditor({
+    super.key,
+    required this.store,
+    required this.target,
+    required this.label,
+    required this.save,
+    this.inherited,
+    this.suggestion,
+  });
+  final ModelProviders store;
+  final String target;
+  final String label;
+  final Future<void> Function(String, String) save;
+  final String? inherited;
+  final String? suggestion;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final inherited = this.inherited;
+    final suggestion = this.suggestion;
+    final path = store.globalRules[target] ?? '';
+    final detected = store.autoRules && suggestion != null && path.isEmpty
+        ? GlobalRules.automatic(target)
+        : '';
+    final effective = path.isNotEmpty ? path : inherited ?? detected;
+    return SettingsRow(
+      key: ValueKey(target),
+      label: label,
+      description: path.isNotEmpty
+          ? path
+          : detected.isNotEmpty
+          ? '${l.ruleAuto} · $detected'
+          : inherited != null && inherited.isNotEmpty
+          ? '${l.ruleInherited} · $inherited'
+          : l.ruleUnconfigured,
+      below: [
+        LayoutBuilder(
+          builder: (context, box) => SettingsTextField(
+            key: ValueKey((target, path)),
+            value: path,
+            semanticLabel: label,
+            hint: detected.isNotEmpty
+                ? detected
+                : suggestion ?? inherited ?? l.rulePathHint,
+            width: box.maxWidth,
+            onSubmitted: (value) => unawaited(save(target, value)),
+          ),
+        ),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            IdeButton(
+              label: l.ruleBrowse,
+              secondary: true,
+              onPressed: () async {
+                final paths = await WindowControls.pickOpenFiles(
+                  multiple: false,
+                );
+                if (context.mounted && paths.isNotEmpty) {
+                  await save(target, paths.first);
+                }
+              },
+            ),
+            if (suggestion != null && suggestion != path && detected.isEmpty)
+              IdeButton(
+                label: l.ruleSuggested,
+                secondary: true,
+                onPressed: () => unawaited(save(target, suggestion)),
+              ),
+            if (path.isNotEmpty)
+              IdeButton(
+                label: l.ruleClear,
+                secondary: true,
+                onPressed: () => unawaited(save(target, '')),
+              ),
+          ],
+        ),
+        if (effective.isNotEmpty)
+          _RuleStatus(key: ValueKey(effective), path: effective),
+      ],
     );
   }
 }

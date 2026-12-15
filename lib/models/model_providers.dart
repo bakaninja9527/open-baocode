@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../kernel/claude_code/claude_core_setting.dart';
 import '../settings/user_settings.dart';
+import 'channel_routing.dart';
 import 'engine_route.dart';
 import 'global_rules.dart';
 import 'model_provider.dart';
@@ -61,6 +62,55 @@ class ModelProviders extends ChangeNotifier {
 
   /// The app's; main() points it at settings.json.
   static ModelProviders current = ModelProviders.memory();
+
+  ChannelCatalog? _channelCache;
+  ChannelCatalog get channels =>
+      _channelCache ??= ChannelCatalog(providers, _read(ChannelCatalog.key));
+
+  Future<void> setChannelRule(String key, ChannelRule rule) async {
+    final next = ChannelCatalog(providers, _read(ChannelCatalog.key));
+    if (rule.toJson().isEmpty) {
+      next.rules.remove(key);
+    } else {
+      next.rules[key] = rule;
+    }
+    await _write(ChannelCatalog.key, next.enabled ? next.toJson() : null);
+  }
+
+  Future<void> setGroupAutomatically(bool enabled) async {
+    final next = ChannelCatalog(providers, _read(ChannelCatalog.key))
+      ..automatic = enabled;
+    await _write(ChannelCatalog.key, next.enabled ? next.toJson() : null);
+  }
+
+  Set<String> get privateProjects =>
+      switch (_read(ChannelCatalog.projectsKey)) {
+        final List paths =>
+          paths
+              .whereType<String>()
+              .map(ChannelCatalog.normalize)
+              .where((path) => path.isNotEmpty)
+              .toSet(),
+        _ => {},
+      };
+
+  bool projectRestricted(String path) =>
+      privateProjects.any((project) => ChannelCatalog.covers(project, path));
+
+  Future<void> setProjectRestricted(String path, bool value) async {
+    final normalized = ChannelCatalog.normalize(path);
+    if (normalized.isEmpty) throw ArgumentError('Missing project path');
+    final paths = privateProjects;
+    if (value) {
+      paths.add(normalized);
+    } else {
+      paths.remove(normalized);
+    }
+    await _write(
+      ChannelCatalog.projectsKey,
+      paths.isEmpty ? null : paths.toList(),
+    );
+  }
 
   static const enginesKey = 'models.engines';
   static const codexPathKey = 'models.codexExecutable';
@@ -172,6 +222,7 @@ class ModelProviders extends ChangeNotifier {
   bool? _orderedOverride;
 
   void _changed() {
+    _channelCache = null;
     _cache = null;
     notifyListeners();
   }
@@ -186,7 +237,7 @@ class ModelProviders extends ChangeNotifier {
   ];
 
   /// Whether the user has ordered [providers] themselves: Settings → Models
-  /// then keeps this order instead of leading with magpie or a featured site.
+  /// keeps the order across restarts.
   bool get providersOrdered =>
       _orderedOverride ?? (_read(providersOrderedKey) == true);
 
@@ -381,6 +432,7 @@ class ModelProviders extends ChangeNotifier {
         Iterable<int>.generate(current.length)
             .every((i) => ordered[i].id == current[i].id);
     if (unchanged) return;
+    _channelCache = null;
     _cache = ordered;
     _orderedOverride = true;
     notifyListeners();
@@ -452,6 +504,20 @@ class ModelProviders extends ChangeNotifier {
     if (parseModelRef(imageModel)?.provider == id) {
       await setImageModel(null);
     }
+    final current = channels;
+    if (current.rules.keys.any(
+      (key) =>
+          key == ChannelRule.providerKey(id) ||
+          parseModelRef(key)?.provider == id,
+    )) {
+      final next = ChannelCatalog(providers, _read(ChannelCatalog.key));
+      next.rules.removeWhere(
+        (key, _) =>
+            key == ChannelRule.providerKey(id) ||
+            parseModelRef(key)?.provider == id,
+      );
+      await _write(ChannelCatalog.key, next.enabled ? next.toJson() : null);
+    }
     _errors.remove(id);
     try {
       await secrets.delete(ModelProvider.keyRefFor(id));
@@ -464,6 +530,7 @@ class ModelProviders extends ChangeNotifier {
   }
 
   Future<void> _writeProviders(List<ModelProvider> list) async {
+    _channelCache = null;
     _cache = list;
     notifyListeners();
     await _write(providersKey, [

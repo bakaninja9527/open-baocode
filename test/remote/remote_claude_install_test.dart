@@ -9,7 +9,7 @@ import 'package:bao_remote/client.dart';
 import 'package:bao_remote/local.dart'
     show ClaudeEnvironment, CliLocator, ManagedClaude;
 import 'package:baocode/kernel/claude_code/claude_code_transport.dart';
-import 'package:baocode/kernel/claude_code/claude_core_setting.dart';
+import 'package:baocode/remote/remote_host_settings.dart';
 import 'package:baocode/l10n/l10n.dart';
 import 'package:baocode/remote/remote_binaries.dart';
 import 'package:baocode/remote/remote_claude.dart';
@@ -40,8 +40,13 @@ void main() {
 
   setUp(() async {
     // The CLI's install: the CLI asked for.
-    ClaudeCore.current = () => ClaudeCore.cli;
-    addTearDown(() => ClaudeCore.current = () => ClaudeCore.fallback);
+    final previousSettings = RemoteHostSettings.instance;
+    final settings = RemoteHostSettings.instance = RemoteHostSettings();
+    settings.setCore('dev', SshCore.cli);
+    addTearDown(() {
+      RemoteHostSettings.instance = previousSettings;
+      settings.dispose();
+    });
     // flutter_test answers every HttpClient request with a 400.
     HttpOverrides.global = null;
     dataDir = Directory.systemTemp.createTempSync('baocode-install-data-');

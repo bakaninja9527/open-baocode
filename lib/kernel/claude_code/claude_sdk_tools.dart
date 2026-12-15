@@ -23,12 +23,16 @@ class ClaudeSdkCall {
   const ClaudeSdkCall({
     required this.cwd,
     this.sessionId,
+    this.restricted = false,
     this.cancelled,
     this.toolUseId,
     this.ask,
   });
 
   final String cwd;
+
+  /// The effective privacy boundary of the caller, including its project.
+  final bool restricted;
 
   /// Asks the user, on the agent's conversation: its id is the kernel's
   /// to give (the request's own is not kept). None where the kernel cannot.
@@ -272,6 +276,7 @@ abstract final class ClaudeSdkTools {
             ClaudeSdkCall(
               cwd: call.cwd,
               sessionId: call.sessionId,
+              restricted: call.restricted,
               cancelled: cancel.future,
               ask: call.ask,
               toolUseId: switch (params['_meta']) {

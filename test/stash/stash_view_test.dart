@@ -496,6 +496,7 @@ void main() {
       'what its agent said on hover; the detail lists them all, a click away', (
     tester,
   ) async {
+    await models.setAutoRules(false);
     // Its agents' kernels started in the test's time.
     controller.dispose();
     controller = StashController(

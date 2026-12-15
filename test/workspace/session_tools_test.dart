@@ -3,6 +3,8 @@ import 'dart:convert';
 
 import 'package:bao_agent/bao_agent.dart' show SessionStore;
 import 'package:baocode/kernel/codex/codex_session.dart';
+import 'package:baocode/models/channel_routing.dart';
+import 'package:baocode/models/model_runtime.dart';
 import 'package:baocode/models/engine_route.dart';
 import 'package:baocode/models/model_provider.dart';
 import 'package:baocode/models/model_providers.dart';
@@ -297,6 +299,75 @@ void main() {
     });
     return native = FakeCodexServer();
   }
+
+  test(
+    'session tools isolate lists, messages, tasks and late reports',
+    () async {
+      final overrides = HttpOverrides.current;
+      HttpOverrides.global = null;
+      addTearDown(() async {
+        await stopModelProxy();
+        HttpOverrides.global = overrides;
+      });
+      final server = await withNative();
+      final providers = ModelProviders.current;
+      await providers.setChannelRule(
+        'provider:relay',
+        ChannelRule(
+          trust: ChannelRule.fingerprint(providers.provider('relay')!),
+        ),
+      );
+      final shared = await lead();
+      final boss = await lead();
+      boss.session.channels!.setRestricted(true);
+      expect(workspace.isRestricted(boss), isTrue);
+      expect(workspace.isRestricted(shared), isFalse);
+      expect(
+        await call('session_list', {}, from: shared.id),
+        isNot(contains(boss.id)),
+      );
+      expect(
+        await call('session_list', {}, from: boss.id),
+        isNot(contains(shared.id)),
+      );
+      for (final tool in [
+        'session_read',
+        'session_wait',
+        'session_send',
+        'session_changes',
+      ]) {
+        final answer = await call(tool, {
+          'session': shared.id,
+          if (tool == 'session_send') 'text': 'private-code',
+        }, from: boss.id);
+        expect(answer, contains('restricted and shared'));
+      }
+      expect(fromAgents(shared), isEmpty);
+      server.onTurn = (s) {
+        s.text('private-result');
+      };
+      final answer = await call('session_new', {
+        'model': '@relay/gpt-6.3-astra',
+        'engine': 'codex',
+        'text': 'private-code',
+      }, from: boss.id);
+      expect(answer, startsWith('Started:'));
+      final child = started(answer);
+      expect(child.session.channels!.restricted, isTrue);
+      await until(() => server.starts.isNotEmpty);
+      expect(launches.last.channelScope!.restricted(), isTrue);
+      expect(
+        await call('session_read', {'session': child.id}, from: shared.id),
+        contains('restricted and shared'),
+      );
+      boss.session.channels!.setRestricted(false);
+      server.complete();
+      await until(() => !child.session.isStreaming);
+      await pumpEventQueue();
+      expect(fromAgents(boss), isEmpty);
+      expect(fromAgents(shared), isEmpty);
+    },
+  );
 
   for (final fail in [false, true]) {
     test(

@@ -1,0 +1,518 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:baocode/models/channel_routing.dart';
+import 'package:baocode/models/model_provider.dart';
+import 'package:baocode/models/model_providers.dart';
+import 'package:baocode/models/proxy/model_proxy.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+const _secret = 'private-project-contents';
+const _template = 'shared-local-template';
+const _model = 'gpt-6.3-astra';
+
+void main() {
+  late ModelProviders providers;
+  late ModelProxy proxy;
+  late HttpServer server;
+  late List<String> hits;
+  late List<Map<String, dynamic>> bodies;
+  late List<String?> keys;
+  late Map<String, FutureOr<void> Function(HttpResponse)> replies;
+  late String base;
+  late String origin;
+  late bool restricted;
+  late List<String> selected;
+
+  Future<void> add(
+    String id, {
+    int priority = 100,
+    bool trusted = false,
+    double? cost,
+    bool preset = false,
+    String? model,
+    String? alias = 'Astra',
+    ProviderProtocol protocol = ProviderProtocol.anthropic,
+  }) async {
+    final provider = ModelProvider(
+      id: id,
+      name: id,
+      protocol: protocol,
+      baseUrl: '$base/$id/v1',
+      models: [ProviderModel(id: model ?? '$id/$_model')],
+    );
+    await providers.save(provider);
+    await providers.setChannelRule(
+      ChannelRule.providerKey(id),
+      ChannelRule(
+        priority: priority,
+        cost: cost,
+        preset: preset,
+        trust: trusted ? ChannelRule.fingerprint(provider) : null,
+      ),
+    );
+    if (alias != null) {
+      await providers.setChannelRule(
+        modelRef(id, provider.models.single.id),
+        ChannelRule(alias: alias),
+      );
+    }
+  }
+
+  ChannelScope scope({String? pin, int ms = 1500, bool? private}) =>
+      ChannelScope(
+        origin: origin,
+        catalog: () => providers.channels,
+        pin: pin,
+        restricted: () => private ?? restricted,
+        template: _template,
+        onSelected: (c) => selected.add(c.provider.id),
+        firstResponseTimeout: Duration(milliseconds: ms),
+      );
+
+  Future<(int, String)> ask(
+    ChannelScope current, {
+    String? model,
+    bool native = false,
+    String? credential,
+    String? path,
+    bool stream = false,
+    String? system,
+  }) async {
+    final baseRef = parseModelRef(origin)!;
+    final endpoint = native
+        ? await proxy.openCodexEndpoint(
+            (
+              providerId: baseRef.provider,
+              modelId: baseRef.model,
+              fast: true,
+              effort: null,
+            ),
+            'test-session',
+            scope: current,
+          )
+        : null;
+    final messages = native
+        ? null
+        : await proxy.channelEndpoint(baseRef.provider, current);
+    final client = HttpClient()..findProxy = (_) => 'DIRECT';
+    try {
+      final req = await client.postUrl(
+        Uri.parse(
+          path ??
+              (native
+                  ? '${endpoint!.baseUrl}/responses'
+                  : '${messages!.baseUrl}/v1/messages'),
+        ),
+      );
+      req.headers
+        ..set(
+          'Authorization',
+          'Bearer ${credential ?? endpoint?.token ?? messages!.token}',
+        )
+        ..contentType = ContentType.json;
+      req.write(
+        jsonEncode({
+          'model': model ?? baseRef.model,
+          'stream': native || stream,
+          if (native) ...{
+            'instructions': system ?? 'engine rules',
+            'input': [
+              {'role': 'user', 'content': _secret},
+            ],
+          } else ...{
+            'system': [
+              {'type': 'text', 'text': system ?? 'project rules'},
+            ],
+            'messages': [
+              {'role': 'user', 'content': _secret},
+            ],
+          },
+        }),
+      );
+      final response = await req.close().timeout(const Duration(seconds: 6));
+      return (response.statusCode, await utf8.decodeStream(response));
+    } finally {
+      endpoint?.close();
+      client.close(force: true);
+    }
+  }
+
+  void failure(String id, int status, {String reason = 'unavailable'}) {
+    replies[id] = (r) {
+      r.statusCode = status;
+      r.write(
+        jsonEncode({
+          'error': {'message': reason},
+        }),
+      );
+    };
+  }
+
+  setUp(() async {
+    final previous = HttpOverrides.current;
+    HttpOverrides.global = null;
+    addTearDown(() => HttpOverrides.global = previous);
+    hits = [];
+    bodies = [];
+    keys = [];
+    replies = {};
+    selected = [];
+    restricted = false;
+    providers = ModelProviders.memory();
+    server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    base = 'http://127.0.0.1:${server.port}';
+    origin = modelRef('a', 'a/$_model');
+    server.listen((request) async {
+      final id = request.uri.pathSegments.first;
+      final body =
+          jsonDecode(await utf8.decodeStream(request)) as Map<String, dynamic>;
+      hits.add(id);
+      bodies.add(body);
+      keys.add(
+        request.headers.value('authorization') ??
+            request.headers.value('x-api-key'),
+      );
+      final response = request.response;
+      try {
+        if (replies[id] case final reply?) {
+          await reply(response);
+        } else if (request.uri.path.endsWith('/responses')) {
+          response.headers.contentType = ContentType('text', 'event-stream');
+          response.write(
+            'data: {"type":"response.completed","response":{"output":[]}}\n\n',
+          );
+        } else {
+          response.headers.contentType = ContentType.json;
+          response.write(
+            '{"type":"message","role":"assistant","content":[{"type":"text","text":"hello"}]}',
+          );
+        }
+        await response.close();
+      } on SocketException {
+        // An expired deadline closes the previous attempt.
+      } on HttpException {
+        // Client closed by test.
+      }
+    });
+    proxy = ModelProxy(
+      provider: providers.provider,
+      key: (id) async => 'key-$id',
+    );
+  });
+  tearDown(() async {
+    await proxy.close();
+    await server.close(force: true);
+    providers.dispose();
+  });
+
+  test('automatic mapping is opt-in and preserves model variants', () async {
+    await add('a', alias: null);
+    await add('b', alias: null, model: 'other/GPT-6.3-Astra-2026-12-01');
+    await add('c', alias: null, model: 'gpt-6.3-astra-mini');
+    expect(providers.channels.candidates(origin), hasLength(1));
+    await providers.setGroupAutomatically(true);
+    expect(providers.channels.candidates(origin), hasLength(2));
+    expect(
+      ChannelCatalog.suggest('org/claude-opus-4-6-20260102'),
+      'Claude-opus-4-6',
+    );
+    expect(ChannelCatalog.suggest('my-custom-router'), isEmpty);
+    expect(
+      ChannelCatalog.suggest('deepseek-v4.1-flash'),
+      'DeepSeek-v4.1-flash',
+    );
+    await providers.setChannelRule(origin, const ChannelRule(separate: true));
+    expect(providers.channels.candidates(origin), hasLength(1));
+  });
+
+  test(
+    'explicit priority, relative cost, deterministic tie-breaking and cooldown',
+    () async {
+      await add('a', priority: 5, cost: 1);
+      await add('b', priority: 4, cost: 8);
+      await add('c', priority: 4, cost: 3);
+      failure('c', 429);
+      expect((await ask(scope())).$1, 200);
+      expect(hits, ['c', 'b']);
+      expect((await ask(scope())).$1, 200);
+      expect(hits, ['c', 'b', 'b']);
+      expect(selected, ['b', 'b']);
+      expect(keys.first, contains('key-c'));
+      expect(keys.last, contains('key-b'));
+    },
+  );
+
+  test(
+    'preset → raw → raw uses fresh headers/model and one template per attempt',
+    () async {
+      await add('a', preset: true);
+      await add('b');
+      await add('c');
+      failure('a', 429);
+      failure('b', 503);
+      final result = await ask(scope());
+      expect(result.$1, 200);
+      expect(hits, ['a', 'b', 'c']);
+      expect(bodies.map((body) => body['model']), [
+        'a/$_model',
+        'b/$_model',
+        'c/$_model',
+      ]);
+      expect(
+        bodies.map((body) => _template.allMatches(jsonEncode(body)).length),
+        [0, 1, 1],
+      );
+      for (final body in bodies) {
+        expect(jsonEncode(body), contains('project rules'));
+        expect(jsonEncode(body), contains(_secret));
+      }
+      expect(selected, ['c']);
+    },
+  );
+
+  test('raw → preset never forwards the local template or a previous secret header', () async {
+    await add('a');
+    await add('b', preset: true);
+    failure('a', 403, reason: 'insufficient_quota');
+    expect((await ask(scope())).$1, 200);
+    expect(hits, ['a', 'b']);
+    expect(jsonEncode(bodies.first), contains(_template));
+    expect(jsonEncode(bodies.last), isNot(contains(_template)));
+    expect(keys.last, isNot(contains('key-a')));
+  });
+
+  test('no double injection for an existing system block', () async {
+    await add('a');
+    expect((await ask(scope(), system: _template)).$1, 200);
+    expect(_template.allMatches(jsonEncode(bodies.single)), hasLength(1));
+  });
+
+  test(
+    'manual pin never falls back, authentication and ordinary 400s stay local',
+    () async {
+      await add('a');
+      await add('b');
+      failure('a', 400);
+      expect((await ask(scope())).$1, 400);
+      failure('a', 401);
+      expect((await ask(scope())).$1, 401);
+      failure('a', 429);
+      expect((await ask(scope(pin: origin))).$1, 429);
+      expect(hits, ['a', 'a', 'a']);
+    },
+  );
+
+  test('a lost channel before first output can be retried', () async {
+    await add('a');
+    await add('b');
+    replies['a'] = (r) async {
+      r.headers.contentType = ContentType('text', 'event-stream');
+      r.write(': keep-alive\n\n');
+      await r.flush();
+      await Future<void>.delayed(const Duration(milliseconds: 420));
+    };
+    expect((await ask(scope(ms: 175), stream: true)).$1, 200);
+    expect(hits, ['a', 'b']);
+  });
+
+  test(
+    'after output, no replay even if the stream reports a quota error',
+    () async {
+      await add('a');
+      await add('b');
+      replies['a'] = (r) {
+        r.headers.contentType = ContentType('text', 'event-stream');
+        r.write(
+          'data: {"type":"content_block_delta","text":"answer"}\n\n'
+          'data: {"type":"error","error":{"type":"rate_limit_error"}}\n\n',
+        );
+      };
+      expect((await ask(scope(), stream: true)).$2, contains('answer'));
+      expect(hits, ['a']);
+    },
+  );
+
+  test('restricted mode never touches a public channel, including explicit roles and pins', () async {
+    await add('a');
+    await add('b', trusted: true);
+    await add('c', trusted: true);
+    await add('d', alias: 'other');
+    restricted = true;
+    failure('b', 429);
+    failure('c', 503);
+    final result = await ask(scope());
+    expect(result.$1, 503);
+    expect(result.$2, contains('Restricted mode'));
+    expect(hits, ['b', 'c']);
+    expect((await ask(scope(pin: origin))).$1, 403);
+    expect((await ask(scope(), model: '@d/d/$_model')).$1, 403);
+    expect((await ask(scope(), model: '@d/not-configured')).$1, 403);
+    expect(hits, ['b', 'c']);
+  });
+
+  test(
+    'trust is revoked when an endpoint changes or is removed and recreated',
+    () async {
+      await add('a', trusted: true);
+      restricted = true;
+      final old = providers.provider('a')!;
+      await providers.save(old.copyWith(baseUrl: '$base/changed/v1'));
+      expect((await ask(scope())).$1, 403);
+      await providers.remove('a');
+      await providers.save(old);
+      expect((await ask(scope())).$1, 403);
+      expect(hits, isEmpty);
+    },
+  );
+
+  test('redirect cannot leave a trusted destination', () async {
+    await add('a', trusted: true);
+    await add('b');
+    restricted = true;
+    replies['a'] = (r) {
+      r.statusCode = 307;
+      r.headers.set('location', '$base/b/v1/messages');
+    };
+    expect((await ask(scope())).$1, 403);
+    expect(hits, ['a']);
+  });
+
+  test('revoking trust mid-request blocks the next candidate', () async {
+    await add('a', trusted: true);
+    await add('b', trusted: true);
+    await add('c');
+    restricted = true;
+    replies['a'] = (r) async {
+      await providers.setChannelRule(
+        ChannelRule.providerKey('b'),
+        const ChannelRule(),
+      );
+      r.statusCode = 429;
+      r.write('limited');
+    };
+    expect((await ask(scope())).$1, 429);
+    expect(hits, ['a']);
+  });
+
+  test('Responses keeps native protocol, Fast and prompt isolation after a pre-output SSE refusal', () async {
+    await add('a', preset: true, protocol: ProviderProtocol.openaiResponses);
+    await add('b');
+    await add('c', protocol: ProviderProtocol.openaiResponses);
+    replies['a'] = (r) {
+      r.headers.contentType = ContentType('text', 'event-stream');
+      r.write(
+        'data: {"type":"response.created"}\n\ndata: {"type":"response.failed","response":{"error":{"code":"insufficient_quota"}}}\n\n',
+      );
+    };
+    final result = await ask(scope(), native: true);
+    expect(result.$1, 200);
+    expect(result.$2, contains('response.completed'));
+    expect(result.$2, isNot(contains('response.failed')));
+    expect(hits, ['a', 'c']);
+    expect(bodies.first['instructions'], 'engine rules');
+    expect(bodies.last['instructions'], 'engine rules\n\n$_template');
+    expect(bodies.last['model'], 'c/$_model');
+    expect(bodies.last['service_tier'], 'priority');
+  });
+
+  test(
+    'nonstream Chat and Messages can share a group across protocols',
+    () async {
+      await add('a', preset: true);
+      await add('b', protocol: ProviderProtocol.openaiChat);
+      failure('a', 502);
+      replies['b'] = (r) {
+        r.headers.contentType = ContentType.json;
+        r.write(
+          jsonEncode({
+            'id': 'chat',
+            'choices': [
+              {
+                'message': {'role': 'assistant', 'content': 'cross-protocol'},
+                'finish_reason': 'stop',
+              },
+            ],
+          }),
+        );
+      };
+      final (status, body) = await ask(scope());
+      expect(status, 200);
+      expect(body, contains('cross-protocol'));
+      expect(hits, ['a', 'b']);
+      expect(jsonEncode(bodies.first), isNot(contains(_template)));
+      expect(_template.allMatches(jsonEncode(bodies.last)), hasLength(1));
+      expect(jsonEncode(bodies.last), contains('project rules'));
+    },
+  );
+
+  test(
+    'quota embedded in an HTTP 200 response fails over before any output',
+    () async {
+      await add('a');
+      await add('b');
+      replies['a'] = (r) {
+        r.headers.contentType = ContentType.json;
+        r.write('{"error":{"code":"insufficient_quota"}}');
+      };
+      final result = await ask(scope());
+      expect(result.$1, 200);
+      expect(hits, ['a', 'b']);
+      expect(selected, ['b']);
+    },
+  );
+
+  test('a stalled 503 error body is bounded by the channel deadline', () async {
+    await add('a');
+    await add('b');
+    replies['a'] = (r) async {
+      r.statusCode = 503;
+      r.write('error');
+      await r.flush();
+      await Future<void>.delayed(const Duration(milliseconds: 1200));
+    };
+    final result = await ask(scope(ms: 250))
+        .timeout(const Duration(milliseconds: 1000));
+    expect(result.$1, 200);
+    expect(hits, ['a', 'b']);
+    expect(selected, ['b']);
+  });
+
+  test('a late project restriction takes effect between attempts', () async {
+    await add('a', trusted: true);
+    await add('b');
+    await add('c', trusted: true);
+    replies['a'] = (r) {
+      restricted = true;
+      r.statusCode = 429;
+    };
+    expect((await ask(scope())).$1, 200);
+    expect(hits, ['a', 'c']);
+  });
+
+  test('two concurrent scopes on one endpoint stay independent', () async {
+    await add('a');
+    await add('b', trusted: true);
+    final results = await Future.wait([
+      ask(scope(private: false)),
+      ask(scope(private: true)),
+    ]);
+    expect(results.map((a) => a.$1), [200, 200]);
+    expect(hits, unorderedEquals(['a', 'b']));
+  });
+
+  test(
+    'project paths respect component boundaries and Windows casing',
+    () async {
+      await providers.setProjectRestricted('/code/product', true);
+      await providers.setProjectRestricted(r'C:\Projects\Private', true);
+      expect(providers.projectRestricted('/code/product/lib'), isTrue);
+      expect(providers.projectRestricted('/code/product-other'), isFalse);
+      expect(providers.projectRestricted('/code/product/../public'), isFalse);
+      expect(providers.projectRestricted('c:/projects/PRIVATE/work'), isTrue);
+      await providers.setProjectRestricted('/code/product', false);
+      expect(providers.projectRestricted('/code/product'), isFalse);
+    },
+  );
+}

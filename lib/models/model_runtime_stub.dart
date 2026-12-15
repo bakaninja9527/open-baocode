@@ -1,3 +1,4 @@
+import 'channel_routing.dart';
 import 'codex/codex_service.dart';
 import 'image_api.dart';
 import 'model_provider.dart';
@@ -11,8 +12,9 @@ Future<List<RemoteModel>> listUpstreamModels(
 
 Future<Map<String, String>> providerLaunchEnvironment(
   ModelProvider provider,
-  String model,
-) async => throw const UpstreamException('Not available on the web.');
+  String model, {
+  ChannelScope? scope,
+}) async => throw const UpstreamException('Not available on the web.');
 
 Future<List<GeneratedImage>> generateImages(
   ModelProvider provider,

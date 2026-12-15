@@ -50,6 +50,7 @@ jobs:
             test/kernel/{agy_context,claude_core_setting}_test.dart test/kernel_test.dart \
             test/link/chat_codec_test.dart test/workspace/session_tools_test.dart \
             test/usage/{agy_usage_meter,claude_usage_meter,usage_calls_list,usage_prices,usage_pricing_rules}_test.dart \
+            test/models/{channel_routing,channel_session}_test.dart test/workspace/channel_preferences_test.dart \
             test/models/proxy/model_proxy_test.dart \
             test/models/proxy/translate/responses_{request,response}_test.dart
       - name: Check settings, model switching, desktop integration and translations

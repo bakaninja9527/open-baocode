@@ -14,6 +14,7 @@ import '../workspace/editor_launcher.dart';
 import 'antigravity/antigravity_accounts_io.dart';
 import 'antigravity/antigravity_signatures_io.dart';
 import 'codex/codex_accounts_io.dart';
+import 'channel_routing.dart';
 import 'codex/codex_service.dart';
 import 'image_api.dart';
 import 'image_generation_io.dart';
@@ -69,8 +70,9 @@ final ModelProxy _proxy = ModelProxy(
 
 Future<NativeCodexEndpoint> openCodexEndpoint(
   NativeCodexTarget target,
-  String session,
-) => _proxy.openCodexEndpoint(target, session);
+  String session, {
+  ChannelScope? scope,
+}) => _proxy.openCodexEndpoint(target, session, scope: scope);
 
 /// The app's image generation, over [ModelProviders.current].
 final ImageGenerator _images = ImageGenerator(
@@ -271,13 +273,18 @@ class _Refused extends UpstreamException {
 
 Future<Map<String, String>> providerLaunchEnvironment(
   ModelProvider provider,
-  String model,
-) async {
-  final key = await ModelProviders.current.key(provider.id);
+  String model, {
+  ChannelScope? scope,
+}) async {
+  final key = scope == null
+      ? await ModelProviders.current.key(provider.id)
+      : null;
   // Its calls kept (Settings → Usage): through the proxy, which keeps
   // them, whatever it speaks.
   final recordUsage = UsageLedger.current.enabled;
-  final proxy = provider.throughProxy || recordUsage
+  final proxy = scope != null
+      ? await _proxy.channelEndpoint(provider.id, scope)
+      : provider.throughProxy || recordUsage
       ? await _proxy.endpoint(provider.id)
       : null;
   // What the session's own NO_PROXY keeps out of the user's proxy, beside
@@ -290,6 +297,7 @@ Future<Map<String, String>> providerLaunchEnvironment(
     proxy: proxy,
     noProxy: route.direct ? null : route.noProxy,
     recordUsage: recordUsage,
+    managed: scope != null,
   );
 }
 

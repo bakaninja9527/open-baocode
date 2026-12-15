@@ -214,6 +214,32 @@ abstract final class SessionTools {
       ? 'It reports back to you by itself: go on meanwhile.'
       : _bots!.toldOf(cwd);
 
+  static bool _private(Workspace workspace, ClaudeSdkCall call) =>
+      call.restricted ||
+      workspace.privateProject(call.cwd) ||
+      switch (_callerOf(workspace, call)) {
+        final caller? => workspace.isRestricted(caller),
+        null => false,
+      };
+
+  static bool _samePool(
+    Workspace workspace,
+    ClaudeSdkCall call,
+    AgentThread thread,
+  ) => _private(workspace, call) == workspace.isRestricted(thread);
+
+  static void _checkPool(
+    Workspace workspace,
+    ClaudeSdkCall call,
+    AgentThread thread,
+  ) {
+    if (!_samePool(workspace, call, thread)) {
+      throw StateError(
+        'Delegation between restricted and shared conversations is disabled.',
+      );
+    }
+  }
+
   static List<ClaudeSdkTool> _tools(Workspace workspace) {
     bool offeredIn(String cwd) => _offeredIn(workspace, cwd);
 
@@ -223,6 +249,7 @@ abstract final class SessionTools {
         if (!thread.archived &&
             !workspace.isAppFolder(thread.project.path) &&
             workspace.listsInSidebar(thread) &&
+            _samePool(workspace, call, thread) &&
             !_isCaller(thread, call))
           thread,
     ]..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
@@ -234,6 +261,7 @@ abstract final class SessionTools {
           throw ArgumentError('That is this conversation.');
         }
         if (workspace.isAppFolder(thread.project.path)) break;
+        _checkPool(workspace, call, thread);
         return thread;
       }
       throw StateError('No session $id. List them with session_list.');
@@ -249,7 +277,10 @@ abstract final class SessionTools {
     Project projectNamed(Object? name, ClaudeSdkCall call) {
       final listed = [
         for (final project in workspace.sidebarProjects)
-          if (!workspace.isAppFolder(project.path)) project,
+          if (!workspace.isAppFolder(project.path) &&
+              (_private(workspace, call) ||
+                  !workspace.privateProject(project.path)))
+            project,
       ];
       String theirs() =>
           'Theirs: ${listed.map((project) => '${project.name} (${project.path})').join(', ')}';
@@ -287,7 +318,24 @@ abstract final class SessionTools {
         'properties': properties,
         if (required.isNotEmpty) 'required': required,
       },
-      run: run,
+      run: (input, call) async {
+        final wasPrivate = _private(workspace, call);
+        final value = await run(input, call);
+        if (wasPrivate != _private(workspace, call)) {
+          throw StateError('Conversation privacy changed. Result withheld.');
+        }
+        for (final id in [
+          if (input['session'] case final String id) id,
+          if (input['sessions'] case final List ids) ...ids.whereType<String>(),
+        ]) {
+          for (final thread in workspace.threads) {
+            if (id == thread.id || id == BotTools.idOf(thread)) {
+              _checkPool(workspace, call, thread);
+            }
+          }
+        }
+        return value;
+      },
       kind: ToolKind.other,
       summary: summary,
       offeredIn: offeredIn,
@@ -483,8 +531,17 @@ abstract final class SessionTools {
               await _newWorktree(workspace, project, branch.trim()),
             _ => null,
           };
-          final thread = workspace.startAgent(project);
+          final restricted = _private(workspace, call);
+          if (!restricted && workspace.privateProject(project.path)) {
+            throw StateError('Restricted project. The task was not sent.');
+          }
+          final thread = workspace.startAgent(project, restricted: restricted);
           final session = thread.session;
+          if (restricted && session.channels?.restricted != true) {
+            throw StateError(
+              'This agent cannot enforce restricted routing. The task was not sent.',
+            );
+          }
           if (model != null) {
             _select(session.models, model.id);
           }
@@ -708,6 +765,9 @@ abstract final class SessionTools {
 
           await (_reports?.waiting(call.sessionId, {...threads}, wait) ??
               wait());
+          for (final thread in threads) {
+            _checkPool(workspace, call, thread);
+          }
           final done = stopped();
           final working = [
             for (final thread in threads)
@@ -824,6 +884,16 @@ abstract final class SessionTools {
     AgentThread thread,
     String text,
   ) {
+    _checkPool(workspace, call, thread);
+    if (workspace.isRestricted(thread)) {
+      final session = thread.session;
+      if (session.channels?.restricted != true ||
+          session.selected(KernelChoiceKind.model) == null) {
+        throw StateError(
+          'No trusted compatible channel. The task was not sent.',
+        );
+      }
+    }
     final bot = _botAt(call.cwd);
     final from = _callerOf(workspace, call);
     if (bot != null) {
@@ -1287,7 +1357,9 @@ class _Reports {
     for (final report in [..._undelivered]) {
       final (to, from, (:text, :note)) = report;
       final agent = SessionTools._threadWithId(workspace, to);
-      if (agent == null || agent.archived) {
+      if (agent == null ||
+          agent.archived ||
+          workspace.isRestricted(agent) != workspace.isRestricted(from)) {
         _undelivered.remove(report);
         continue;
       }

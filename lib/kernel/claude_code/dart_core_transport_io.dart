@@ -76,7 +76,7 @@ class DartCoreTransport implements ClaudeCodeTransport, LocalPromptTransport {
     final customPrompt = launch.ownPrompt ? null : CoreSystemPrompt.current();
     final appendedParts = [
       ClaudeLaunch.appendedSystemPrompt,
-      ?customPrompt?.appended,
+      if (launch.channelScope == null) ?customPrompt?.appended,
       if (instructions != null && instructions.isNotEmpty) instructions,
     ];
     return EngineOptions(

@@ -14548,4 +14548,139 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get bundledBash => 'Open-BaoCode Bash';
+
+  @override
+  String get channelTitle => '渠道与故障接力';
+
+  @override
+  String get channelSharedHelp => '常规会话可能把完整历史发送给同一模型的任一可用渠道。涉及私有代码时，请先开启严格隔离。';
+
+  @override
+  String get channelAutomatic => '自动归并同名模型';
+
+  @override
+  String get channelAutomaticHelp =>
+      '识别常见命名空间和日期后缀，保留型号与规格。使用前请核对下方顺序。关闭后仍可手动指定统一名称。';
+
+  @override
+  String get channelProviderHelp => '先配置本渠道，再按需为单个模型覆盖默认值。';
+
+  @override
+  String get channelGroupEmpty => '尚未归并任何模型';
+
+  @override
+  String get channelMapHelp => '在各上游中给等效模型填写相同名称。留空则跟随自动归并设置。';
+
+  @override
+  String get channelTrustHelp => '允许私密会话使用本上游及其模型单独指定的端点。请先核对所有地址。';
+
+  @override
+  String get channelTrustChanged => '目标地址已变更，信任已失效。请核对端点后重新启用。';
+
+  @override
+  String get channelTrusted => '受信任渠道（允许严格隔离）';
+
+  @override
+  String get channelPreset => '上游已含预设';
+
+  @override
+  String get channelPresetHelp => '跳过本地扩展模板，保留项目规则和内核指令。请确认上游预设与本地模板内容一致。';
+
+  @override
+  String get channelRaw => '原生透传';
+
+  @override
+  String get channelOrder => '接力顺序';
+
+  @override
+  String get channelOrderHelp =>
+      '优先级数字越小越优先，同级先用相对成本低的，成本留空排在最后。仍相同则按上游顺序。✓ 表示受信任。';
+
+  @override
+  String get channelPriority => '渠道优先级';
+
+  @override
+  String get channelCost => '相对成本';
+
+  @override
+  String get channelNumberHelp => '优先级须为 0 到 9999 的整数。成本须为非负数。';
+
+  @override
+  String get channelModelPriority => '模型优先级';
+
+  @override
+  String get channelModelCost => '模型相对成本';
+
+  @override
+  String get channelSeparate => '此模型不参与归并';
+
+  @override
+  String get channelAlias => '统一模型名';
+
+  @override
+  String get channelAliasHelp => '名称限单行，最多 100 个字符。';
+
+  @override
+  String get channelModelPreset => '模型预设策略';
+
+  @override
+  String get channelTemplate => '该统一模型共用的规则文件';
+
+  @override
+  String get channelAuto => '自动接力';
+
+  @override
+  String get channelActual => '最近实际响应渠道';
+
+  @override
+  String get channelLock => '指定单一渠道';
+
+  @override
+  String get channelPrivate => '仅本会话严格隔离';
+
+  @override
+  String get channelProject => '整个项目严格隔离';
+
+  @override
+  String get channelPrivateHelp => '只将请求发送给受信任的渠道。无可用渠道时停止发送。项目隔离对所有会话生效。';
+
+  @override
+  String get channelBlocked => '暂无可用的受信任渠道';
+
+  @override
+  String get channelPinBlocked => '指定渠道不可用';
+
+  @override
+  String get channelExtension => '本地扩展提示词';
+
+  @override
+  String get channelSkipped => '此渠道已含预设，已跳过本地扩展模板。';
+
+  @override
+  String get channelRestricted => '严格隔离';
+
+  @override
+  String get channelAutomaticShort => '常规共享';
+
+  @override
+  String get channelCodexHelp => '原生 Codex 内核仅接力至兼容 Responses 的渠道。';
+
+  @override
+  String get channelBusy => '请等待当前轮次及队列结束后再切换渠道。';
+
+  @override
+  String get channelRoute => '渠道';
+
+  @override
+  String get channelUnrestrict => '允许恢复常规共享吗？';
+
+  @override
+  String get channelUnrestrictHelp => '后续请求可能把历史消息和私有代码发往其他渠道，包括你配置的公共渠道。';
+
+  @override
+  String get channelUnavailable => '暂无兼容渠道';
+
+  @override
+  String get channelMixedHelp =>
+      '此组包含多种协议。自动模式使用可跨协议接力的内核。手动指定 Codex 时仅用 Responses 渠道。';
 }

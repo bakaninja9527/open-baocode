@@ -54,13 +54,14 @@ Map<String, String> launchEnvironment({
   ProxyEndpoint? proxy,
   String? noProxy,
   bool recordUsage = false,
+  bool managed = false,
 }) {
   final String baseUrl;
   final String token;
   var apiKey = '';
   // Its calls kept: through the proxy, which keeps them, whatever it
   // speaks.
-  final proxied = provider.throughProxy || recordUsage;
+  final proxied = managed || provider.throughProxy || recordUsage;
   if (proxied) {
     if (proxy == null) {
       throw StateError('${provider.name} needs the model proxy');
@@ -126,7 +127,16 @@ Map<String, String> launchEnvironment({
       if (customHeadersEnvironment(provider.headers) case final custom
           when custom.isNotEmpty)
         ClaudeModelVariables.customHeadersVariable: custom,
-    ...provider.env,
+    // A pooled session uses a local, scoped endpoint, even for Messages.
+    // Never let a provider's process environment reroute a protected call.
+    if (!managed)
+      ...provider.env
+    else
+      for (final entry in provider.env.entries)
+        if (!ClaudeModelVariables.inherited.contains(entry.key.toUpperCase()) &&
+            !entry.key.toUpperCase().endsWith('_PROXY') &&
+            !entry.key.toUpperCase().startsWith('CLAUDE_CODE_USE_'))
+          entry.key: entry.value,
   };
 }
 

@@ -15404,4 +15404,151 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get bundledBash => 'Open-BaoCode Bash';
+
+  @override
+  String get channelTitle => 'Channels & failover';
+
+  @override
+  String get channelSharedHelp =>
+      'Shared chats may send their full history to any enabled channel of the same model. Use restricted mode for private work.';
+
+  @override
+  String get channelAutomatic => 'Group matching model IDs';
+
+  @override
+  String get channelAutomaticHelp =>
+      'Recognizes common vendor prefixes and dated snapshots. Verify every group below before use. Manual aliases still work when off.';
+
+  @override
+  String get channelProviderHelp =>
+      'Set defaults for this destination, then override them for individual models.';
+
+  @override
+  String get channelGroupEmpty => 'No models share a channel pool yet';
+
+  @override
+  String get channelMapHelp =>
+      'Give equivalent models the same name in each provider. Leave blank to follow automatic grouping.';
+
+  @override
+  String get channelTrustHelp =>
+      'Allow private conversations on this provider, including its model-specific endpoints. Verify all addresses first.';
+
+  @override
+  String get channelTrustChanged =>
+      'Destination changed. Verify all endpoints and enable trust again.';
+
+  @override
+  String get channelTrusted => 'Trusted for restricted mode';
+
+  @override
+  String get channelPreset => 'Server preset';
+
+  @override
+  String get channelPresetHelp =>
+      'Skip the local extension here. Project and engine instructions remain. Verify that your server preset matches the local template.';
+
+  @override
+  String get channelRaw => 'Raw pass-through';
+
+  @override
+  String get channelOrder => 'Order of attempts';
+
+  @override
+  String get channelOrderHelp =>
+      'Lower priority numbers go first, then lower relative cost, then provider order. A blank cost sorts last. ✓ marks trusted channels.';
+
+  @override
+  String get channelPriority => 'Channel priority';
+
+  @override
+  String get channelCost => 'Relative cost';
+
+  @override
+  String get channelNumberHelp =>
+      'Priority must be an integer from 0 to 9999. Cost must be zero or positive.';
+
+  @override
+  String get channelModelPriority => 'Model priority';
+
+  @override
+  String get channelModelCost => 'Model cost';
+
+  @override
+  String get channelSeparate => 'Keep this model separate';
+
+  @override
+  String get channelAlias => 'Unified name';
+
+  @override
+  String get channelAliasHelp => 'Use at most 100 characters on a single line.';
+
+  @override
+  String get channelModelPreset => 'Model prompt handling';
+
+  @override
+  String get channelTemplate => 'Shared rule file for this model';
+
+  @override
+  String get channelAuto => 'Automatic failover';
+
+  @override
+  String get channelActual => 'Last responding channel';
+
+  @override
+  String get channelLock => 'Pin one channel';
+
+  @override
+  String get channelPrivate => 'Restrict this conversation';
+
+  @override
+  String get channelProject => 'Restrict the whole project';
+
+  @override
+  String get channelPrivateHelp =>
+      'Only trusted channels can receive requests. If none is available, requests stop. Project restrictions apply to every chat.';
+
+  @override
+  String get channelBlocked => 'No trusted channel available';
+
+  @override
+  String get channelPinBlocked => 'Pinned channel unavailable';
+
+  @override
+  String get channelExtension => 'Local prompt extension';
+
+  @override
+  String get channelSkipped =>
+      'Server preset selected. Local extension omitted.';
+
+  @override
+  String get channelRestricted => 'Restricted';
+
+  @override
+  String get channelAutomaticShort => 'Shared';
+
+  @override
+  String get channelCodexHelp =>
+      'The native Codex engine uses Responses-compatible channels only.';
+
+  @override
+  String get channelBusy =>
+      'Wait for the current turn and queue to finish before changing routing.';
+
+  @override
+  String get channelRoute => 'Channel';
+
+  @override
+  String get channelUnrestrict => 'Allow shared routing?';
+
+  @override
+  String get channelUnrestrictHelp =>
+      'Future requests can send previous messages and private code to other channels, including any public channels you have configured.';
+
+  @override
+  String get channelUnavailable => 'No compatible channel';
+
+  @override
+  String get channelMixedHelp =>
+      'This pool spans several APIs. Auto uses a compatible engine for failover. Select Codex manually to use Responses channels only.';
 }

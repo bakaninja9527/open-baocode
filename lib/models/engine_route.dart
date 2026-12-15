@@ -1,3 +1,4 @@
+import 'channel_routing.dart';
 import 'model_provider.dart';
 
 /// Engines that can run a conversation locally. Protocols describe the
@@ -41,6 +42,7 @@ abstract interface class SelectsEngine {
   static const rulesKey = 'conversationRules';
   static const profiles = ['auto', 'GPT', 'Claude', 'Gemini', 'none'];
 
+  SelectsChannels get channels;
   ModelEngine get engineChoice;
   ModelEngine get effectiveEngine;
   String get rulesChoice;

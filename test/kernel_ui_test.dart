@@ -845,6 +845,10 @@ void main() {
       ),
       findsOneWidget,
     );
+    // Finish the second turn and flush the usage meter's debounced update.
+    cli.push({'type': 'result', 'subtype': 'success', 'is_error': false});
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
   });
 
   testWidgets(

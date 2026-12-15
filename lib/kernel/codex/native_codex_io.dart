@@ -43,7 +43,11 @@ Future<ClaudeCodeTransport> startNativeCodex(ClaudeLaunch launch) async {
           cwd: launch.cwd,
           file: launch.persist ? file : null,
         );
-  final endpoint = await openCodexEndpoint(launch.codex!, id);
+  final endpoint = await openCodexEndpoint(
+    launch.codex!,
+    id,
+    scope: launch.channelScope,
+  );
   try {
     final process = await CodexProcess.start(
       executable: executable,

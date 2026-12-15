@@ -5,11 +5,16 @@ part of 'model_proxy.dart';
 extension NativeResponses on ModelProxy {
   Future<NativeCodexEndpoint> openCodexEndpoint(
     NativeCodexTarget target,
-    String session,
-  ) async {
+    String session, {
+    ChannelScope? scope,
+  }) async {
     final proxy = await endpoint(target.providerId);
     final local = ModelProxy._newToken();
-    _native[local] = (target: target, session: session);
+    if (scope?.closed == true) {
+      throw StateError('This conversation was closed.');
+    }
+    _native[local] = (target: target, session: session, scope: scope);
+    scope?.onClose(() => _native.remove(local));
     return (
       baseUrl: '${proxy.baseUrl}/v1',
       token: local,
@@ -27,7 +32,7 @@ extension NativeResponses on ModelProxy {
     if (lease == null) {
       return ModelProxy._fail(response, 401, 'Inactive Codex connection');
     }
-    final (:target, :session) = lease;
+    final (:target, :session, :scope) = lease;
     final path = request.uri.pathSegments;
     if (request.method != 'POST' ||
         path.length != 4 ||
@@ -47,7 +52,53 @@ extension NativeResponses on ModelProxy {
         'Unexpected Codex model or stream',
       );
     }
-    final found = _provider(target.providerId);
+    if (scope == null) {
+      return _nativeAttempt(response, target, session, text, requestBody);
+    }
+    return _dispatch(
+      scope,
+      modelRef(target.providerId, target.modelId),
+      response,
+      (channel) async {
+        if (_native[id] != lease) throw const _ClientGone();
+        final outgoing = scope.body(
+          jsonDecode(text) as Map<String, Object?>,
+          channel,
+          responses: true,
+        );
+        if (channel.provider.id != target.providerId) {
+          // Encrypted reasoning and server-side response handles are tied
+          // to the original service. Never replay them to a different account.
+          stripReasoningItems(outgoing);
+          outgoing.remove('previous_response_id');
+        }
+        await _nativeAttempt(
+          response,
+          (
+            providerId: channel.provider.id,
+            modelId: channel.model.id,
+            effort: target.effort,
+            fast: target.fast,
+          ),
+          session,
+          text,
+          outgoing,
+          channel: channel,
+        );
+      },
+      native: true,
+    );
+  }
+
+  Future<void> _nativeAttempt(
+    HttpResponse response,
+    NativeCodexTarget target,
+    String session,
+    String text,
+    Map<String, Object?> requestBody, {
+    ModelChannel? channel,
+  }) async {
+    final found = channel?.provider ?? _provider(target.providerId);
     if (found == null ||
         !found.enabled ||
         found.model(target.modelId)?.enabled != true) {
@@ -121,7 +172,11 @@ extension NativeResponses on ModelProxy {
       } else {
         final url = UpstreamUrls.conversation(provider);
         if (url == null) {
-          return await ModelProxy._fail(response, 400, 'Invalid Responses endpoint');
+          return await ModelProxy._fail(
+            response,
+            400,
+            'Invalid Responses endpoint',
+          );
         }
         final client = await _upstream();
         final req = await client.postUrl(url);
@@ -137,12 +192,14 @@ extension NativeResponses on ModelProxy {
         req.headers
           ..contentType = ContentType.json
           ..set(HttpHeaders.acceptHeader, 'text/event-stream');
-        req.add((await ModelProxy._encodeJson(body)).$2);
-        ModelProxy._dropWithClient(response, req);
-        final upstream = await req.close();
+        final upstream = await _sendToChannel(
+          req,
+          (await ModelProxy._encodeJson(body)).$2,
+          response,
+        );
         meter?.answered();
         if (upstream.statusCode >= 400) {
-          final detail = await utf8.decodeStream(upstream);
+          final detail = await _failureBody(upstream);
           final message = upstreamErrorMessage(upstream.statusCode, detail);
           meter?.fail(message);
           _onError?.call(provider.id, message);
@@ -166,11 +223,16 @@ extension NativeResponses on ModelProxy {
         meter?.cancel();
       } else {
         meter?.fail('$error');
+        if (ModelProxy._slot?.attempt case final attempt?) {
+          attempt.failedStatus ??= error is TimeoutException ? 408 : 502;
+        }
       }
       rethrow;
     } finally {
       if (meter != null) {
-        final call = meter.finish(response.statusCode);
+        final call = meter.finish(
+          ModelProxy._slot?.attempt?.failedStatus ?? response.statusCode,
+        );
         if (call != null) ledger!.record(call);
         ledger!.end(meter);
       }

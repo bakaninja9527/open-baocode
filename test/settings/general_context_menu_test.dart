@@ -1,5 +1,6 @@
 import 'package:baocode/platform/context_menu.dart';
 import 'package:baocode/settings/pages/general_page.dart';
+import 'package:baocode/settings/pages/settings_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -37,13 +38,28 @@ Future<_Menu> _pump(WidgetTester tester, _Menu menu) async {
   tester.view.physicalSize = const Size(1000, 3200);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
+  final previous = ContextMenu.debugInstaller;
+  addTearDown(() => ContextMenu.debugInstaller = previous);
   ContextMenu.debugInstaller = menu;
   await tester.pumpWidget(
     const MaterialApp(home: Scaffold(body: GeneralSettingsPage())),
   );
   await tester.pumpAndSettle();
+  // This card follows the expandable general preferences. Scroll the
+  // actual list so the last card is built at any font size.
+  final list = find.byType(ListView).first;
+  final controller = tester.widget<ListView>(list).controller!;
+  controller.jumpTo(controller.position.maxScrollExtent);
+  await tester.pumpAndSettle();
   return menu;
 }
+
+Finder menuStatus(String status) => find.descendant(
+  of: find.byWidgetPredicate(
+    (w) => w is SettingsRow && w.label.endsWith('Context Menu'),
+  ),
+  matching: find.text(status),
+);
 
 Future<void> _tap(WidgetTester tester, String label) async {
   await tester.ensureVisible(find.text(label));
@@ -59,19 +75,19 @@ void main() {
       'System Settings\' extensions a button away', (tester) async {
     final menu = await _pump(tester, _Menu());
     expect(find.text('Finder Context Menu'), findsOneWidget);
-    expect(find.text('Off'), findsOneWidget);
+    expect(menuStatus('Off'), findsOneWidget);
 
     await _tap(tester, 'Turn On');
     await tester.pumpAndSettle();
     expect(menu.calls, [
       (agent: 'Open with Open-BaoCode', ide: 'Open with Fast Ide'),
     ]);
-    expect(find.text('On'), findsOneWidget);
+    expect(menuStatus('On'), findsOneWidget);
 
     await _tap(tester, 'Turn Off');
     await tester.pumpAndSettle();
     expect(menu.calls.last, 'uninstall');
-    expect(find.text('Off'), findsOneWidget);
+    expect(menuStatus('Off'), findsOneWidget);
 
     await _tap(tester, 'System Settings…');
     await tester.pump();
@@ -89,7 +105,7 @@ void main() {
       find.text('Could not change the context menu: Access is denied.'),
       findsOneWidget,
     );
-    expect(find.text('Off'), findsOneWidget);
+    expect(menuStatus('Off'), findsOneWidget);
   }, variant: windows);
 
   testWidgets('a build without the Finder extension says so, its buttons '
@@ -101,6 +117,6 @@ void main() {
     );
     await _tap(tester, 'Turn On');
     await tester.pumpAndSettle();
-    expect(find.text('On'), findsNothing);
+    expect(menuStatus('On'), findsNothing);
   }, variant: mac);
 }

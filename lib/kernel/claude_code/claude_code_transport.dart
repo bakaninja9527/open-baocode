@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../../models/channel_routing.dart';
 import '../../models/launch_environment.dart';
 import '../commit_attribution.dart';
 import '../extension_switches.dart';
@@ -68,6 +69,7 @@ class ClaudeLaunch {
     this.agy = false,
     this.claudeCli = false,
     this.codex,
+    this.channelScope,
     this.codexExecutable,
     this.settingsPath,
     this.promptPath,
@@ -203,6 +205,7 @@ class ClaudeLaunch {
 
   /// Only a local, explicitly routed launch overrides the user's core.
   final bool claudeCli;
+  final ChannelScope? channelScope;
   final NativeCodexTarget? codex;
   final String? codexExecutable;
 
@@ -266,6 +269,7 @@ class ClaudeLaunch {
     agy: agy,
     claudeCli: claudeCli,
     codex: codex,
+    channelScope: channelScope,
     codexExecutable: codexExecutable,
     settingsPath: settingsPath ?? this.settingsPath,
     promptPath: promptPath ?? this.promptPath,

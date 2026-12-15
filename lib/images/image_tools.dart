@@ -11,6 +11,7 @@ import '../chat/chat_models.dart' show ToolKind;
 import '../ide/file_service.dart' show IdeFileExistsException;
 import '../kernel/claude_code/claude_sdk_tools.dart';
 import '../models/image_api.dart';
+import '../models/channel_routing.dart';
 import '../models/model_provider.dart';
 import '../models/model_providers.dart';
 import '../models/model_runtime.dart';
@@ -172,7 +173,21 @@ abstract final class ImageTools {
   ) async {
     final prompt = _string(input['prompt']);
     if (prompt == null) throw const ImageToolError('Give a prompt.');
-    final models = imageModels(ModelProviders.current);
+    final providers = ModelProviders.current;
+    bool eligible(ModelProvider provider) =>
+        !(call.restricted || providers.projectRestricted(call.cwd)) ||
+        providers.channels
+            .rule(ChannelRule.providerKey(provider.id))
+            .trusts(provider);
+    final models = imageModels(providers)
+        .where((item) => eligible(item.provider))
+        .toList();
+    if (models.isEmpty &&
+        (call.restricted || providers.projectRestricted(call.cwd))) {
+      throw const ImageToolError(
+        'No trusted image channel. No request was sent.',
+      );
+    }
     if (models.isEmpty) {
       throw const ImageToolError(
         'No image model is turned on (Settings → Models).',
@@ -204,6 +219,9 @@ abstract final class ImageTools {
       },
       references: references,
     );
+    if (!eligible(provider)) {
+      throw const ImageToolError('Image channel is no longer trusted.');
+    }
     final generating = generateImages(
       provider,
       model,

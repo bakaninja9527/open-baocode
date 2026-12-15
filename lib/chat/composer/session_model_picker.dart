@@ -16,6 +16,7 @@ import '../../theme/app_theme.dart';
 import '../../theme/codicons.dart';
 import '../../theme/theme_optical_widgets.dart';
 import '../chat_session.dart';
+import '../panels/current_prompt.dart';
 import '../resume_after_reset.dart';
 import '../widgets/hover_builder.dart';
 import 'composer_picker.dart';
@@ -138,7 +139,31 @@ class SessionModelPicker extends StatelessWidget {
   Widget _build(BuildContext context) {
     final model = session.models;
     final l10n = context.l10n;
+    final channels = session.channels;
+    final last = channels?.lastChannel;
+    final restricted = channels?.restricted ?? false;
+    final pinned = channels?.pinnedChannel != null;
+    final blocked =
+        channels?.selectedChannel == null &&
+        (restricted || pinned || channels?.logicalModel != null);
+    final reason = pinned
+        ? l10n.channelPinBlocked
+        : restricted
+        ? l10n.channelBlocked
+        : l10n.channelUnavailable;
+    final status = [
+      if (restricted) l10n.channelRestricted,
+      if (pinned) l10n.channelLock,
+      if (last != null)
+        '${l10n.channelActual} · ${last.provider.name} · ${last.model.id}',
+    ].join('  ·  ');
     if (model == null) {
+      if (blocked) {
+        return _SetUpPill(
+          label: reason,
+          onTap: () => showCurrentPrompt(context, session),
+        );
+      }
       if (!session.health.noModel) return const SizedBox.shrink();
       return _SetUpPill(
         label: l10n.modelSetUp,
@@ -153,7 +178,18 @@ class SessionModelPicker extends StatelessWidget {
       key: pickerKey,
       options: model.options,
       selected: model.selected,
-      label: _label(model.selected, model.options, fallback: fallback),
+      label: [
+        if (restricted) l10n.channelRestricted,
+        if (blocked)
+          reason
+        else
+          _label(model.selected, model.options, fallback: fallback),
+        if (last != null &&
+            (restricted ||
+                pinned ||
+                channels!.channelsFor(last.ref).length > 1))
+          last.provider.name,
+      ].join(' · '),
       foreground: fallback == null ? null : AppColors.caution,
       // Each its name alone, one line; its maker's logo and its upstream's
       // heading tell the rest.
@@ -164,7 +200,7 @@ class SessionModelPicker extends StatelessWidget {
         ?_autoResetCredits(context, option.id),
       ],
       tooltip: fallback == null
-          ? tooltip
+          ? (status.isEmpty ? tooltip : [?tooltip, status].join('\n'))
           : l10n.modelsFallbackHint(picked, fallback),
       menuWidth: 260,
       searchPlaceholder: l10n.modelsSearch,
@@ -173,6 +209,12 @@ class SessionModelPicker extends StatelessWidget {
             option.group != null && option.group!.id != builtinProviderId,
       ),
       footers: [
+        if (channels != null && session.promptInspector != null)
+          (
+            label: l10n.channelTitle,
+            icon: restricted ? Icons.lock_outline : Icons.hub_outlined,
+            onTap: () => showCurrentPrompt(context, session),
+          ),
         if (fallback != null)
           (
             label: l10n.modelsFallbackSwitchBack(picked),

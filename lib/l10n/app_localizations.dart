@@ -24956,6 +24956,270 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open-BaoCode Bash'**
   String get bundledBash;
+
+  /// No description provided for @channelTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Channels & failover'**
+  String get channelTitle;
+
+  /// No description provided for @channelSharedHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared chats may send their full history to any enabled channel of the same model. Use restricted mode for private work.'**
+  String get channelSharedHelp;
+
+  /// No description provided for @channelAutomatic.
+  ///
+  /// In en, this message translates to:
+  /// **'Group matching model IDs'**
+  String get channelAutomatic;
+
+  /// No description provided for @channelAutomaticHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Recognizes common vendor prefixes and dated snapshots. Verify every group below before use. Manual aliases still work when off.'**
+  String get channelAutomaticHelp;
+
+  /// No description provided for @channelProviderHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Set defaults for this destination, then override them for individual models.'**
+  String get channelProviderHelp;
+
+  /// No description provided for @channelGroupEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No models share a channel pool yet'**
+  String get channelGroupEmpty;
+
+  /// No description provided for @channelMapHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Give equivalent models the same name in each provider. Leave blank to follow automatic grouping.'**
+  String get channelMapHelp;
+
+  /// No description provided for @channelTrustHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow private conversations on this provider, including its model-specific endpoints. Verify all addresses first.'**
+  String get channelTrustHelp;
+
+  /// No description provided for @channelTrustChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Destination changed. Verify all endpoints and enable trust again.'**
+  String get channelTrustChanged;
+
+  /// No description provided for @channelTrusted.
+  ///
+  /// In en, this message translates to:
+  /// **'Trusted for restricted mode'**
+  String get channelTrusted;
+
+  /// No description provided for @channelPreset.
+  ///
+  /// In en, this message translates to:
+  /// **'Server preset'**
+  String get channelPreset;
+
+  /// No description provided for @channelPresetHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip the local extension here. Project and engine instructions remain. Verify that your server preset matches the local template.'**
+  String get channelPresetHelp;
+
+  /// No description provided for @channelRaw.
+  ///
+  /// In en, this message translates to:
+  /// **'Raw pass-through'**
+  String get channelRaw;
+
+  /// No description provided for @channelOrder.
+  ///
+  /// In en, this message translates to:
+  /// **'Order of attempts'**
+  String get channelOrder;
+
+  /// No description provided for @channelOrderHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Lower priority numbers go first, then lower relative cost, then provider order. A blank cost sorts last. ✓ marks trusted channels.'**
+  String get channelOrderHelp;
+
+  /// No description provided for @channelPriority.
+  ///
+  /// In en, this message translates to:
+  /// **'Channel priority'**
+  String get channelPriority;
+
+  /// No description provided for @channelCost.
+  ///
+  /// In en, this message translates to:
+  /// **'Relative cost'**
+  String get channelCost;
+
+  /// No description provided for @channelNumberHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Priority must be an integer from 0 to 9999. Cost must be zero or positive.'**
+  String get channelNumberHelp;
+
+  /// No description provided for @channelModelPriority.
+  ///
+  /// In en, this message translates to:
+  /// **'Model priority'**
+  String get channelModelPriority;
+
+  /// No description provided for @channelModelCost.
+  ///
+  /// In en, this message translates to:
+  /// **'Model cost'**
+  String get channelModelCost;
+
+  /// No description provided for @channelSeparate.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep this model separate'**
+  String get channelSeparate;
+
+  /// No description provided for @channelAlias.
+  ///
+  /// In en, this message translates to:
+  /// **'Unified name'**
+  String get channelAlias;
+
+  /// No description provided for @channelAliasHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Use at most 100 characters on a single line.'**
+  String get channelAliasHelp;
+
+  /// No description provided for @channelModelPreset.
+  ///
+  /// In en, this message translates to:
+  /// **'Model prompt handling'**
+  String get channelModelPreset;
+
+  /// No description provided for @channelTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared rule file for this model'**
+  String get channelTemplate;
+
+  /// No description provided for @channelAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic failover'**
+  String get channelAuto;
+
+  /// No description provided for @channelActual.
+  ///
+  /// In en, this message translates to:
+  /// **'Last responding channel'**
+  String get channelActual;
+
+  /// No description provided for @channelLock.
+  ///
+  /// In en, this message translates to:
+  /// **'Pin one channel'**
+  String get channelLock;
+
+  /// No description provided for @channelPrivate.
+  ///
+  /// In en, this message translates to:
+  /// **'Restrict this conversation'**
+  String get channelPrivate;
+
+  /// No description provided for @channelProject.
+  ///
+  /// In en, this message translates to:
+  /// **'Restrict the whole project'**
+  String get channelProject;
+
+  /// No description provided for @channelPrivateHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Only trusted channels can receive requests. If none is available, requests stop. Project restrictions apply to every chat.'**
+  String get channelPrivateHelp;
+
+  /// No description provided for @channelBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'No trusted channel available'**
+  String get channelBlocked;
+
+  /// No description provided for @channelPinBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinned channel unavailable'**
+  String get channelPinBlocked;
+
+  /// No description provided for @channelExtension.
+  ///
+  /// In en, this message translates to:
+  /// **'Local prompt extension'**
+  String get channelExtension;
+
+  /// No description provided for @channelSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'Server preset selected. Local extension omitted.'**
+  String get channelSkipped;
+
+  /// No description provided for @channelRestricted.
+  ///
+  /// In en, this message translates to:
+  /// **'Restricted'**
+  String get channelRestricted;
+
+  /// No description provided for @channelAutomaticShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared'**
+  String get channelAutomaticShort;
+
+  /// No description provided for @channelCodexHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'The native Codex engine uses Responses-compatible channels only.'**
+  String get channelCodexHelp;
+
+  /// No description provided for @channelBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait for the current turn and queue to finish before changing routing.'**
+  String get channelBusy;
+
+  /// No description provided for @channelRoute.
+  ///
+  /// In en, this message translates to:
+  /// **'Channel'**
+  String get channelRoute;
+
+  /// No description provided for @channelUnrestrict.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow shared routing?'**
+  String get channelUnrestrict;
+
+  /// No description provided for @channelUnrestrictHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Future requests can send previous messages and private code to other channels, including any public channels you have configured.'**
+  String get channelUnrestrictHelp;
+
+  /// No description provided for @channelUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'No compatible channel'**
+  String get channelUnavailable;
+
+  /// No description provided for @channelMixedHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'This pool spans several APIs. Auto uses a compatible engine for failover. Select Codex manually to use Responses channels only.'**
+  String get channelMixedHelp;
 }
 
 class _AppLocalizationsDelegate

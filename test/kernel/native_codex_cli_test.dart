@@ -8,6 +8,7 @@ import 'package:baocode/kernel/claude_code/claude_sdk_tools.dart';
 import 'package:baocode/kernel/claude_code/control_channel.dart';
 import 'package:baocode/kernel/codex/codex_session.dart';
 import 'package:baocode/kernel/codex/native_codex_io.dart';
+import 'package:baocode/models/channel_routing.dart';
 import 'package:baocode/models/launch_environment.dart';
 import 'package:baocode/models/model_provider.dart';
 import 'package:baocode/models/proxy/model_proxy.dart';
@@ -164,9 +165,13 @@ void main() {
   });
 
   final cli = Platform.environment['OPEN_BAOCODE_CODEX_SMOKE'];
-  for (final file in ['AGENTS.md', 'CLAUDE.md']) {
+  for (final (file, pooled) in [
+    ('AGENTS.md', false),
+    ('CLAUDE.md', false),
+    ('AGENTS.md', true),
+  ]) {
     test(
-      'real app-server drives two loopback Responses calls and a session tool ($file)',
+      'real app-server drives two loopback Responses calls and a session tool ($file, failover=$pooled)',
       () async {
         final dir = await Directory.systemTemp.createTemp(
           'open-baocode-codex-',
@@ -177,6 +182,60 @@ void main() {
         await Directory('${cwd.path}/.git').create();
         await File('${cwd.path}/$file').writeAsString('PROJECT_RULE_MARKER');
         await File('${home.path}/AGENTS.md').writeAsString('OTHER_HOME_MARKER');
+        final hits = <String>[];
+        FakeUpstream? preset;
+        FakeUpstream? public;
+        ChannelScope? scope;
+        if (pooled) {
+          public = await FakeUpstream.start();
+          preset = await FakeUpstream.start();
+          addTearDown(public.close);
+          addTearDown(preset.close);
+          preset.reply = (_) => (429, ['{"error":{"message":"rate limit"}}']);
+          final providers = [
+            for (final (id, gateway) in [
+              ('public', public),
+              ('relay', preset),
+              ('raw', upstream),
+            ])
+              ModelProvider(
+                id: id,
+                name: id,
+                baseUrl: gateway.base,
+                protocol: ProviderProtocol.openaiResponses,
+                models: [
+                  ProviderModel(
+                    id: id == 'raw'
+                        ? 'vendor/${_target.modelId}-20261101'
+                        : _target.modelId,
+                  ),
+                ],
+              ),
+          ];
+          final catalog = ChannelCatalog(providers, {
+            'automatic': true,
+            'rules': {
+              for (final p in providers.skip(1))
+                ChannelRule.providerKey(p.id): {
+                  'trust': ChannelRule.fingerprint(p),
+                  'preset': p.id == 'relay',
+                },
+            },
+          });
+          scope = ChannelScope(
+            origin: modelRef('relay', _target.modelId),
+            catalog: () => catalog,
+            restricted: () => true,
+            template: 'GLOBAL_RULE_MARKER',
+            onSelected: (c) => hits.add(c.provider.id),
+          );
+          endpoint.close();
+          endpoint = await proxy.openCodexEndpoint(
+            _target,
+            'suite',
+            scope: scope,
+          );
+        }
         var calls = 0;
         ClaudeSdkTools.register(
           ClaudeSdkTool(
@@ -229,7 +288,8 @@ void main() {
             codex: _target,
             model: _target.modelId,
             sdkServers: const [ClaudeSdkTools.server],
-            instructions: 'GLOBAL_RULE_MARKER',
+            channelScope: scope,
+            instructions: pooled ? null : 'GLOBAL_RULE_MARKER',
             autocompact: 128000,
           ),
           store: store,
@@ -271,7 +331,29 @@ void main() {
         expect(calls, 1);
         expect(upstream.requests, hasLength(2));
         final first = upstream.requests.first.body as Map;
-        expect(first['model'], _target.modelId);
+        if (pooled) {
+          expect(public!.requests, isEmpty);
+          expect(preset!.requests, hasLength(1));
+          expect(
+            jsonEncode(preset.requests.single.body),
+            contains('PROJECT_RULE_MARKER'),
+          );
+          expect(
+            jsonEncode(preset.requests.single.body),
+            isNot(contains('GLOBAL_RULE_MARKER')),
+          );
+          expect(hits, ['raw', 'raw']);
+          for (final request in upstream.requests) {
+            expect(
+              'GLOBAL_RULE_MARKER'.allMatches(jsonEncode(request.body)),
+              hasLength(1),
+            );
+          }
+        }
+        expect(
+          first['model'],
+          pooled ? 'vendor/${_target.modelId}-20261101' : _target.modelId,
+        );
         expect(first['service_tier'], 'priority');
         expect((first['reasoning'] as Map)['effort'], 'high');
         expect(jsonEncode(first), contains('PROJECT_RULE_MARKER'));

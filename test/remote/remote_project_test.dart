@@ -1007,7 +1007,7 @@ printf '%s\n' "$line"
           isA<ClaudeUnavailable>().having(
             (error) => error.message,
             'message',
-            ClaudeCore.noModel,
+            remoteClaudeNoModel('dev'),
           ),
         ),
       );

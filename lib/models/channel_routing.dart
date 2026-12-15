@@ -1,0 +1,409 @@
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
+import 'package:path/path.dart' as p;
+
+import 'model_provider.dart';
+
+/// User-approved mapping of a local provider or a single model. Trust is
+/// bound to the actual destination, not a reusable provider name.
+class ChannelRule {
+  const ChannelRule({
+    this.alias = '',
+    this.priority,
+    this.cost,
+    this.preset,
+    this.trust,
+    this.separate = false,
+  });
+
+  final String alias;
+  final int? priority;
+  final double? cost;
+  final bool? preset;
+  final String? trust;
+  final bool separate;
+
+  factory ChannelRule.fromJson(Object? value) {
+    if (value is! Map) return const ChannelRule();
+    return ChannelRule(
+      alias: switch (value['alias']) {
+        final String name when name.trim().length <= 100 => name.trim(),
+        _ => '',
+      },
+      priority: switch (value['priority']) {
+        final int n when n >= 0 && n <= 9999 => n,
+        _ => null,
+      },
+      cost: switch (value['cost']) {
+        final num n when n.isFinite && n >= 0 => n.toDouble(),
+        _ => null,
+      },
+      preset: value['preset'] is bool ? value['preset'] as bool : null,
+      trust: value['trust'] is String ? value['trust'] as String : null,
+      separate: value['separate'] == true,
+    );
+  }
+
+  Map<String, Object> toJson() => {
+    if (alias.isNotEmpty) 'alias': alias,
+    'priority': ?priority,
+    'cost': ?cost,
+    'preset': ?preset,
+    'trust': ?trust,
+    if (separate) 'separate': true,
+  };
+
+  ChannelRule withField(String key, Object? value) =>
+      ChannelRule.fromJson({...toJson(), key: value});
+
+  static String providerKey(String id) => 'provider:$id';
+
+  static String fingerprint(ModelProvider provider) {
+    final endpoints = <String>{
+      for (final model in provider.models)
+        if (model.protocol != null || model.endpointUrl != null)
+          jsonEncode([
+            model.id,
+            provider.protocolOf(model).name,
+            provider.endpointOf(model)?.trim(),
+          ]),
+    }.toList()..sort();
+    return sha256
+        .convert(
+          utf8.encode(
+            jsonEncode([
+              provider.id,
+              provider.protocol.name,
+              provider.baseUrl.trim(),
+              provider.endpointUrl?.trim(),
+              endpoints,
+              provider.follows,
+            ]),
+          ),
+        )
+        .toString();
+  }
+
+  bool trusts(ModelProvider provider) =>
+      trust != null && trust == fingerprint(provider);
+}
+
+class ModelChannel {
+  const ModelChannel({
+    required this.provider,
+    required this.model,
+    required this.alias,
+    required this.priority,
+    required this.cost,
+    required this.preset,
+    required this.trusted,
+    required this.order,
+  });
+  final ModelProvider provider;
+  final ProviderModel model;
+  final String alias;
+  final int priority;
+  final double? cost;
+  final bool preset;
+  final bool trusted;
+  final int order;
+
+  String get ref => modelRef(provider.id, model.id);
+  String get group => alias.isEmpty ? ref : 'group:${alias.toLowerCase()}';
+  String get label => alias.isEmpty ? provider.labelOf(model) : alias;
+  ProviderProtocol get protocol => provider.protocolOf(model);
+  bool get responses =>
+      protocol == ProviderProtocol.openaiResponses ||
+      protocol == ProviderProtocol.codex;
+
+  static int compare(ModelChannel a, ModelChannel b) {
+    final rank = a.priority.compareTo(b.priority);
+    if (rank != 0) return rank;
+    final price = (a.cost ?? double.infinity).compareTo(
+      b.cost ?? double.infinity,
+    );
+    return price != 0 ? price : a.order.compareTo(b.order);
+  }
+}
+
+/// Built only from enabled conversation models. CLI-only agents do not
+/// have an HTTP destination and cannot participate in a failover pool.
+class ChannelCatalog {
+  ChannelCatalog(List<ModelProvider> providers, Object? settings) {
+    if (settings is Map) {
+      automatic = settings['automatic'] == true;
+      if (settings['rules'] case final Map map) {
+        for (final entry in map.entries) {
+          if (entry.key is String) {
+            rules[entry.key as String] = ChannelRule.fromJson(entry.value);
+          }
+        }
+      }
+    }
+    for (final provider in providers) {
+      if (!provider.enabled) continue;
+      final defaults = rule(ChannelRule.providerKey(provider.id));
+      final trusted = defaults.trusts(provider);
+      for (final model in provider.enabledModels) {
+        if (provider.protocolOf(model) == ProviderProtocol.agy) continue;
+        final ref = modelRef(provider.id, model.id);
+        final own = rule(ref);
+        final alias = own.separate
+            ? ''
+            : own.alias.isNotEmpty
+            ? own.alias
+            : automatic
+            ? suggest(model.id)
+            : '';
+        final channel = ModelChannel(
+          provider: provider,
+          model: model,
+          alias: alias,
+          priority: own.priority ?? defaults.priority ?? 100,
+          cost: own.cost ?? defaults.cost,
+          preset: own.preset ?? defaults.preset ?? false,
+          trusted: trusted,
+          order: members.length,
+        );
+        members[ref] = channel;
+        groups.putIfAbsent(channel.group, () => []).add(channel);
+      }
+    }
+    for (final channels in groups.values) {
+      channels.sort(ModelChannel.compare);
+    }
+  }
+
+  static const key = 'models.channels';
+  static const projectsKey = 'models.privateProjects';
+  final rules = <String, ChannelRule>{};
+  bool automatic = false;
+  final members = <String, ModelChannel>{};
+  final groups = <String, List<ModelChannel>>{};
+
+  ChannelRule rule(String key) => rules[key] ?? const ChannelRule();
+  bool get enabled => automatic || rules.isNotEmpty;
+  Map<String, Object> toJson() => {
+    if (automatic) 'automatic': true,
+    if (rules.isNotEmpty)
+      'rules': {
+        for (final entry in rules.entries) entry.key: entry.value.toJson(),
+      },
+  };
+
+  // Strip only vendor namespaces and a complete snapshot date. Keep
+  // variant, model generation, context length and capability suffixes.
+  static String suggest(String id) {
+    final name = id
+        .trim()
+        .split('/')
+        .last
+        .replaceFirst(
+          RegExp(
+            r'[-_](?:20\d{2})-?(?:0[1-9]|1[0-2])-?(?:0[1-9]|[12]\d|3[01])$',
+          ),
+          '',
+        );
+    if (!RegExp(
+      r'^(?:gpt-|o[134](?:-|$)|claude-|deepseek-|gemini-|grok-)',
+      caseSensitive: false,
+    ).hasMatch(name)) {
+      return '';
+    }
+    return name.toLowerCase().replaceFirstMapped(
+      RegExp(r'^(gpt|claude|deepseek|gemini|grok)(?=-)'),
+      (m) => const {
+        'gpt': 'GPT',
+        'claude': 'Claude',
+        'deepseek': 'DeepSeek',
+        'gemini': 'Gemini',
+        'grok': 'Grok',
+      }[m[0]]!,
+    );
+  }
+
+  List<ModelChannel> candidates(
+    String ref, {
+    bool restricted = false,
+    String? pin,
+    bool responsesOnly = false,
+  }) {
+    return inGroup(
+      members[ref]?.group,
+      restricted: restricted,
+      pin: pin,
+      responsesOnly: responsesOnly,
+    );
+  }
+
+  List<ModelChannel> inGroup(
+    String? key, {
+    bool restricted = false,
+    String? pin,
+    bool responsesOnly = false,
+  }) {
+    final group = groups[key];
+    if (group == null) return const [];
+    return [
+      for (final channel in group)
+        if ((!restricted || channel.trusted) &&
+            (pin == null || pin == channel.ref) &&
+            (!responsesOnly || channel.responses))
+          channel,
+    ];
+  }
+
+  static String normalize(String location) {
+    final name = location.trim();
+    if (name.isEmpty || name == '.') return '';
+    if (name.contains('://')) return name.replaceFirst(RegExp(r'/+$'), '');
+    if (p.windows.isAbsolute(name) && !name.startsWith('/')) {
+      return p.windows.normalize(name).replaceAll(r'\', '/').toLowerCase();
+    }
+    return p.posix.normalize(name);
+  }
+
+  static bool covers(String root, String location) {
+    final path = normalize(location);
+    final dir = normalize(root);
+    return dir.isNotEmpty &&
+        (path == dir || path.startsWith(dir.endsWith('/') ? dir : '$dir/'));
+  }
+}
+
+/// A capability issued for one agent process. The policy is re-evaluated on
+/// each attempt, including compact requests, role overrides and retries.
+class ChannelScope {
+  ChannelScope({
+    required this.origin,
+    required this.catalog,
+    required this.restricted,
+    this.pin,
+    this.template = '',
+    this.onSelected,
+    this.firstResponseTimeout = const Duration(seconds: 90),
+  }) : group = catalog().members[origin]?.group;
+
+  final String origin;
+  final String? group;
+  final ChannelCatalog Function() catalog;
+  final bool Function() restricted;
+  final String? pin;
+  final String template;
+  final void Function(ModelChannel)? onSelected;
+  final Duration firstResponseTimeout;
+
+  bool _closed = false;
+  bool get closed => _closed;
+  final _closers = <void Function()>[];
+  void onClose(void Function() release) {
+    if (_closed) {
+      release();
+    } else {
+      _closers.add(release);
+    }
+  }
+
+  void close() {
+    if (_closed) return;
+    _closed = true;
+    for (final release in _closers) {
+      release();
+    }
+    _closers.clear();
+  }
+
+  bool isMain(String ref) =>
+      origin == ref ||
+      (group != null && catalog().members[ref]?.group == group);
+
+  List<ModelChannel> candidates(String ref, {bool responsesOnly = false}) {
+    if (closed) return const [];
+    final current = catalog();
+    final source = current.members[ref];
+    final originNow = current.members[origin];
+    if (group == null || (originNow != null && originNow.group != group)) {
+      return const [];
+    }
+    final main = ref == origin || source?.group == group;
+    final result = current.inGroup(
+      main ? group : source?.group,
+      restricted: restricted(),
+      pin: main ? pin : null,
+      responsesOnly: responsesOnly,
+    );
+    if (main || pin == null) return result;
+    // A manual pin covers auxiliary calls too. Never use a different host.
+    return result
+        .where((c) => c.provider.id == current.members[pin]?.provider.id)
+        .toList();
+  }
+
+  /// Work on a fresh request for each attempt. Keep project instructions,
+  /// tool definitions and conversation history intact, even for presets.
+  Map<String, Object?> body(
+    Map<String, Object?> clean,
+    ModelChannel channel, {
+    required bool responses,
+    String suffix = '',
+  }) {
+    final body = <String, Object?>{
+      ...clean,
+      'model': '${channel.model.id}$suffix',
+    };
+    if (channel.preset || template.trim().isEmpty || channel.group != group) {
+      return body;
+    }
+    final key = responses ? 'instructions' : 'system';
+    final existing = body[key];
+    if (existing is List && !responses) {
+      if (!existing.any((v) => v is Map && v['text'] == template)) {
+        body[key] = [
+          ...existing,
+          {'type': 'text', 'text': template},
+        ];
+      }
+    } else if (existing == null || existing == '') {
+      body[key] = template;
+    } else if (existing is String && !existing.contains(template)) {
+      body[key] = '$existing\n\n$template';
+    }
+    return body;
+  }
+}
+
+abstract interface class SelectsChannels {
+  static const privateKey = 'conversationRestricted';
+  static const pinKey = 'conversationChannel';
+  static const templateKey = 'conversationTemplate';
+  static const groupKey = 'conversationLogicalModel';
+  static const keys = {privateKey, pinKey, templateKey, groupKey};
+  String? get logicalModel;
+  String? get storedSelection;
+  bool get sessionRestricted;
+  bool get projectRestricted;
+  bool get projectManagedHere;
+  String? get selectedChannel;
+  ModelChannel? get lastChannel;
+  bool get restricted;
+  bool get extensionEnabled;
+  String? get pinnedChannel;
+  String? get actualChannel;
+  String get projectLocation;
+  bool get canSelectChannel;
+  List<ModelChannel> channelsFor(String ref);
+  void setChannel(String? pin);
+  void setRestricted(bool enabled);
+  Future<void> setProjectRestricted(bool enabled);
+  void setExtension(bool enabled);
+}
+
+extension SavedChannels on SelectsChannels {
+  Map<String, String> get savedChannels => {
+    if (sessionRestricted) SelectsChannels.privateKey: 'true',
+    if (!extensionEnabled) SelectsChannels.templateKey: 'false',
+    SelectsChannels.pinKey: ?pinnedChannel,
+    SelectsChannels.groupKey: ?logicalModel,
+  };
+}

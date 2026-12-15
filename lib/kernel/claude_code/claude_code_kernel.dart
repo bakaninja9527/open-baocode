@@ -11,6 +11,7 @@ import '../../chat/chat_models.dart';
 import '../../chat/composer/paste_store.dart';
 import '../../chat/composer/remote_drops.dart';
 import '../../models/codex/codex_service.dart';
+import '../../models/channel_session.dart';
 import '../../models/engine_route.dart';
 import '../../models/global_rules.dart';
 import '../../models/launch_environment.dart';
@@ -588,12 +589,23 @@ class ClaudeCodeKernel
   /// shows it: to the first offered upstream's model.
   String? get _model {
     final picked = _pickedModel;
+    if (channels.bound) {
+      if (picked != null && parseModelRef(picked) != null) {
+        return channels.eligible(picked);
+      }
+      if (channels.pinnedChannel != null) return null;
+      return _firstModel;
+    }
     if (_resolveCustom(picked) != null) return picked;
     if (_builtinOffered) return picked;
     return _firstModel ?? (_builtinAvailable ? picked : null);
   }
 
-  set _model(String? model) => _pickedModel = model;
+  set _model(String? model) {
+    _pickedModel = model;
+    channels.remember(model);
+  }
+
   String? _pickedModel;
 
   /// The provider's model the process was started on, which its
@@ -801,6 +813,26 @@ class ClaudeCodeKernel
     );
   }
 
+  @override
+  late final ChannelSession channels = ChannelSession(
+    providers: _providers,
+    settings: _context.settings,
+    location: () => _cwd,
+    folders: () => [...?_workspace?.folders, ...?_workspace?.reaches],
+    isIdle: () =>
+        !_disposed &&
+        _turn == null &&
+        !_cliWorking &&
+        _queued.isEmpty &&
+        _permissions.isEmpty &&
+        !_translator.workingInBackground,
+    selected: () => _model,
+    changed: () {
+      if (!_disposed) emitInfoChanged();
+    },
+    policyChanged: _providersChanged,
+  );
+
   ModelEngine _engine = ModelEngine.auto;
   String _profile = 'auto';
 
@@ -858,8 +890,14 @@ class ClaudeCodeKernel
     if (preference != ModelEngine.auto && options.contains(preference)) {
       return preference;
     }
+    // An automatic mixed-protocol pool needs a Messages front end. Only
+    // native Responses destinations can take an app-server request.
     if (_providers.autoEngine &&
         _prefersCodex(provider, info) &&
+        (channels.pinnedChannel != null ||
+            channels
+                .channelsFor(model!)
+                .every((channel) => channel.responses)) &&
         _providers.codexExecutable != null) {
       return ModelEngine.codex;
     }
@@ -914,6 +952,7 @@ class ClaudeCodeKernel
   }
 
   String _rulePathFor(String? model) {
+    if (!channels.extensionEnabled) return '';
     if (_localInteractive && _profile != 'auto') {
       if (_profile == 'none') return '';
       return _providers.globalRules[_profile] ??
@@ -925,6 +964,11 @@ class ClaudeCodeKernel
       return '';
     }
     final custom = _resolveCustom(model);
+    final channel = _providers.channels.members[model];
+    if (channel != null && channel.alias.isNotEmpty) {
+      final template = _providers.globalRules[channel.group];
+      if (template != null) return template;
+    }
     return _providers.ruleFor(custom?.$1, custom?.$2, builtin: model);
   }
 
@@ -948,7 +992,12 @@ class ClaudeCodeKernel
     final changed =
         live && (_rulesChanged(selected) || _providerKey != _launchedProvider);
     final source = live ? _loadedRule : await GlobalRules.load(next);
+    final actual = channels.lastChannel;
     final view = <String, Object?>{
+      if (actual != null) 'channel': actual.provider.name,
+      if (actual != null) 'preset': actual.preset,
+      'restricted': channels.restricted,
+      'routedTemplate': channels.scope?.template,
       'selected': label,
       'engineName': effectiveEngine.label,
       'ruleProfile': _profile,
@@ -958,7 +1007,7 @@ class ClaudeCodeKernel
       'next': GlobalRules.expand(next),
       'rules': source.text,
       'problem': source.problem,
-      'native': source.native,
+      'native': channels.scope == null && source.native,
       'loadedModel': changed ? _loadedModelLabel : label,
       'files': [
         for (final f in _contextDetail?.memoryFiles ?? const <ContextItem>[])
@@ -1000,6 +1049,11 @@ class ClaudeCodeKernel
       // environment that points Claude Code at it, and compaction within
       // the model's window.
       final custom = _custom;
+      if (custom == null && channels.bound) {
+        throw const ClaudeNoModel(
+          'No eligible channel. Select a trusted model in Settings → Models.',
+        );
+      }
       final target = _launchTarget;
       final route = _route(_model);
       final useCodex = route == ModelEngine.codex && custom != null;
@@ -1019,6 +1073,26 @@ class ClaudeCodeKernel
       final agy =
           custom != null &&
           custom.$1.protocolOf(custom.$2) == ProviderProtocol.agy;
+      final workspace = _workspace;
+      final template = <String>[
+        if (effectiveEngine == ModelEngine.builtin &&
+            workspace?.ownPrompt != true)
+          ?CoreSystemPrompt.current().appended,
+        ?rules.appendTo(null, nativeLoader: false),
+      ].join('\n\n');
+      final scope = channels.start(
+        custom == null ? null : modelRef(custom.$1.id, custom.$2.id),
+        template,
+      );
+      if ((channels.restricted || channels.pinnedChannel != null) &&
+          (scope == null ||
+              scope
+                  .candidates(scope.origin, responsesOnly: useCodex)
+                  .isEmpty)) {
+        throw const ClaudeNoModel(
+          'No trusted compatible channel. The request was not sent.',
+        );
+      }
       Map<String, String>? env;
       if ((custom, model) case ((final provider, _), final model?)
           when !agy && !useCodex) {
@@ -1027,7 +1101,9 @@ class ClaudeCodeKernel
             // The window picked, as the model's own: else the CLI holds
             // the conversation to 200K. The provider's env may say else.
             ClaudeModelVariables.maxContextTokens: '${_autocompact!}',
-            ...await _providerEnvironment(provider, model),
+            ...await (scope == null
+                ? _providerEnvironment(provider, model)
+                : providerLaunchEnvironment(provider, model, scope: scope)),
           };
         } on Object catch (error) {
           throw ClaudeUnavailable(
@@ -1036,7 +1112,6 @@ class ClaudeCodeKernel
           );
         }
       }
-      final workspace = _workspace;
       _launchedProvider = target.provider;
       _launchedModel = custom != null ? _model : null;
       _modelRefused = false;
@@ -1080,6 +1155,7 @@ class ClaudeCodeKernel
                   fast: _pickedFast[_model] ?? false,
                 )
               : null,
+          channelScope: scope,
           codexExecutable: useCodex ? _providers.codexExecutable : null,
           directories: [...?workspace?.folders, ...?workspace?.reaches],
           folderInstructions: workspace?.folders.isNotEmpty ?? false,
@@ -1088,10 +1164,13 @@ class ClaudeCodeKernel
           readable: RemoteLocation.isRemote(_cwd)
               ? RemoteDrops.folders
               : [?PasteStore.directory],
-          instructions: rules.appendTo(workspace?.instructions),
+          instructions: scope == null
+              ? rules.appendTo(workspace?.instructions)
+              : workspace?.instructions,
           ruleExcludes:
-              (_profile == 'none' && _localInteractive) ||
-                  (rulePath.isNotEmpty && !rules.native)
+              ((_profile == 'none' || !channels.extensionEnabled) &&
+                      _localInteractive) ||
+                  (rulePath.isNotEmpty && (scope != null || !rules.native))
               ? GlobalRules.excludes
               : const [],
           ruleDigest: rulePath.isEmpty ? null : rules.digest(rulePath),
@@ -1206,6 +1285,7 @@ class ClaudeCodeKernel
       }
       _syncContextWindow();
     } on ClaudeUnavailable catch (error) {
+      channels.close();
       _fail(
         error.message,
         error.detail,
@@ -1286,6 +1366,7 @@ class ClaudeCodeKernel
   }
 
   void _teardown() {
+    channels.close();
     _forgetIdle();
     _usage?.close();
     _usage = null;
@@ -2876,6 +2957,7 @@ class ClaudeCodeKernel
       message,
       ClaudeSdkCall(
         cwd: _cwd,
+        restricted: channels.restricted,
         sessionId: _sessionId,
         cancelled: _sdkCallsCancelled.future,
         ask: _sdkAsk,
@@ -3218,10 +3300,24 @@ class ClaudeCodeKernel
 
   /// Whether [model] is held to a limit known here: the plan's, or its
   /// ChatGPT accounts' quota; not another provider's.
-  bool _hasLimit(String? model) => switch (_providers.resolve(model)) {
-    (final provider, _) => provider.protocol.usesAccounts,
-    null => true,
-  };
+  bool _canRelay(String? model) =>
+      model != null &&
+      channels.pinnedChannel == null &&
+      _providers.channels
+              .candidates(
+                model,
+                restricted: channels.restricted,
+                responsesOnly: _route(model) == ModelEngine.codex,
+              )
+              .length >
+          1;
+
+  bool _hasLimit(String? model) =>
+      !_canRelay(model) &&
+      switch (_providers.resolve(model)) {
+        (final provider, _) => provider.protocol.usesAccounts,
+        null => true,
+      };
 
   /// The usage limit is hit, to reset [at]; null, it no longer holds.
   /// [on] is whose: '' the plan's, else the provider's of [_accountsLimited].
@@ -3238,7 +3334,7 @@ class ClaudeCodeKernel
   /// A turn failed on a provider of ChatGPT accounts: if each one is out
   /// of quota, its limit is hit, to reset as the first is back.
   void _accountsLimited() {
-    if (_launchedProvider.isEmpty) return;
+    if (_launchedProvider.isEmpty || _canRelay(_model)) return;
     if (_custom case (final provider, _) when provider.protocol.usesAccounts) {
       if ((_codex ?? codexService).backAt(provider) case final at?) {
         _limitHit(at, on: _launchedProvider);
@@ -4434,6 +4530,11 @@ class ClaudeCodeKernel
     if (model == null || (model == _currentModel?.value && !again)) {
       return null;
     }
+    final base = _baseOf(model);
+    if (_currentModel?.long == true &&
+        _models[base]?.any((v) => v.long) == false) {
+      _window = _pickedWindows[base] ?? _windows['200k'];
+    }
     _model = model;
     _fallback = null;
     return ('set_model', {'model': model});
@@ -4519,6 +4620,7 @@ class ClaudeCodeKernel
   /// core; on an SSH host, whenever its core is not forced to BaoCode's own
   /// core (Automatic tries the host's CLI first).
   bool get _builtinAvailable {
+    if (channels.restricted || channels.pinnedChannel != null) return false;
     if (RemoteLocation.hostOf(_cwd) case final host?) {
       return remoteCoreOf(host) != SshCore.builtin;
     }
@@ -4552,7 +4654,9 @@ class ClaudeCodeKernel
         if (provider.protocolOf(info) == ProviderProtocol.agy && !_agyOffered) {
           continue;
         }
-        return modelRef(provider.id, info.id);
+        final ref = modelRef(provider.id, info.id);
+        if (channels.restricted && channels.eligible(ref) != ref) continue;
+        return ref;
       }
     }
     return null;
@@ -4585,9 +4689,12 @@ class ClaudeCodeKernel
   /// user set it up, else the provider and its setup.
   String _providerKeyOf(String? model) {
     final custom = _resolveCustom(model);
-    if (custom == null) return '';
+    if (custom == null) {
+      return channels.bound ? '!blocked' : '';
+    }
     final (provider, info) = custom;
     final route = _route(model);
+    final policy = channels.fingerprint(modelRef(provider.id, info.id));
     // Each native connection is scoped to a single model and speed.
     final native = route == ModelEngine.codex
         ? jsonEncode([
@@ -4597,7 +4704,7 @@ class ClaudeCodeKernel
             _providers.codexExecutable,
           ])
         : '';
-    return '${provider.id}|${provider.launchFingerprint}|${route.name}|$_profile|$native';
+    return '${provider.id}|${provider.launchFingerprint}|${route.name}|$_profile|$native$policy';
   }
 
   String get _providerKey => _providerKeyOf(_model);
@@ -4631,6 +4738,17 @@ class ClaudeCodeKernel
 
   void _providersChanged() {
     if (_disposed) return;
+    channels.remember(_pickedModel);
+    if (channels.needsProtection && _running) {
+      // An already running direct CLI cannot adopt a restricted endpoint.
+      // Stop it before accepting any more messages for this project.
+      if (_busy) {
+        cancel();
+        _parkQueue();
+      }
+      _teardown();
+      _setHealth(KernelHealth.idle);
+    }
     emitInfoChanged();
     _syncContextWindow();
     // Failed for want of a model, it starts on the first one added.
@@ -4677,6 +4795,7 @@ class ClaudeCodeKernel
   /// which resumes it there).
   void _selectModel(String id, {bool keep = true}) {
     if (keep) _keepModelSettings();
+    channels.modelChanged(id, _model);
     if (!_compatible(id).contains(_engine)) _engine = ModelEngine.auto;
     // Picked again over the one answering in its place: switched back to.
     final again = _fallback != null;
@@ -4848,7 +4967,7 @@ class ClaudeCodeKernel
           if (provider.protocol != ProviderProtocol.agy || _agyOffered)
             provider,
       ];
-      return [
+      final options = <KernelOption>[
         // Shown unless turned off in Settings → Models; never on BaoCode's
         // own core, which runs on the upstreams alone.
         if (_builtinOffered)
@@ -4880,22 +4999,44 @@ class ClaudeCodeKernel
               ),
         for (final provider in providers)
           for (final info in provider.enabledModels)
-            KernelOption(
-              modelRef(provider.id, info.id),
-              provider.labelOf(info),
-              Icons.hub_outlined,
-              [
-                info.id,
-                if (info.contextWindow case final tokens?) formatTokens(tokens),
-              ].join(' · '),
-              group: KernelOptionGroup(
-                provider.id,
-                provider.name,
-                warning: _providers.error(provider.id),
-                iconBuilder: _providerIcon(provider.id),
+            if (channels.show(provider, info, _model))
+              KernelOption(
+                modelRef(provider.id, info.id),
+                _providers
+                        .channels
+                        .members[modelRef(provider.id, info.id)]
+                        ?.label ??
+                    provider.labelOf(info),
+                Icons.hub_outlined,
+                [
+                  info.id,
+                  if (info.contextWindow case final tokens?)
+                    formatTokens(tokens),
+                ].join(' · '),
+                group:
+                    _providers
+                            .channels
+                            .members[modelRef(provider.id, info.id)]
+                            ?.alias
+                            .isNotEmpty ==
+                        true
+                    ? null
+                    : KernelOptionGroup(
+                        provider.id,
+                        provider.name,
+                        warning: _providers.error(provider.id),
+                        iconBuilder: _providerIcon(provider.id),
+                      ),
+                iconBuilder: _modelIcon(provider.id, info.id),
               ),
-              iconBuilder: _modelIcon(provider.id, info.id),
-            ),
+      ];
+      // Keep provider headings contiguous when grouped and standalone
+      // models alternate inside one upstream.
+      return [
+        for (final option in options)
+          if (option.group == null) option,
+        for (final option in options)
+          if (option.group != null) option,
       ];
     },
     selected: () {
@@ -5275,6 +5416,7 @@ class ClaudeCodeKernel
         return;
       }
       final switched = _modelChange(_variantOf(model)?.value);
+      if (switched != null) _syncContextWindow();
       // Shown as picked until the CLI says otherwise.
       _effort = _appliedEffort = id;
       _change([

@@ -15477,4 +15477,150 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get bundledBash => 'Open-BaoCode Bash';
+
+  @override
+  String get channelTitle => 'Kênh và chuyển dự phòng';
+
+  @override
+  String get channelSharedHelp =>
+      'Cuộc trò chuyện chung có thể gửi toàn bộ lịch sử tới bất kỳ kênh nào của cùng mô hình. Dùng chế độ hạn chế cho mã riêng tư.';
+
+  @override
+  String get channelAutomatic => 'Tự động nhóm mã mô hình';
+
+  @override
+  String get channelAutomaticHelp =>
+      'Nhận dạng tiền tố nhà cung cấp và hậu tố ngày. Kiểm tra các nhóm bên dưới trước khi dùng. Khi tắt vẫn đặt tên chung thủ công được.';
+
+  @override
+  String get channelProviderHelp =>
+      'Đặt mặc định cho kênh rồi tùy chỉnh theo từng mô hình.';
+
+  @override
+  String get channelGroupEmpty => 'Chưa có mô hình nào dùng chung nhóm kênh';
+
+  @override
+  String get channelMapHelp =>
+      'Đặt cùng tên cho các mô hình tương đương ở từng nhà cung cấp. Để trống để dùng quy tắc tự động.';
+
+  @override
+  String get channelTrustHelp =>
+      'Cho phép cuộc trò chuyện riêng tư dùng kênh này, kể cả điểm cuối riêng của từng mô hình. Hãy xác minh mọi địa chỉ.';
+
+  @override
+  String get channelTrustChanged =>
+      'Đích đã thay đổi. Xác minh các điểm cuối rồi bật lại tin cậy.';
+
+  @override
+  String get channelTrusted => 'Kênh tin cậy cho chế độ hạn chế';
+
+  @override
+  String get channelPreset => 'Máy chủ đã cài chỉ dẫn';
+
+  @override
+  String get channelPresetHelp =>
+      'Bỏ qua mẫu bổ sung cục bộ. Giữ chỉ dẫn dự án và lõi. Hãy xác nhận mẫu trên máy chủ khớp mẫu cục bộ.';
+
+  @override
+  String get channelRaw => 'Chuyển tiếp nguyên bản';
+
+  @override
+  String get channelOrder => 'Thứ tự thử';
+
+  @override
+  String get channelOrderHelp =>
+      'Ưu tiên số nhỏ trước, sau đó chi phí thấp rồi thứ tự kênh. Chi phí trống xếp cuối. ✓ là kênh tin cậy.';
+
+  @override
+  String get channelPriority => 'Ưu tiên kênh';
+
+  @override
+  String get channelCost => 'Chi phí tương đối';
+
+  @override
+  String get channelNumberHelp =>
+      'Ưu tiên phải là số nguyên từ 0 đến 9999. Chi phí không âm.';
+
+  @override
+  String get channelModelPriority => 'Ưu tiên mô hình';
+
+  @override
+  String get channelModelCost => 'Chi phí mô hình';
+
+  @override
+  String get channelSeparate => 'Tách riêng mô hình này';
+
+  @override
+  String get channelAlias => 'Tên chung';
+
+  @override
+  String get channelAliasHelp => 'Tối đa 100 ký tự trên một dòng.';
+
+  @override
+  String get channelModelPreset => 'Chỉ dẫn của mô hình';
+
+  @override
+  String get channelTemplate => 'Tệp quy tắc chung cho mô hình';
+
+  @override
+  String get channelAuto => 'Tự động chuyển kênh';
+
+  @override
+  String get channelActual => 'Kênh phản hồi gần nhất';
+
+  @override
+  String get channelLock => 'Ghim một kênh';
+
+  @override
+  String get channelPrivate => 'Hạn chế cuộc trò chuyện này';
+
+  @override
+  String get channelProject => 'Hạn chế toàn bộ dự án';
+
+  @override
+  String get channelPrivateHelp =>
+      'Chỉ gửi tới kênh tin cậy. Nếu không có kênh phù hợp, dừng gửi. Hạn chế dự án áp dụng cho mọi cuộc trò chuyện.';
+
+  @override
+  String get channelBlocked => 'Không có kênh tin cậy';
+
+  @override
+  String get channelPinBlocked => 'Kênh đã ghim không khả dụng';
+
+  @override
+  String get channelExtension => 'Chỉ dẫn bổ sung cục bộ';
+
+  @override
+  String get channelSkipped => 'Kênh có chỉ dẫn sẵn. Đã bỏ qua mẫu cục bộ.';
+
+  @override
+  String get channelRestricted => 'Hạn chế';
+
+  @override
+  String get channelAutomaticShort => 'Dùng chung';
+
+  @override
+  String get channelCodexHelp =>
+      'Lõi Codex gốc chỉ chuyển tới kênh tương thích Responses.';
+
+  @override
+  String get channelBusy =>
+      'Chờ lượt hiện tại và hàng đợi hoàn tất trước khi đổi kênh.';
+
+  @override
+  String get channelRoute => 'Kênh';
+
+  @override
+  String get channelUnrestrict => 'Cho phép dùng chung kênh?';
+
+  @override
+  String get channelUnrestrictHelp =>
+      'Yêu cầu sau có thể gửi lịch sử và mã riêng tư tới các kênh khác, kể cả kênh công cộng đã cấu hình.';
+
+  @override
+  String get channelUnavailable => 'Không có kênh tương thích';
+
+  @override
+  String get channelMixedHelp =>
+      'Nhóm dùng nhiều giao thức. Tự động chọn lõi hỗ trợ chuyển kênh. Chọn Codex thủ công để chỉ dùng các kênh Responses.';
 }

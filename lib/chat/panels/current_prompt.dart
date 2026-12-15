@@ -10,6 +10,7 @@ import '../../l10n/l10n.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/workbench_theme.dart' show themeColors;
 import '../chat_session.dart';
+import 'channel_controls.dart';
 
 /// A local-only read, never a message to the model or a transcript entry.
 class PromptButton extends StatelessWidget {
@@ -128,6 +129,11 @@ class _PromptInspectorDialogState extends State<PromptInspectorDialog> {
               style: style,
             ),
             if (route.codexUnavailable) Text(l.engineCliMissing, style: style),
+            ChannelControls(
+              channels: route.channels,
+              nativeCodex: route.effectiveEngine == ModelEngine.codex,
+              changed: () => setState(() => snapshot = widget.read()),
+            ),
           ],
         ),
       );
@@ -167,14 +173,24 @@ class _PromptInspectorDialogState extends State<PromptInspectorDialog> {
             return Center(child: Text(l.promptStale, style: muted));
           }
           if (data['remote'] == true) {
-            return Center(child: Text(l.promptRemote, style: muted));
+            return ListView(
+              children: [
+                if (widget.session case final session?) _routing(session),
+                Text(l.promptRemote, style: muted),
+              ],
+            );
           }
           final live = data['live'] == true;
           final external = data['external'] == true;
           String text(String k) => data[k]?.toString() ?? '';
           final files = (data['files'] as List? ?? const []).join('\n');
+          final skipped = data['preset'] == true;
+          final template = text('routedTemplate');
           final sections = <String, String>{
-            if (text('rules').isNotEmpty) l.promptRuleText: text('rules'),
+            if (!skipped && template.isNotEmpty)
+              l.channelExtension: template
+            else if (!skipped && text('rules').isNotEmpty)
+              l.promptRuleText: text('rules'),
             if (text('system').isNotEmpty)
               external ? l.promptAppend : l.promptSystem: text('system'),
             if (text('context').isNotEmpty) l.promptContext: text('context'),
@@ -224,6 +240,11 @@ class _PromptInspectorDialogState extends State<PromptInspectorDialog> {
                 ),
               ],
               const SizedBox(height: 14),
+              if (skipped)
+                Text(
+                  l.channelSkipped,
+                  style: muted.copyWith(color: AppColors.accent),
+                ),
               Text(l.ruleTitle, style: muted),
               SelectableText(
                 text('path').isEmpty ? l.ruleUnconfigured : text('path'),
