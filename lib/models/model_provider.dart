@@ -254,6 +254,23 @@ class ProviderModel {
   /// The efforts offered in the picker.
   List<String> get effortLevels => efforts ?? defaultEfforts;
 
+  /// Fixed efforts and persistent reasoning use different wire contracts.
+  /// A provider's explicit list takes priority, including relay-only levels.
+  List<String> levelsFor(ProviderProtocol transport) {
+    if (!isAstraModel(id) ||
+        (transport != ProviderProtocol.openaiResponses &&
+            transport != ProviderProtocol.codex))
+      return effortLevels;
+    final levels = efforts ?? const ['low', 'medium', 'high', 'xhigh', 'max'];
+    return [
+      for (final level in levels)
+        if (level != 'persistent') level,
+      if (transport == ProviderProtocol.openaiResponses &&
+          (efforts == null || levels.contains('persistent')))
+        'persistent',
+    ];
+  }
+
   /// The effort picked unless another is: [defaultEffort] if offered,
   /// else the first; null with none offered.
   String? get initialEffort {
@@ -411,6 +428,7 @@ class ProviderModel {
 
 /// An effort as the picker shows it: `X-High`, `Disable` for `none`.
 String effortLabel(String level) => switch (level) {
+  'persistent' => 'Persistent (24h)',
   'none' => 'Disable',
   'xhigh' => 'X-High',
   '' => level,
@@ -1218,3 +1236,8 @@ int? parseTokens(String text) {
   }.round();
   return tokens > 0 ? tokens : -1;
 }
+
+bool isAstraModel(String id) => RegExp(
+  r'^gpt-6[.]3-astra(?:-[0-9]{4}-[0-9]{2}-[0-9]{2})?$',
+  caseSensitive: false,
+).hasMatch(id);

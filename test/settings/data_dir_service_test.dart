@@ -90,7 +90,7 @@ void main() {
       p.relative(entity.path, from: path),
   ]..sort();
 
-  File pointer() => File(p.join(home, '.baocode', 'config-dir.json'));
+  File pointer() => File(p.join(home, '.open-baocode', 'config-dir.json'));
 
   /// [path]'s permission bits, as `stat` writes them on this platform
   /// (BSD's `-f %Lp`, GNU's `-c %a`).

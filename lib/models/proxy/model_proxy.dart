@@ -298,7 +298,9 @@ class ModelProxy {
         // Agent definitions send effort separately; the picker uses a suffix.
         // Only one the model offers, as the picker would.
         final efforts =
-            found.model(requested.modelName.trim())?.effortLevels ??
+            found
+                .model(requested.modelName.trim())
+                ?.levelsFor(provider.protocol) ??
             ProviderModel.defaultEfforts;
         body['model'] = switch ((body['thinking'], body['output_config'])) {
           ({'type': 'disabled'}, _) => ref.model,
@@ -370,6 +372,10 @@ class ModelProxy {
         body,
         response,
         sessionHeader: request.headers.value(sessionHeaderName),
+        compacting:
+            request.headers.value(UsageHeaders.requestClass) == 'compaction' ||
+            request.headers.value(UsageHeaders.compaction) == 'true' ||
+            request.headers.value(UsageHeaders.compaction) == '1',
         meter: meter,
         search: search,
         probe: probe,
@@ -441,6 +447,7 @@ class ModelProxy {
     UsageMeter? meter,
     Map<String, Object?>? search,
     _Probe? probe,
+    bool compacting = false,
   }) async {
     // Claude Code's session id, for the custom headers' variables
     // ({{CLAUDE_SESSION_ID}}): the same its `metadata.user_id` carries.
@@ -502,10 +509,21 @@ class ModelProxy {
       outgoing = convertClaudeRequestToResponses(
         modelId,
         body,
-        reasoning: thinking,
+        // A summary is a new task. Keep visible history and tool pairs,
+        // without replaying encrypted reasoning or starting another 24h job.
+        reasoning: thinking && !compacting,
       );
-      if (thinking) {
-        outgoing['reasoning'] = {'effort': effort, 'summary': reasoningSummary};
+      if (thinking && !compacting) {
+        if (isAstraModel(modelId) &&
+            effort == 'persistent' &&
+            provider.protocol != ProviderProtocol.openaiResponses) {
+          return _fail(
+            response,
+            400,
+            'Persistent reasoning requires the Responses API.',
+          );
+        }
+        applyResponsesEffort(outgoing, modelId, effort);
       }
       if (fast &&
           (provider.protocol == ProviderProtocol.openaiResponses ||

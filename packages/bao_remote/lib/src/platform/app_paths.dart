@@ -25,9 +25,9 @@ abstract final class AppPaths {
     return dir.isEmpty ? null : p.join(dir, '.config', 'magpie');
   }
 
-  /// The platform's place for the app's data: `%APPDATA%\baocode` on
-  /// Windows, `~/Library/Application Support/baocode` on macOS,
-  /// `~/.config/baocode` elsewhere. The user may move it: the folder in use is
+  /// The platform's place for the app's data: `%APPDATA%\open-baocode` on
+  /// Windows, `~/Library/Application Support/open-baocode` on macOS,
+  /// `~/.config/open-baocode` elsewhere. The user may move it: the folder in use is
   /// `DataDirectory.current`.
   static String dataDir(Map<String, String> environment) {
     final homeDir = home(environment);

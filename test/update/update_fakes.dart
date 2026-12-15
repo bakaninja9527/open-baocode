@@ -19,7 +19,8 @@ String manifestOf(
   'platforms': {
     for (final platform in platforms)
       platform: {
-        'url': 'https://baocode.dev/releases/$version/$platform.bin',
+        'url':
+            'https://github.com/bakaninja9527/open-baocode/releases/download/v$version/$platform.bin',
         'size': 100,
         'sha256': 'a' * 64,
         'signature': base64.encode(List.filled(64, 1)),

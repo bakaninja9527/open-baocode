@@ -146,7 +146,7 @@ static int socket_path(char* path, size_t size) {
   if (!dir || !*dir) dir = "/tmp";
   const size_t n = strlen(dir);
   const char* slash = n > 0 && dir[n - 1] == '/' ? "" : "/";
-  return snprintf(path, size, "%s%sbaocode-browser.sock", dir, slash) <
+  return snprintf(path, size, "%s%sopen-bao.sock", dir, slash) <
                  (int)size
              ? 0
              : -1;

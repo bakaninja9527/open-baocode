@@ -27,11 +27,11 @@ class BrowserBridge extends ChangeNotifier {
   static final instance = BrowserBridge._();
 
   /// The native messaging host's name, as the extension asks for it.
-  static const hostName = 'dev.baocode.browser';
+  static const hostName = 'io.github.bakaninja9527.openbaocode.browser';
 
   /// The extension's id: the Chrome Web Store's, and the zip's to load
   /// unpacked (its manifest's key), the same (docs/release.md, 11).
-  static const extensionIds = ['jfjagocghaaheooicmdnhcholmgdkngk'];
+  static const extensionIds = ['poackcidbdmcfmjplhifbkiifceclcbp'];
 
   /// What BaoCode and the extension say to each other: background.js's
   /// BRIDGE, one more with each change the other has to know of. A browser
@@ -77,7 +77,7 @@ class BrowserBridge extends ChangeNotifier {
 
   /// Where the host finds the app: the same folder for both, the user's
   /// temporary one ([socketFolder] in a test).
-  static String get socketPath => p.join(_folder, 'baocode-browser.sock');
+  static String get socketPath => p.join(_folder, 'open-bao.sock');
 
   /// Over [loopback], what the host finds the app by instead: the port on
   /// 127.0.0.1 and the token it says first, `<port> <token>`.
@@ -98,7 +98,8 @@ class BrowserBridge extends ChangeNotifier {
     if (socketFolder case final folder?) return folder;
     if (Platform.isWindows) {
       final local = windowsLocalAppData();
-      if (local != null && local.isNotEmpty) return p.join(local, 'BaoCode');
+      if (local != null && local.isNotEmpty)
+        return p.join(local, 'Open-BaoCode');
     }
     if (Platform.isLinux) {
       final runtime = Platform.environment['XDG_RUNTIME_DIR'];

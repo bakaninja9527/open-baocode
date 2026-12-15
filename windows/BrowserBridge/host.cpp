@@ -1,7 +1,7 @@
 // baocode-browser-host.exe: the native messaging host of BaoCode's browser
 // extension (browser_extension/) on Windows, as macos/BrowserBridge/host.c
 // is on macOS. The browser starts it for the extension, as
-// dev.baocode.browser.json beside it says (the installer's keys point the
+// io.github.bakaninja9527.openbaocode.browser.json beside it says (the installer's keys point the
 // browsers there, see tool/baocode.iss). It passes the extension's
 // messages to BaoCode and BaoCode's back: waiting for BaoCode while it is
 // not running, and again once it quits.
@@ -241,7 +241,7 @@ static SOCKET connect_known_bao(char* token, size_t size) {
   if (SUCCEEDED(hr) && local && local[0] != 0) {
     wchar_t path[1024];
     const int n = swprintf_s(path, sizeof path / sizeof path[0],
-                             L"%ls\\BaoCode\\baocode-browser.port", local);
+                             L"%ls\\Open-BaoCode\\baocode-browser.port", local);
     CoTaskMemFree(local);
     if (n > 0) {
       SOCKET fd = connect_port_file(path, token, size);

@@ -7,7 +7,7 @@ import 'app_paths.dart';
 
 /// Where [DataDirectory.current] was found.
 enum DataDirectorySource {
-  /// The `BAOCODE_DATA_DIR` environment variable.
+  /// The `OPEN_BAOCODE_DATA_DIR` environment variable.
   environment,
 
   /// `~/.open-baocode/config-dir.json` ([DataDirectoryPointer]).
@@ -166,14 +166,14 @@ class DataDirectory {
   /// Entries that show a folder holds the app's data.
   static const markers = ['User', 'state', 'argv.json'];
 
-  /// The platform's place for it: `%APPDATA%\baocode` on Windows,
-  /// `~/Library/Application Support/baocode` on macOS, `~/.config/baocode`
+  /// The platform's place for it: `%APPDATA%\open-baocode` on Windows,
+  /// `~/Library/Application Support/open-baocode` on macOS, `~/.config/open-baocode`
   /// elsewhere.
   static String defaultPath(Map<String, String> environment) =>
       AppPaths.dataDir(environment);
 
   /// The environment variable that overrides everything else.
-  static const environmentVariable = 'BAOCODE_DATA_DIR';
+  static const environmentVariable = 'OPEN_BAOCODE_DATA_DIR';
 
   @override
   bool operator ==(Object other) =>
@@ -320,7 +320,7 @@ class DataDirectoryResolution {
   DataDirectory get directory => DataDirectory(path, source: source);
 }
 
-/// Where the data directory is: `BAOCODE_DATA_DIR`, else the folder
+/// Where the data directory is: `OPEN_BAOCODE_DATA_DIR`, else the folder
 /// `~/.open-baocode/config-dir.json` names (`{"dataDir": "..."}`), else the
 /// platform's default. One set by either must exist and take files; one
 /// that does not is reported, never replaced by the default unasked (a

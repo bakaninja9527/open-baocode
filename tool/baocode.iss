@@ -238,7 +238,7 @@ Root: HKA; Subkey: "Software\Classes\open-baocode\shell\open\command"; \
   ValueType: string; ValueName: ""; \
   ValueData: """{app}\baocode.exe"" --baocode-link ""%1"""
 ; The browsers' native messaging host for Open-BaoCode's extension, always
-; (windows/BrowserBridge): a browser finds dev.baocode.browser.json, beside
+; (windows/BrowserBridge): a browser finds io.github.bakaninja9527.openbaocode.browser.json, beside
 ; baocode.exe, by its key, and the manifest names the host beside it.
 ; Chrome's key is also the one Brave, Vivaldi and other Chromium browsers
 ; read; Edge and Chromium read their own. The keys above go at uninstall
@@ -249,23 +249,23 @@ Root: HKA; Subkey: "Software\Google\Chrome"; ValueType: none; \
   Flags: uninsdeletekeyifempty
 Root: HKA; Subkey: "Software\Google\Chrome\NativeMessagingHosts"; \
   ValueType: none; Flags: uninsdeletekeyifempty
-Root: HKA; Subkey: "Software\Google\Chrome\NativeMessagingHosts\dev.baocode.browser"; \
+Root: HKA; Subkey: "Software\Google\Chrome\NativeMessagingHosts\io.github.bakaninja9527.openbaocode.browser"; \
   ValueType: string; ValueName: ""; \
-  ValueData: "{app}\dev.baocode.browser.json"; Flags: uninsdeletekey
+  ValueData: "{app}\io.github.bakaninja9527.openbaocode.browser.json"; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\Microsoft\Edge"; ValueType: none; \
   Flags: uninsdeletekeyifempty
 Root: HKA; Subkey: "Software\Microsoft\Edge\NativeMessagingHosts"; \
   ValueType: none; Flags: uninsdeletekeyifempty
-Root: HKA; Subkey: "Software\Microsoft\Edge\NativeMessagingHosts\dev.baocode.browser"; \
+Root: HKA; Subkey: "Software\Microsoft\Edge\NativeMessagingHosts\io.github.bakaninja9527.openbaocode.browser"; \
   ValueType: string; ValueName: ""; \
-  ValueData: "{app}\dev.baocode.browser.json"; Flags: uninsdeletekey
+  ValueData: "{app}\io.github.bakaninja9527.openbaocode.browser.json"; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\Chromium"; ValueType: none; \
   Flags: uninsdeletekeyifempty
 Root: HKA; Subkey: "Software\Chromium\NativeMessagingHosts"; \
   ValueType: none; Flags: uninsdeletekeyifempty
-Root: HKA; Subkey: "Software\Chromium\NativeMessagingHosts\dev.baocode.browser"; \
+Root: HKA; Subkey: "Software\Chromium\NativeMessagingHosts\io.github.bakaninja9527.openbaocode.browser"; \
   ValueType: string; ValueName: ""; \
-  ValueData: "{app}\dev.baocode.browser.json"; Flags: uninsdeletekey
+  ValueData: "{app}\io.github.bakaninja9527.openbaocode.browser.json"; Flags: uninsdeletekey
 ; Unticked: what an earlier install added goes.
 Root: HKA; Subkey: "Software\Classes\*\shell\Open-BaoCode"; ValueType: none; \
   Tasks: not contextmenu; Flags: deletekey

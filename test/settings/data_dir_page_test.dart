@@ -216,20 +216,23 @@ void main() {
     expect(service.migrated, [service.defaultPath]);
   });
 
-  testWidgets('set by BAOCODE_DATA_DIR: nothing to change here', (
+  testWidgets('set by OPEN_BAOCODE_DATA_DIR: nothing to change here', (
     tester,
   ) async {
     await pumpPage(
       tester,
       _FakeService(
         source: DataDirectorySource.environment,
-        environment: const {'HOME': '/home/me', 'BAOCODE_DATA_DIR': '/env'},
+        environment: const {
+          'HOME': '/home/me',
+          'OPEN_BAOCODE_DATA_DIR': '/env',
+        },
       ),
     );
     expect(button(tester, 'Change…').onPressed, isNull);
     expect(button(tester, 'Reset to Default').onPressed, isNull);
     expect(
-      find.text('Set by the BAOCODE_DATA_DIR environment variable.'),
+      find.text('Set by the OPEN_BAOCODE_DATA_DIR environment variable.'),
       findsOneWidget,
     );
   });

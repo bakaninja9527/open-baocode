@@ -768,7 +768,7 @@ class ClaudeCodeKernel
   get _launchTarget {
     final custom = _custom;
     final effort = switch (custom) {
-      (_, final info) => _effortFor(info),
+      (final provider, final info) => _effortFor(provider, info),
       null => _effort,
     };
     return (
@@ -4521,7 +4521,7 @@ class ClaudeCodeKernel
     }
     if (sameProvider) {
       final (provider, info) = target!;
-      final effort = _effortFor(info);
+      final effort = _effortFor(provider, info);
       _model = id;
       _change([
         (
@@ -4576,12 +4576,12 @@ class ClaudeCodeKernel
     for (final info in provider.enabledModels) ...[
       requestedModel(provider, info),
       if (provider.protocolOf(info).proxied)
-        for (final effort in info.effortLevels)
+        for (final effort in info.levelsFor(provider.protocolOf(info)))
           requestedModel(provider, info, effort: effort),
       if (provider.protocolOf(info)
           case ProviderProtocol.openaiResponses || ProviderProtocol.codex) ...[
         requestedModel(provider, info, fast: true),
-        for (final effort in info.effortLevels)
+        for (final effort in info.levelsFor(provider.protocolOf(info)))
           requestedModel(provider, info, effort: effort, fast: true),
       ],
     ],
@@ -4592,8 +4592,10 @@ class ClaudeCodeKernel
 
   /// The effort a provider's model is on: the one picked, if it offers
   /// it, else its own.
-  String? _effortFor(ProviderModel info) =>
-      info.effortLevels.contains(_effort) ? _effort : info.initialEffort;
+  String? _effortFor(ModelProvider provider, ProviderModel info) =>
+      info.levelsFor(provider.protocolOf(info)).contains(_effort)
+      ? _effort
+      : info.initialEffort;
 
   /// The context a provider's model (the one in use) fills before
   /// compacting: the one picked for it, if it offers it, else its own (as
@@ -4629,8 +4631,8 @@ class ClaudeCodeKernel
         );
 
   List<String> _effortLevelsOf(String model) {
-    if (_providers.resolve(model) case (_, final info)) {
-      return info.effortLevels;
+    if (_providers.resolve(model) case (final provider, final info)) {
+      return info.levelsFor(provider.protocolOf(info));
     }
     if (parseModelRef(model) != null) return const [];
     return _variantOf(model)?.effortLevels ?? const [];
@@ -5008,13 +5010,17 @@ class ClaudeCodeKernel
             'medium' => 'Balanced',
             'high' => 'Thinks more',
             'xhigh' => 'Thinks a lot more',
-            'max' => 'Most thinking, this session only',
+            'max' => 'Highest standard fixed effort',
+            'persistent' =>
+              'Experimental 24h window · may increase usage and cost',
+            'ultra' => 'Provider-specific reasoning',
             _ => '',
           },
         ),
     ],
     selected: () {
-      if (_custom case (_, final info)) return _effortFor(info);
+      if (_custom case (final provider, final info))
+        return _effortFor(provider, info);
       final levels = _currentModel?.effortLevels ?? const <String>[];
       final effort = _running ? _appliedEffort : _effort;
       return levels.contains(effort) ? effort : null;
@@ -5022,8 +5028,10 @@ class ClaudeCodeKernel
     selectedFor: (model) {
       if (model == this.model.selected) return effort.selected;
       final level = _pickedEfforts[model] ?? _effort;
-      if (_providers.resolve(model) case (_, final info)) {
-        return info.effortLevels.contains(level) ? level : info.initialEffort;
+      if (_providers.resolve(model) case (final provider, final info)) {
+        return info.levelsFor(provider.protocolOf(info)).contains(level)
+            ? level
+            : info.initialEffort;
       }
       return _effortLevelsOf(model).contains(level) ? level : null;
     },
@@ -5105,7 +5113,7 @@ class ClaudeCodeKernel
                 'model': requestedModel(
                   provider,
                   info,
-                  effort: _effortFor(info),
+                  effort: _effortFor(provider, info),
                   fast: _pickedFast[model]!,
                 ),
               },

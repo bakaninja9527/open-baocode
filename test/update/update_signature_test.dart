@@ -87,8 +87,8 @@ void main() {
       }
     });
 
-    test("the app's key is an Ed25519 public key", () {
-      expect(base64.decode(updatePublicKey), hasLength(32));
+    test("community builds do not trust a default signing key", () {
+      expect(updatePublicKey, isEmpty);
       // And not the test's.
       final signature = UpdateSignature.sign(payload: payload, seed: seed);
       expect(

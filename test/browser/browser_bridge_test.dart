@@ -385,7 +385,9 @@ void main() {
   test('the Windows manifest names the host beside it, for the extension '
       'alone', () {
     final manifest = jsonDecode(
-      File('windows/BrowserBridge/dev.baocode.browser.json').readAsStringSync(),
+      File(
+        'windows/BrowserBridge/io.github.bakaninja9527.openbaocode.browser.json',
+      ).readAsStringSync(),
     ) as Map<String, Object?>;
     expect(manifest, {
       'name': BrowserBridge.hostName,

@@ -74,7 +74,7 @@ const _required = [
   // The browsers' native messaging host and its manifest, which the
   // installer's keys point the browsers to (windows/BrowserBridge).
   'baocode-browser-host.exe',
-  'dev.baocode.browser.json',
+  'io.github.bakaninja9527.openbaocode.browser.json',
   // The headless virtual display helper & service (packages/bao_screen/windows).
   'baocode-vdd-helper.exe',
   // What writes down a fast fail (windows/wer), which the app registers.

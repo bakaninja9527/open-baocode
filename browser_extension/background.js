@@ -16,7 +16,7 @@
 // new method here is said in CAPABILITIES; BRIDGE goes up only for a change
 // an older BaoCode would get wrong.
 
-const HOST = 'dev.baocode.browser';
+const HOST = 'io.github.bakaninja9527.openbaocode.browser';
 const GROUP = 'BaoCode';
 const PROTOCOL = '1.3';
 // What BaoCode and this extension say to each other: one more with each

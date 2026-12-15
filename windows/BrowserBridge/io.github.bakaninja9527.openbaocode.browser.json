@@ -1,9 +1,9 @@
 {
-  "name": "dev.baocode.browser",
+  "name": "io.github.bakaninja9527.openbaocode.browser",
   "description": "BaoCode",
   "path": "baocode-browser-host.exe",
   "type": "stdio",
   "allowed_origins": [
-    "chrome-extension://jfjagocghaaheooicmdnhcholmgdkngk/"
+    "chrome-extension://poackcidbdmcfmjplhifbkiifceclcbp/"
   ]
 }

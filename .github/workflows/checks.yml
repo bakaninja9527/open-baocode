@@ -39,7 +39,8 @@ jobs:
           cp "$RUNNER_TEMP/target/$target/release/libbao_iroh.so" "../build/prebuilt/$target/"
       - name: Run core regression tests
         run: |
-          flutter test test/models/{codex,global_rules,windows_rules}_test.dart \
+          flutter test test/update/update_{signature,manifest,controller,service}_test.dart test/platform/data_dir_test.dart test/update/updates_page_test.dart test/browser/extension_store_test.dart \
+            test/models/{codex,global_rules,windows_rules}_test.dart \
             test/kernel/usage_limit_kernel_test.dart test/kernel/community_session_test.dart \
             test/models/proxy/translate/responses_{request,response}_test.dart
       - run: flutter analyze --no-fatal-infos

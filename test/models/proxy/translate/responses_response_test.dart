@@ -902,6 +902,11 @@ void main() {
 
   const cacheCases = [
     (
+      name: 'negative cache details cannot inflate context',
+      usage: '{"input_tokens":200,"output_tokens":42,"input_tokens_details":{"cached_tokens":-30,"cache_creation_tokens":-11}}',
+      want: (200, 42, 0, 0),
+    ),
+    (
       name: 'cache_write_tokens field',
       usage: '{"input_tokens":1000,"output_tokens":200,"input_tokens_details":{"cached_tokens":800,"cache_write_tokens":150}}',
       want: (50, 200, 800, 150),
@@ -914,7 +919,7 @@ void main() {
     (
       name: 'cached_tokens greater than input clamps to zero',
       usage: '{"input_tokens":500,"output_tokens":100,"input_tokens_details":{"cached_tokens":800,"cache_write_tokens":50}}',
-      want: (0, 100, 800, 50),
+      want: (0, 100, 500, 0),
     ),
     (
       name: 'zero cache_write_tokens emits no cache_creation_input_tokens',
@@ -929,7 +934,7 @@ void main() {
     (
       name: 'cached and cache_write greater than input clamp to zero',
       usage: '{"input_tokens":500,"output_tokens":100,"input_tokens_details":{"cached_tokens":300,"cache_write_tokens":300}}',
-      want: (0, 100, 300, 300),
+      want: (0, 100, 300, 200),
     ),
   ];
 

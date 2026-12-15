@@ -103,7 +103,7 @@ class _UpdatesSettingsPageState extends State<UpdatesSettingsPage> {
   Widget _page(BuildContext context, UpdateMode mode) {
     final l10n = context.l10n;
     final service = _service;
-    if (widget.updates == null) {
+    if (widget.updates == null && widget.diagnostics == null) {
       return SettingsPage(
         title: l10n.updatesSettingsTitle,
         children: [
