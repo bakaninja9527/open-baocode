@@ -33,11 +33,11 @@ abstract final class AppPaths {
     final homeDir = home(environment);
     if (Platform.isWindows) {
       final appData = environment['APPDATA'] ?? '';
-      return p.join(appData.isEmpty ? homeDir : appData, 'baocode');
+      return p.join(appData.isEmpty ? homeDir : appData, 'open-baocode');
     }
     return Platform.isMacOS
-        ? p.join(homeDir, 'Library', 'Application Support', 'baocode')
-        : p.join(homeDir, '.config', 'baocode');
+        ? p.join(homeDir, 'Library', 'Application Support', 'open-baocode')
+        : p.join(homeDir, '.config', 'open-baocode');
   }
 
   /// Where what a session's tasks print is kept: `/tmp`, where that is

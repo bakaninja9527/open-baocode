@@ -6,7 +6,8 @@ import 'version.dart';
 
 /// Where the app looks for its next version: the release manifest
 /// dl.baocode.dev serves (docs/auto-update.md has its format).
-const defaultManifestUrl = 'https://dl.baocode.dev/releases/latest.json';
+const defaultManifestUrl =
+    'https://github.com/bakaninja9527/open-baocode/releases/latest/download/latest.json';
 
 /// The environment variable that points the app at another manifest, to
 /// try a release before it is published (a local server's, say).
@@ -38,7 +39,7 @@ class UpdateUrlPolicy {
       ? const UpdateUrlPolicy()
       : UpdateUrlPolicy(extraOrigins: {manifest.origin});
 
-  static const domain = 'baocode.dev';
+  static const domain = 'github.com';
 
   final Set<String> extraOrigins;
 
@@ -53,7 +54,10 @@ class UpdateUrlPolicy {
     return url.scheme == 'https' &&
         !url.hasPort &&
         url.userInfo.isEmpty &&
-        (host == domain || host.endsWith('.$domain'));
+        host == domain &&
+        url.normalizePath().path.startsWith(
+          '/bakaninja9527/open-baocode/releases/download/',
+        );
   }
 }
 

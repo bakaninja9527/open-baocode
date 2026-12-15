@@ -73,7 +73,7 @@ class TelemetryService {
        _inFront = inFront ?? (() => true),
        _newId = newId ?? randomInstallId;
 
-  static const defaultUrl = 'https://stats.baocode.dev/v1/ping';
+  static const defaultUrl = 'https://disabled.invalid/v1/ping';
 
   /// The version of the report's body.
   static const schema = 1;

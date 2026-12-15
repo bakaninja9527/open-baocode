@@ -639,7 +639,7 @@ static void my_application_activate(GApplication* application) {
                           "composited-changed",
                           G_CALLBACK(composited_changed_cb), self,
                           static_cast<GConnectFlags>(0));
-  gtk_window_set_title(window, "BaoCode");
+  gtk_window_set_title(window, "Open-BaoCode");
   gtk_window_set_default_size(window, kDefaultWidth, kDefaultHeight);
   GdkGeometry geometry = {};
   geometry.min_width = kMinWidth;

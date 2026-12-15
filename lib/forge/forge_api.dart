@@ -716,7 +716,7 @@ class GitHubApi extends ForgeApi {
               'type': 'blob',
               'content':
                   'Pictures of the issues opened from BaoCode\'s '
-                  'Stash (https://baocode.dev).\n',
+                  'Stash (https://github.com/bakaninja9527/open-baocode).\n',
             },
           ],
         },

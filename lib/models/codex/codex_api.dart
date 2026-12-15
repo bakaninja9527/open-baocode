@@ -19,7 +19,9 @@ const codexClientVersion = '0.177.3';
 String codexVersion = codexClientVersion;
 
 /// Where baocode.dev keeps the version ([codexVersion]): site/codex.json.
-final codexVersionFeed = Uri.parse('https://baocode.dev/codex.json');
+final codexVersionFeed = Uri.parse(
+  'https://raw.githubusercontent.com/bakaninja9527/open-baocode/main/site/codex.json',
+);
 
 /// The version in [text] (codex.json's): null when it has none.
 String? parseCodexVersion(String text) {

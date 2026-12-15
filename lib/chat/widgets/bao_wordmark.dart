@@ -14,7 +14,7 @@ class BaoWordmark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: 'BaoCode',
+      label: 'Open-BaoCode',
       child: CustomPaint(
         size: _WordmarkPainter.sizeFor(cell),
         painter: _WordmarkPainter(color: color, cell: cell),
@@ -42,6 +42,9 @@ class _WordmarkPainter extends CustomPainter {
   /// 5 × 5 capitals, sitting on the mark's bottom row; set wide, a small
   /// label rather than a title.
   static const _glyphs = {
+    'P': ['####.', '#...#', '####.', '#....', '#....'],
+    'N': ['#...#', '##..#', '#.#.#', '#..##', '#...#'],
+    '-': ['.....', '.....', '#####', '.....', '.....'],
     'B': ['####.', '#...#', '####.', '#...#', '####.'],
     'A': ['.###.', '#...#', '#####', '#...#', '#...#'],
     'O': ['.###.', '#...#', '#...#', '#...#', '.###.'],
@@ -49,7 +52,7 @@ class _WordmarkPainter extends CustomPainter {
     'D': ['####.', '#...#', '#...#', '#...#', '####.'],
     'E': ['#####', '#....', '####.', '#....', '#####'],
   };
-  static const _word = 'BAOCODE';
+  static const _word = 'OPEN-BAOCODE';
   static const _glyphW = 5, _glyphH = 5, _tracking = 2;
 
   /// Between the mark and the name.

@@ -11,6 +11,7 @@ import '../../update/update_controller.dart';
 import '../../update/update_service.dart';
 import '../../update/update_settings.dart';
 import '../../update/version.dart';
+import '../../workspace/editor_launcher.dart' show openExternal;
 import '../user_settings.dart';
 import 'data_dir_page.dart';
 import 'diagnostics_dialog.dart';
@@ -102,6 +103,28 @@ class _UpdatesSettingsPageState extends State<UpdatesSettingsPage> {
   Widget _page(BuildContext context, UpdateMode mode) {
     final l10n = context.l10n;
     final service = _service;
+    if (widget.updates == null) {
+      return SettingsPage(
+        title: l10n.updatesSettingsTitle,
+        children: [
+          SettingsCard(
+            children: [
+              SettingsRow(
+                label: 'Open-BaoCode ${currentAppVersion.marketing}',
+                description: l10n.localeName.startsWith('zh')
+                    ? '社区版仅通过 GitHub Releases 手动更新。'
+                    : 'Update manually from GitHub Releases.',
+                trailing: IdeButton(
+                  label: 'GitHub Releases',
+                  onPressed: () =>
+                      unawaited(openExternal('${UpdateService.downloadPage}')),
+                ),
+              ),
+            ],
+          ),
+        ],
+      );
+    }
     final busy =
         service?.status == UpdateStatus.checking ||
         service?.status == UpdateStatus.downloading;

@@ -172,7 +172,8 @@ class ProcessTransport implements ClaudeCodeTransport, LocalPromptTransport {
       );
       // Read as it starts; gone with it.
       unawaited(process.exitCode.then((_) => deleteFiles()));
-      return ProcessTransport._(process, executable: cli.executable).._submitted=told.systemPrompt;
+      return ProcessTransport._(process, executable: cli.executable)
+        .._submitted = told.systemPrompt;
     } on ProcessException catch (error) {
       await deleteFiles();
       // Which file: Windows' own words for it leave `%1` in its place.

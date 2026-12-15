@@ -18,9 +18,10 @@ enum CommitAttribution {
   /// When the setting is unset, or not one of these.
   static const fallback = baocode;
 
-  static const baoCodeCommit = 'Co-Authored-By: BaoCode <noreply@baocode.dev>';
+  static const baoCodeCommit =
+      'Co-Authored-By: Open-BaoCode <noreply@users.noreply.github.com>';
   static const baoCodePullRequest =
-      '🤖 Generated with [BaoCode](https://baocode.dev)';
+      '🤖 Generated with [Open-BaoCode](https://github.com/bakaninja9527/open-baocode)';
 
   static CommitAttribution parse(Object? setting) =>
       values.where((value) => value.name == setting).firstOrNull ?? fallback;

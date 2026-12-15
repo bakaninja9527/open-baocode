@@ -1,4 +1,4 @@
-// Takes a remote server build already published at dl.baocode.dev (by
+// Takes a remote server build already published at GitHub Releases (by
 // .github/workflows/remote.yml's server-* tags, or with a release) instead
 // of building one: its VERSION and servers.json, all the installers carry.
 // An app packaged with them downloads the builds CI made, not ones only
@@ -14,7 +14,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-const _base = 'https://dl.baocode.dev/releases/remote';
+const _base = 'https://github.com/bakaninja9527/open-baocode/releases';
 
 Future<void> main(List<String> arguments) async {
   final root = File.fromUri(Platform.script).parent.parent.absolute;
@@ -31,25 +31,21 @@ Future<void> main(List<String> arguments) async {
   ];
   final client = HttpClient()..connectionTimeout = const Duration(seconds: 30);
   try {
-    var version = named.firstOrNull ?? 'latest';
-    if (version == 'latest') {
-      _step('Finding the newest remote server');
-      final latest = await _getJson(client, Uri.parse('$_base/latest.json'));
-      version = '${latest['version']}';
-      stdout.writeln('  $version (${latest['tag']}, ${latest['commit']})');
+    final tag = named.firstOrNull ?? 'latest';
+    if (!RegExp(r'^(latest|v[0-9]+[.][0-9]+[.][0-9]+)$').hasMatch(tag)) {
+      _fail('Expected a release tag like v2.0.14 or latest');
     }
-    if (version.contains(RegExp(r'[^A-Za-z0-9._+-]'))) {
-      _fail('$version is not a remote server version.');
-    }
-
-    _step('Taking servers.json of $version');
+    final path = tag == 'latest' ? 'latest/download' : 'download/$tag';
     final servers = await _getJson(
       client,
-      Uri.parse('$_base/$version/servers.json'),
+      Uri.parse('$_base/$path/servers.json'),
     );
-    if (servers['version'] != version) {
-      _fail('$_base/$version/servers.json is for ${servers['version']}.');
+    final version = servers['version'];
+    if (version is! String ||
+        !RegExp(r'^[0-9][A-Za-z0-9._+-]+$').hasMatch(version)) {
+      _fail('Invalid server version');
     }
+    _step('Taking servers.json of $version');
     final files = servers['files'] as Map<String, Object?>;
     for (final MapEntry(key: platform, :value) in files.entries) {
       final file = value as Map<String, Object?>;

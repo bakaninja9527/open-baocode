@@ -103,7 +103,7 @@ class DiagnosticsUploader {
     );
   }
 
-  static const defaultUrl = 'https://stats.baocode.dev/v1/diagnostics';
+  static const defaultUrl = 'https://disabled.invalid/v1/diagnostics';
 
   /// The version of the report's `meta`.
   static const schema = 1;

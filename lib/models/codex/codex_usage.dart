@@ -158,7 +158,8 @@ class CodexUsage {
       return limitedUntil;
     }
     final balance = double.tryParse(credits ?? '');
-    final funded = credits == 'unlimited' ||
+    final funded =
+        credits == 'unlimited' ||
         (balance != null && balance.isFinite && balance > 0);
     return funded ? null : limitedUntil;
   }

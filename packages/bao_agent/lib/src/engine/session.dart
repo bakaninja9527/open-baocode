@@ -653,7 +653,7 @@ class AgentSession {
       commit: set.commit ?? 'Co-Authored-By: Claude <noreply@anthropic.com>',
       pr:
           set.pr ??
-          '🤖 Generated with [${options.productName}](https://baocode.dev)',
+          '🤖 Generated with [${options.productName}](https://github.com/bakaninja9527/open-baocode)',
     );
   }
 

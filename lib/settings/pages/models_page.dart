@@ -1493,7 +1493,11 @@ class _ProviderSettingsPageState extends State<ProviderSettingsPage> {
         _models(context),
         if (!kIsWeb) ...[
           const SizedBox(height: 16),
-          GlobalRulesGroup(key: ValueKey('rules-${provider.id}'), store: _providers, provider: provider),
+          GlobalRulesGroup(
+            key: ValueKey('rules-${provider.id}'),
+            store: _providers,
+            provider: provider,
+          ),
         ],
         // Antigravity's models are its CLI's alone: no roles to give them.
         if (provider.protocol != ProviderProtocol.agy) ...[

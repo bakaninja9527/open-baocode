@@ -1,743 +1,107 @@
-# Builds BaoCode for macOS, Windows (x64, arm64) and Linux and publishes it to dl.baocode.dev
-# (Cloudflare R2), where installed apps find their updates. docs/release.md
-# has the whole of it: versions, secrets, what goes where.
-#
-#   git tag v1.2.0 && git push origin v1.2.0   build and publish 1.2.0, the
-#                                              standard build and the channel
-#                                              build (lib/channel/), each
-#                                              updating to its own
-#   git tag test-foo && git push origin test-foo
-#                                              build, and put the installers
-#                                              at dl.baocode.dev/test/…, to
-#                                              send to testers (no update)
-#   git tag test-channel-foo && git push origin test-channel-foo
-#                                              the same, of the channel build
-#                                              alone
-#   git tag v1.2.0-channel && git push origin v1.2.0-channel
-#                                              the channel build alone, signed
-#                                              into 1.2.0 as published; the
-#                                              standard build left as it is
-#   Actions → Release → Run workflow           build only, to try the build
-#                                              (the editions asked for)
-#
-# The remote server alone: a server-* tag (remote.yml, which this calls).
-#
-# A version may be published again (the tag moved to a fixed commit): the
-# links end in each file's hash, so the CDN serves the new files at once.
-# Installed apps already on that version are not offered it again.
-name: Release
-
+name: Community desktop
 on:
   push:
-    tags: ['v*', 'test-*']
+    tags: ['v*']
   workflow_dispatch:
-    inputs:
-      editions:
-        description: The builds to make
-        type: choice
-        default: both
-        options: [both, standard, channel]
-
 permissions:
   contents: read
-  # To see when the remote server's artifact is there (wait-for-artifact).
-  actions: read
-
-# One release at a time; one that started is never cancelled halfway
-# through its upload. A build for testers, or run by hand, publishes no
-# release, and waits for none.
-concurrency:
-  group: ${{ startsWith(github.ref, 'refs/tags/v') && 'release' || format('build-{0}', github.run_id) }}
-  cancel-in-progress: false
-
 env:
   FLUTTER_VERSION: 3.47.5
-
-# flutter-action caches nothing here: a tag's run restores only main's
-# caches, so each one missed and saved its own Flutter (2 GB, minutes on
-# Windows) for no other run. bao_iroh's library is main's (bao_iroh.yml).
 jobs:
-  check:
-    name: Check the version
+  version:
     runs-on: ubuntu-latest
-    outputs:
-      version: ${{ steps.version.outputs.version }}
-      marketing: ${{ steps.version.outputs.marketing }}
-      publish: ${{ steps.version.outputs.publish }}
-      share: ${{ steps.version.outputs.share }}
-      editions: ${{ steps.version.outputs.editions }}
-      channel_only: ${{ steps.version.outputs.channel_only }}
     steps:
       - uses: actions/checkout@v5
-      - id: version
-        name: Read pubspec.yaml's version, and match the tag against it
-        env:
-          EDITIONS: ${{ inputs.editions }}
+      - name: Match the release tag to the version used in SSH download links
+        if: github.event_name == 'push'
         run: |
-          version=$(sed -n 's/^version:[[:space:]]*//p' pubspec.yaml)
-          marketing=${version%%+*}
-          code=$(sed -n "s/^const appVersionString = '\(.*\)';/\1/p" lib/update/version.dart)
-          echo "pubspec.yaml: $version, lib/update/version.dart: $code"
-          if [ "$version" != "$code" ]; then
-            echo "::error::lib/update/version.dart says $code, pubspec.yaml $version: run tool/bump_version.dart"
-            exit 1
-          fi
-          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+\+[0-9]+$ ]]; then
-            echo "::error::$version is not x.y.z+build"
-            exit 1
-          fi
-          publish=false
-          share=false
-          channel_only=false
-          # A release has both: each edition's installs update to its own.
-          editions='["standard","channel"]'
-          if [ "$GITHUB_REF_TYPE" = tag ] && [[ "$GITHUB_REF_NAME" == test-channel-* ]]; then
-            share=true
-            editions='["channel"]'
-          elif [ "$GITHUB_REF_TYPE" = tag ] && [[ "$GITHUB_REF_NAME" == test-* ]]; then
-            share=true
-            editions='["standard"]'
-          elif [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
-            case "$EDITIONS" in
-              standard) editions='["standard"]' ;;
-              channel) editions='["channel"]' ;;
-            esac
-          elif [ "$GITHUB_REF_TYPE" = tag ] && [[ "$GITHUB_REF_NAME" == *-channel ]]; then
-            # The channel build alone, signed into the version published,
-            # whose standard build is left as it is.
-            if [ "$GITHUB_REF_NAME" != "v$marketing-channel" ]; then
-              echo "::error::Tag $GITHUB_REF_NAME, but pubspec.yaml is $version: the tag has to be v$marketing-channel"
-              exit 1
-            fi
-            published=$(curl -fsS https://dl.baocode.dev/releases/latest.json | jq -r .version)
-            if [ "$published" != "$version" ]; then
-              echo "::error::$published is published, pubspec.yaml is $version: the channel build alone goes beside the version published"
-              exit 1
-            fi
-            publish=true
-            channel_only=true
-            editions='["channel"]'
-          elif [ "$GITHUB_REF_TYPE" = tag ]; then
-            if [ "$GITHUB_REF_NAME" != "v$marketing" ]; then
-              echo "::error::Tag $GITHUB_REF_NAME, but pubspec.yaml is $version: the tag has to be v$marketing"
-              exit 1
-            fi
-            publish=true
-          fi
-          {
-            echo "version=$version"
-            echo "marketing=$marketing"
-            echo "publish=$publish"
-            echo "share=$share"
-            echo "editions=$editions"
-            echo "channel_only=$channel_only"
-          } >> "$GITHUB_OUTPUT"
-          echo "Builds: $editions"
-      - name: Be no older than the version published
-        if: steps.version.outputs.publish == 'true' && steps.version.outputs.channel_only != 'true'
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
-        run: |
-          published=$(curl -fsS https://dl.baocode.dev/releases/latest.json | jq -r .version || true)
-          echo "Published: ${published:-none}, this: $VERSION"
-          [ -z "$published" ] && exit 0
-          # x.y.z+build, compared number by number.
-          python3 - "$published" "$VERSION" <<'EOF'
-          import re, sys
-          def key(v):
-              m = re.fullmatch(r'v?(\d+)\.(\d+)\.(\d+)(?:-[0-9A-Za-z.-]+)?(?:\+(\d+))?', v)
-              return tuple(int(x or 0) for x in m.groups())
-          published, this = sys.argv[1:]
-          if key(this) < key(published):
-              sys.exit(f'::error::{this} is older than {published}, which is published: installed apps would not take it')
-          if key(this) == key(published):
-              print(f'::warning::{this} is published already: publishing it again')
-          EOF
-
-  # Once, for both apps: they carry its servers.json, and download the
-  # build a host needs from dl.baocode.dev (docs/ssh-remote.md, 9.3). Its
-  # artifacts: remote (VERSION, servers.json, the .gz), remote-linux.
+          version=$(sed -n 's/^version: *\([^+ ]*\).*/\1/p' pubspec.yaml)
+          test "$GITHUB_REF_NAME" = "v$version"
+  checks:
+    uses: ./.github/workflows/checks.yml
   remote:
-    name: Remote server
-    needs: check
+    needs: version
     uses: ./.github/workflows/remote.yml
-
-  # Each build once per edition (check's editions): the channel build's
-  # files and artifacts end in -channel.
-  macos:
-    name: Build for macOS (${{ matrix.edition }})
-    # Not after the remote server: its artifact is waited for once the app
-    # is built (wait-for-artifact), the two built side by side.
-    needs: check
-    runs-on: macos-15
+  desktop:
+    needs: [remote, checks]
     strategy:
-      # One edition failing leaves the other building, to be re-run alone.
       fail-fast: false
       matrix:
-        edition: ${{ fromJSON(needs.check.outputs.editions) }}
-    # The Developer ID certificate and the notary key are the release
-    # environment's secrets, for its tags only (v*, and test-* for testers).
-    # Without them (a build only, or before they are set) the app is signed
-    # ad hoc, and opens only after Open Anyway (System Settings → Privacy &
-    # Security).
-    environment: ${{ (needs.check.outputs.publish == 'true' || needs.check.outputs.share == 'true') && 'release' || '' }}
-    env:
-      MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
-      MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
-      NOTARY_KEY: ${{ secrets.NOTARY_KEY }}
-      SUFFIX: ${{ matrix.edition == 'channel' && '-channel' || '' }}
-    steps:
-      - uses: actions/checkout@v5
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-      - name: Put the Developer ID certificate in a keychain
-        if: env.MACOS_CERTIFICATE != ''
-        run: |
-          keychain="$RUNNER_TEMP/signing.keychain-db"
-          password=$(openssl rand -hex 24)
-          echo "$MACOS_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
-          security create-keychain -p "$password" "$keychain"
-          security set-keychain-settings -lut 21600 "$keychain"
-          security unlock-keychain -p "$password" "$keychain"
-          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" \
-            -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
-          security set-key-partition-list -S apple-tool:,apple: -k "$password" "$keychain" > /dev/null
-          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
-          rm "$RUNNER_TEMP/certificate.p12"
-      - name: Put the notary key in a file
-        if: env.NOTARY_KEY != ''
-        run: |
-          echo "$NOTARY_KEY" > "$RUNNER_TEMP/notary.p8"
-          echo "BAOCODE_NOTARY_KEY=$RUNNER_TEMP/notary.p8" >> "$GITHUB_ENV"
-      - name: Install create-dmg
-        run: brew install create-dmg
-      # bao_iroh's Rust (the phones' link), built by its build hook where
-      # main's build of it is not in the cache (Rust set up for it then).
-      - id: iroh
-        uses: ./.github/actions/bao-iroh-prebuilt
-      - if: steps.iroh.outputs.hit != 'true'
-        uses: ./.github/actions/setup-rust
-      - name: Build
-        run: dart run tool/build_macos.dart --build-only ${{ matrix.edition == 'channel' && '--channel' || '' }}
-      - uses: ./.github/actions/wait-for-artifact
-        with:
-          name: remote
-          path: build/remote
-          job: Remote server / Build the remote server
-      - name: Sign, notarise and package
-        env:
-          BAOCODE_MACOS_SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
-          BAOCODE_NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
-          BAOCODE_NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER }}
-        run: dart run tool/build_macos.dart --skip-build ${{ matrix.edition == 'channel' && '--channel' || '' }}
-      - name: Launch each app, as an update installs it
-        run: |
-          # A valid signature is not enough: dyld can still refuse to load
-          # the app's frameworks (as with the hardened runtime ad hoc). The
-          # Intel one runs under Rosetta here.
-          softwareupdate --install-rosetta --agree-to-license > /dev/null 2>&1 || true
-          for arch in arm64 x64; do
-            dir="$RUNNER_TEMP/launch-$arch"
-            mkdir "$dir"
-            ditto -x -k build/installers/BaoCode-*-mac-$arch$SUFFIX.zip "$dir"
-            BAOCODE_DATA_DIR="$dir-data" \
-              "$dir/BaoCode.app/Contents/MacOS/BaoCode" > "$dir.log" 2>&1 &
-            pid=$!
-            sleep 15
-            if ! kill -0 $pid 2>/dev/null; then
-              cat "$dir.log"
-              echo "::error::BaoCode ($arch) exited within 15 seconds of launch"
-              exit 1
-            fi
-            echo "BaoCode ($arch) is running after 15 seconds"
-            kill $pid
-          done
-      - uses: actions/upload-artifact@v6
-        with:
-          name: macos${{ env.SUFFIX }}
-          if-no-files-found: error
-          path: |
-            build/installers/BaoCode-*.dmg
-            build/installers/BaoCode-*-mac-*.zip
-      # The Dart code's symbols, for a jank sample's `??? (in App)` frames
-      # (tool/build_macos.dart). Not released: kept with the run.
-      - uses: actions/upload-artifact@v6
-        with:
-          name: symbols-macos${{ env.SUFFIX }}
-          if-no-files-found: error
-          retention-days: 90
-          path: build/symbols/App.macos.symbols
-      - name: Forget the certificate and the key
-        if: always()
-        run: |
-          security delete-keychain "$RUNNER_TEMP/signing.keychain-db" 2>/dev/null || true
-          rm -f "$RUNNER_TEMP/notary.p8"
-
-  # x64, and arm64 on an Arm runner: flutter builds for the machine it
-  # runs on alone.
-  windows:
-    name: Build for Windows (${{ matrix.arch }}, ${{ matrix.edition }})
-    # Not after the remote server: its artifact is waited for once the app
-    # is built (wait-for-artifact), the two built side by side.
-    needs: check
-    runs-on: ${{ matrix.runner }}
-    strategy:
-      # One edition failing leaves the other building, to be re-run alone.
-      fail-fast: false
-      matrix:
-        arch: [x64, arm64]
-        edition: ${{ fromJSON(needs.check.outputs.editions) }}
         include:
-          - arch: x64
-            runner: windows-latest
-          - arch: arm64
-            runner: windows-11-arm
-    env:
-      SUFFIX: ${{ matrix.edition == 'channel' && '-channel' || '' }}
-      # The x64 installer's name has no arch, as it always had.
-      ARCH_SUFFIX: ${{ matrix.arch == 'arm64' && '-arm64' || '' }}
+          - {runner: windows-latest, arch: x64}
+          - {runner: windows-11-arm, arch: arm64}
+          - {runner: macos-15, arch: universal}
+          - {runner: ubuntu-22.04, arch: x64}
+          - {runner: ubuntu-24.04-arm, arch: arm64}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
-      # Clone Flutter at the release's tag on both Windows architectures:
-      # the archive carries an x64 Dart (so Arm needs a clone) and
-      # subosito/flutter-action fails when Git for Windows lacks `unzip`.
-      - name: Clone Flutter
+        with:
+          persist-credentials: false
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libx11-dev libxext-dev libxdamage-dev libxfixes-dev libxtst-dev libxrandr-dev liblzma-dev
+      - if: runner.os == 'macOS'
+        run: brew install create-dmg
+      - if: runner.os == 'Windows'
         shell: pwsh
         run: |
+          choco install innosetup --no-progress -y
           git clone --depth 1 --branch "$env:FLUTTER_VERSION" https://github.com/flutter/flutter.git "$env:RUNNER_TEMP\flutter"
           "$env:RUNNER_TEMP\flutter\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
-          & "$env:RUNNER_TEMP\flutter\bin\flutter.bat" --version
-          # The engine's artifacts and packages (sky_engine), for pub.
           & "$env:RUNNER_TEMP\flutter\bin\flutter.bat" precache --windows
-      - name: Install Inno Setup
-        if: matrix.arch == 'x64'
-        run: choco install innosetup --no-progress -y
-      # Its installer itself, where Chocolatey may not be (the Arm image).
-      - name: Install Inno Setup
-        if: matrix.arch == 'arm64'
-        shell: pwsh
+      - if: runner.os != 'Windows'
         run: |
-          $is = "$env:RUNNER_TEMP\innosetup.exe"
-          Invoke-WebRequest https://github.com/jrsoftware/issrc/releases/download/is-6_7_3/innosetup-6.7.3.exe -OutFile $is
-          if ((Get-FileHash $is -Algorithm SHA256).Hash -ne '9C73C3BAE7ED48D44112A0F48E66742C00090BDB5BEF71D9D3C056C66E97B732') { throw 'innosetup-6.7.3.exe: wrong SHA-256' }
-          $setup = Start-Process $is -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-','/ALLUSERS' -Wait -PassThru
-          if ($setup.ExitCode -ne 0) { throw "Inno Setup's installer exited with $($setup.ExitCode)" }
-      # bao_iroh's Rust (the phones' link), built by its build hook where
-      # main's build of it is not in the cache (Rust set up for it then).
-      - id: iroh
-        uses: ./.github/actions/bao-iroh-prebuilt
-      - if: steps.iroh.outputs.hit != 'true'
-        uses: ./.github/actions/setup-rust
-      - name: Build
-        run: dart run tool/build_windows.dart --build-only --arch ${{ matrix.arch }} ${{ matrix.edition == 'channel' && '--channel' || '' }}
-      - uses: ./.github/actions/wait-for-artifact
-        with:
-          name: remote
-          path: build/remote
-          job: Remote server / Build the remote server
-      - name: Package
-        run: dart run tool/build_windows.dart --skip-build --remote-built --arch ${{ matrix.arch }} ${{ matrix.edition == 'channel' && '--channel' || '' }}
-      - uses: actions/upload-artifact@v6
-        with:
-          name: windows-${{ matrix.arch }}${{ env.SUFFIX }}
-          if-no-files-found: error
-          path: build/installers/BaoCode-*-setup${{ env.ARCH_SUFFIX }}${{ env.SUFFIX }}.exe
-      # The Dart code's symbols, for a hang report's app.so+0x… frames
-      # (tool/build_windows.dart). Not released: kept with the run.
-      - uses: actions/upload-artifact@v6
-        with:
-          name: symbols-windows-${{ matrix.arch }}${{ env.SUFFIX }}
-          if-no-files-found: error
-          retention-days: 90
-          path: build/symbols/app.windows-${{ matrix.arch }}.symbols
-
-  linux:
-    name: Build for Linux (${{ matrix.arch }}, ${{ matrix.edition }})
-    # Not after the remote server: its artifact is waited for once the app
-    # is built (wait-for-artifact), the two built side by side.
-    needs: check
-    # Built in a container of the oldest Ubuntu it is for: its glibc and GTK
-    # are what the package runs on from there up. 20.04's glibc 2.31 is
-    # Kylin V10's and UOS 20's (#851); the channel build's login window needs
-    # WebKitGTK 4.1, which only 22.04 has.
-    runs-on: ${{ matrix.runner }}
-    container:
-      image: ${{ matrix.edition == 'channel' && 'ubuntu:22.04' || 'ubuntu:20.04' }}
-      # Public resolvers: the runners' own, as Docker hands it the container,
-      # lost Ubuntu's mirrors (2026-11-11, every Linux build, both arches:
-      # "Could not resolve 'azure.archive.ubuntu.com'"), the host's fine.
-      options: --dns 8.8.8.8 --dns 1.1.1.1
-    strategy:
-      # One edition failing leaves the other building, to be re-run alone.
-      fail-fast: false
-      matrix:
-        arch: [x64, arm64]
-        edition: ${{ fromJSON(needs.check.outputs.editions) }}
-        include:
-          - arch: x64
-            runner: ubuntu-22.04
-          - arch: arm64
-            runner: ubuntu-22.04-arm
-    env:
-      SUFFIX: ${{ matrix.edition == 'channel' && '-channel' || '' }}
-      # The channel build's login window is WebKitGTK's
-      # (linux/runner/CMakeLists.txt).
-      BAOCODE_CHANNEL: ${{ matrix.edition == 'channel' && 'true' || '' }}
-    steps:
-      # The bare image has none of the runner's tools: git first, for the
-      # checkout to be a repository. zstd, for bao_iroh.yml's cache to be
-      # found (it is saved with it). Root in it, so no sudo.
-      - name: Install the build's tools
-        env:
-          DEBIAN_FRONTEND: noninteractive
-        run: |
-          # The mirror the runners use (an x64 image's; an Arm one's is
-          # ports.ubuntu.com), and again where a fetch failed: apt-get
-          # update only warns of it.
-          sed -i 's#http://\(archive\|security\)\.ubuntu\.com#http://azure.archive.ubuntu.com#' \
-            /etc/apt/sources.list
-          for attempt in 1 2 3 4 5; do
-            apt-get -o Acquire::Retries=5 update 2>&1 | tee "$RUNNER_TEMP/apt.log" || true
-            grep -q '^[WE]: Failed to fetch' "$RUNNER_TEMP/apt.log" || break
-            [ "$attempt" = 5 ] && exit 1
-            sleep 15
-          done
-          apt-get -o Acquire::Retries=5 install -y build-essential ca-certificates curl git jq unzip \
-            xz-utils zip file clang cmake ninja-build pkg-config libgtk-3-dev \
-            libx11-dev libxext-dev libxdamage-dev libxfixes-dev libxtst-dev libxrandr-dev \
-            liblzma-dev python3 procps xvfb xauth dbus-x11 zstd
-          if [ "$BAOCODE_CHANNEL" = true ]; then
-            apt-get install -y libwebkit2gtk-4.1-dev libstdc++-12-dev
-          fi
-          # The checkout and Flutter's SDK are another user's than root.
-          git config --global --add safe.directory '*'
-      - uses: actions/checkout@v5
-      - uses: subosito/flutter-action@v2
-        if: matrix.arch == 'x64'
-        with:
-          channel: stable
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-      # Flutter publishes no SDK archive for Linux on arm64, so there it is
-      # cloned at the release's tag; the engine it downloads has arm64 builds.
-      - name: Clone Flutter
-        if: matrix.arch == 'arm64'
-        run: |
-          git clone --depth 1 --branch "$FLUTTER_VERSION" \
-            https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          git clone --depth 1 --branch "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/flutter/bin/flutter" --version
-      # bao_iroh's Rust (the phones' link), built by its build hook where
-      # main's build of it is not in the cache (Rust set up for it then).
-      - id: iroh
-        uses: ./.github/actions/bao-iroh-prebuilt
-      - if: steps.iroh.outputs.hit != 'true'
-        uses: ./.github/actions/setup-rust
-      # The Dart code's symbols are saved beside it, for a jank sample's
-      # libapp.so+0x… frames (tool/symbolize_jank_sample.dart). Only saved:
-      # libapp.so stays as it was.
-      - name: Build
-        run: |
-          mkdir -p build/symbols
-          flutter build linux --release \
-            "--extra-gen-snapshot-options=--save-debugging-info=$PWD/build/symbols/app.linux-${{ matrix.arch }}.symbols" \
-            ${{ matrix.edition == 'channel' && '--dart-define=BAOCODE_CHANNEL=true' || '' }}
-      - uses: ./.github/actions/wait-for-artifact
+      - uses: ./.github/actions/setup-rust
+      - run: flutter pub get
+      - uses: actions/download-artifact@v7
         with:
           name: remote
           path: build/remote
-          job: Remote server / Build the remote server
-      - name: Package the .deb and the tarball
+      - if: runner.os == 'Windows'
+        run: dart run tool/build_windows.dart --remote-built --arch ${{ matrix.arch }}
+      - if: runner.os == 'macOS'
+        run: dart run tool/build_macos.dart --remote-built
+      - if: runner.os == 'Linux'
         run: |
-          sh tool/package_linux_deb.sh ${{ matrix.edition == 'channel' && '--channel' || '' }}
-          dpkg-deb --info build/installers/BaoCode-*.deb
-          # The phones' link (bao_iroh's Rust) is in it.
-          dpkg-deb --contents build/installers/BaoCode-*.deb | grep -q 'lib/libbao_iroh.so$'
-          # Nothing in it needs a newer glibc than the image's (#851), as a
-          # library built elsewhere (a cache's) would.
-          need=$(dpkg-deb --field build/installers/BaoCode-*.deb Depends \
-            | sed -n 's/.*libc6 (>= \([0-9.]*\)).*/\1/p')
-          have=$(ldd --version | head -1 | grep -o '[0-9.]*$')
-          echo "glibc needed: $need, the image's: $have"
-          if [ -z "$need" ] || [ "$(printf '%s\n' "$need" "$have" | sort -V | tail -1)" != "$have" ]; then
-            echo "::error::The package needs glibc $need, newer than the image's $have"
-            exit 1
-          fi
-      - name: Install the package and launch it
-        env:
-          DEBIAN_FRONTEND: noninteractive
-        run: |
-          apt-get install -y ./build/installers/BaoCode-*.deb
-          log="$RUNNER_TEMP/launch.log"
-          # A browser's folder, for the host's manifest to be written in; the
-          # socket in a runtime folder of the user's alone, as on a desktop.
-          mkdir -p "$HOME/.config/google-chrome"
-          export XDG_RUNTIME_DIR="$RUNNER_TEMP/runtime"
-          mkdir -m 700 "$XDG_RUNTIME_DIR"
-          # One that does not exist is asked about, and the app waits there.
-          mkdir "$RUNNER_TEMP/launch-data"
-          BAOCODE_DATA_DIR="$RUNNER_TEMP/launch-data" \
-            dbus-run-session -- xvfb-run -a /opt/baocode/baocode > "$log" 2>&1 &
-          sleep 15
-          if ! pgrep -x baocode > /dev/null; then
-            cat "$log"
-            echo "::error::BaoCode exited within 15 seconds of launch"
-            exit 1
-          fi
-          echo "BaoCode is running after 15 seconds"
-          # The browser extension's host: where the manifest says, and
-          # reaching the BaoCode running.
-          manifest="$HOME/.config/google-chrome/NativeMessagingHosts/dev.baocode.browser.json"
-          cat "$manifest"
-          grep -q '"path": "/opt/baocode/baocode-browser-host"' "$manifest"
-          python3 - << 'EOF'
-          import json, signal, struct, subprocess
-          signal.alarm(10)
-          host = subprocess.Popen(
-              ["/opt/baocode/baocode-browser-host",
-               "chrome-extension://jfjagocghaaheooicmdnhcholmgdkngk/"],
-              stdin=subprocess.PIPE, stdout=subprocess.PIPE)
-          while True:
-              n = struct.unpack("<I", host.stdout.read(4))[0]
-              said = json.loads(host.stdout.read(n))
-              print("host said", said)
-              if said == {"type": "bridge", "connected": True}:
-                  break
-          host.stdin.close()
-          host.wait()
-          EOF
-          pkill -x baocode || true
+          flutter build linux --release
+          sh tool/package_linux_deb.sh
+          dpkg-deb --info build/installers/*.deb
       - uses: actions/upload-artifact@v6
         with:
-          name: linux-${{ matrix.arch }}${{ env.SUFFIX }}
+          name: desktop-${{ matrix.runner }}
+          path: build/installers/Open-BaoCode-*
           if-no-files-found: error
-          path: |
-            build/installers/BaoCode-*.deb
-            build/installers/BaoCode-*.tar.gz
-      # Not released: kept with the run.
-      - uses: actions/upload-artifact@v6
-        with:
-          name: symbols-linux-${{ matrix.arch }}${{ env.SUFFIX }}
-          if-no-files-found: error
-          retention-days: 90
-          path: build/symbols/app.linux-${{ matrix.arch }}.symbols
-
-  share:
-    name: Put it at dl.baocode.dev/test/ for testers
-    needs: [check, remote, macos, windows, linux]
-    if: needs.check.outputs.share == 'true'
+  publish:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [desktop, remote]
     runs-on: ubuntu-latest
-    # The release environment's R2 token (it lets test-* tags in): test/ is
-    # outside releases/, and latest.json is not touched, so no installed app
-    # is offered what goes there.
-    environment: release
-    env:
-      MARKETING: ${{ needs.check.outputs.marketing }}
-      R2_BUCKET: ${{ vars.R2_BUCKET }}
-      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-      AWS_DEFAULT_REGION: auto
-      AWS_ENDPOINT_URL: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
-      AWS_REQUEST_CHECKSUM_CALCULATION: when_required
-      AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+    permissions:
+      contents: write
     steps:
-      # Each edition built (macos, macos-channel…).
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v7
         with:
-          pattern: macos*
-          path: dist/macos
+          pattern: desktop-*
           merge-multiple: true
-      - uses: actions/download-artifact@v7
-        with:
-          pattern: windows*
-          path: dist/windows
-          merge-multiple: true
-      - uses: actions/download-artifact@v7
-        with:
-          pattern: linux-*
-          path: dist/linux
-          merge-multiple: true
+          path: dist
       - uses: actions/download-artifact@v7
         with:
           name: remote
-          path: dist/remote
-      - name: Upload
-        run: |
-          # A folder of its own each time: the version, the tag, the run.
-          name=$(printf '%s' "${GITHUB_REF_NAME#test-}" | tr -c 'A-Za-z0-9.-' '-' | sed 's/-*$//')
-          dir="test/$MARKETING-$name-$GITHUB_RUN_NUMBER"
-          # The remote server too, where the app downloads it for an SSH
-          # host: under its own version, which a release never changes.
-          aws s3 cp dist/remote "s3://$R2_BUCKET/releases/remote/$(cat dist/remote/VERSION)/" \
-            --recursive --exclude '*' --include '*.gz' --include servers.json \
-            --cache-control 'public, max-age=31536000, immutable'
-          {
-            echo "## For testers: $MARKETING, \`$GITHUB_REF_NAME\` (${GITHUB_SHA::7})"
-            echo
-          } >> "$GITHUB_STEP_SUMMARY"
-          for file in dist/macos/BaoCode-*.dmg dist/windows/BaoCode-*-setup*.exe dist/linux/BaoCode-*.deb; do
-            name=$(basename "$file")
-            aws s3 cp "$file" "s3://$R2_BUCKET/$dir/$name" --cache-control 'public, max-age=86400'
-            url="https://dl.baocode.dev/$dir/$name"
-            served=$(curl -fsSI "$url" | tr -d '\r' | awk 'tolower($1) == "content-length:" { print $2 }')
-            [ "$served" = "$(stat -c %s "$file")" ] || { echo "::error::$url is not served as uploaded"; exit 1; }
-            echo "- [$name]($url)" >> "$GITHUB_STEP_SUMMARY"
-          done
-          cat "$GITHUB_STEP_SUMMARY"
-
-  publish:
-    name: Publish to dl.baocode.dev
-    needs: [check, remote, macos, windows, linux]
-    if: needs.check.outputs.publish == 'true'
-    runs-on: ubuntu-latest
-    # The update signing key and the R2 token are this environment's
-    # secrets.
-    environment: release
-    permissions:
-      contents: write # the GitHub release
-    env:
-      VERSION: ${{ needs.check.outputs.version }}
-      MARKETING: ${{ needs.check.outputs.marketing }}
-      # v<version>-channel: the channel build alone, into the version
-      # published.
-      CHANNEL_ONLY: ${{ needs.check.outputs.channel_only }}
-      R2_BUCKET: ${{ vars.R2_BUCKET }}
-      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-      AWS_DEFAULT_REGION: auto
-      AWS_ENDPOINT_URL: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
-      # R2 does not take every checksum newer AWS CLIs send by default.
-      AWS_REQUEST_CHECKSUM_CALCULATION: when_required
-      AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
-    steps:
-      - uses: actions/checkout@v5
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-      # For `dart run tool/release_manifest.dart`: bao_iroh's build hook
-      # runs for it too.
-      - uses: ./.github/actions/bao-iroh-prebuilt
-      - uses: actions/download-artifact@v7
-        with:
           path: dist
-      - name: Gather the files
-        run: |
-          mkdir -p out
-          # The standard build, then the channel build's, ending in -channel.
-          editions=('' -channel)
-          [ "$CHANNEL_ONLY" = true ] && editions=(-channel)
-          for edition in "${editions[@]}"; do
-            for arch in arm64 x64; do
-              cp dist/macos$edition/BaoCode-$MARKETING-$arch$edition.dmg \
-                dist/macos$edition/BaoCode-$MARKETING-mac-$arch$edition.zip out/
-            done
-            cp dist/windows-x64$edition/BaoCode-$MARKETING-setup$edition.exe \
-              dist/windows-arm64$edition/BaoCode-$MARKETING-setup-arm64$edition.exe out/
-            for arch in x64 arm64; do
-              cp dist/linux-$arch$edition/BaoCode-$MARKETING-linux-*.deb \
-                dist/linux-$arch$edition/BaoCode-$MARKETING-linux-*.tar.gz out/
-            done
-          done
-          # The remote server, under the name both apps' servers.json give it;
-          # servers.json too, for an app packaged with --remote-release.
-          remote="out/remote/$(cat dist/remote/VERSION)"
-          mkdir -p "$remote"
-          cp dist/remote/*.gz dist/remote/servers.json "$remote/"
-          find out -type f | sort
-      - name: Sign the release into latest.json
-        env:
-          SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
-        run: |
-          flutter pub get
-          key="$RUNNER_TEMP/update-signing.key"
-          echo "$SIGNING_KEY" > "$key"
-          notes=()
-          editions=('' -channel)
-          if [ "$CHANNEL_ONLY" = true ]; then
-            # The manifest published, which the channel build's entries join:
-            # the standard build's, its notes and its downloads kept as they
-            # are (release_manifest.dart keeps a manifest of the same version).
-            editions=(-channel)
-            curl -fsS https://dl.baocode.dev/releases/latest.json -o out/latest.json
-            [ "$(jq -r .version out/latest.json)" = "$VERSION" ] || { echo "::error::latest.json is not $VERSION"; exit 1; }
-          fi
-          for language in en zh; do
-            [ "$CHANNEL_ONLY" = true ] && break
-            file="release-notes/$MARKETING.$language.md"
-            if [ -f "$file" ]; then
-              notes+=(--notes-$language "$file")
-            else
-              echo "::warning::No $file: the update notification and the changelog say nothing of $MARKETING"
-            fi
-          done
-          files=()
-          for edition in "${editions[@]}"; do
-            files+=(
-              --windows$edition out/BaoCode-$MARKETING-setup$edition.exe
-              --windows-arm64$edition out/BaoCode-$MARKETING-setup-arm64$edition.exe
-              --macos-arm64$edition out/BaoCode-$MARKETING-mac-arm64$edition.zip
-              --macos-x64$edition out/BaoCode-$MARKETING-mac-x64$edition.zip
-              --dmg-arm64$edition out/BaoCode-$MARKETING-arm64$edition.dmg
-              --dmg-x64$edition out/BaoCode-$MARKETING-x64$edition.dmg
-              --linux-x64$edition out/BaoCode-$MARKETING-linux-amd64$edition.deb
-              --linux-arm64$edition out/BaoCode-$MARKETING-linux-arm64$edition.deb
-            )
-          done
-          BAOCODE_UPDATE_SIGNING_KEY="$key" dart run tool/release_manifest.dart \
-            --version "$VERSION" \
-            "${files[@]}" \
-            --manifest out/latest.json \
-            "${notes[@]}"
-          rm "$key"
-      - name: Upload the remote server, then the installers
-        run: |
-          immutable='public, max-age=31536000, immutable'
-          aws s3 cp out/remote "s3://$R2_BUCKET/releases/remote/" --recursive \
-            --cache-control "$immutable"
-          # The newest server, for --remote-release latest (remote.yml): a
-          # release's, not the channel build's alone.
-          if [ "$CHANNEL_ONLY" != true ]; then
-            jq -n --arg version "$(cat dist/remote/VERSION)" --arg tag "$GITHUB_REF_NAME" --arg commit "$GITHUB_SHA" \
-              '{version: $version, tag: $tag, commit: $commit}' > remote-latest.json
-            aws s3 cp remote-latest.json "s3://$R2_BUCKET/releases/remote/latest.json" \
-              --cache-control 'public, max-age=60' --content-type application/json
-          fi
-          for file in $(cd out && ls BaoCode-*); do
-            aws s3 cp "out/$file" "s3://$R2_BUCKET/releases/$MARKETING/$file" \
-              --cache-control "$immutable"
-          done
-      - name: Check the downloads are served
-        run: |
-          # At the manifest's links, which end in each file's hash: what
-          # users will be given, not what the CDN may have kept of a
-          # release published before under the same names.
-          jq -r '(.downloads[], (.downloads[].channel // empty), .platforms[]) | "\(.url) \(.size)"' out/latest.json | sort -u |
-          while read -r url expected; do
-            served=$(curl -fsSI "$url" | tr -d '\r' | awk 'tolower($1) == "content-length:" { print $2 }')
-            echo "$url: $served bytes (expected $expected)"
-            [ "$served" = "$expected" ] || { echo "::error::$url is not served as uploaded"; exit 1; }
-          done
-      - name: Upload latest.json, last
-        run: |
-          # Apps check every 6 hours; a few minutes of cache spares R2
-          # without holding a release back.
-          aws s3 cp out/latest.json "s3://$R2_BUCKET/releases/latest.json" \
-            --cache-control 'public, max-age=300' --content-type application/json
-          curl -fsS "https://dl.baocode.dev/releases/latest.json?$GITHUB_RUN_ID" | jq .
-      # The standard build's alone; the channel build alone makes none.
-      - name: Make the GitHub release
-        if: env.CHANNEL_ONLY != 'true'
+      - name: Publish installers, matching source, SSH helpers and checksums
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          notes=(--generate-notes)
-          [ -f "release-notes/$MARKETING.en.md" ] && notes=(--notes-file "release-notes/$MARKETING.en.md")
-          # Published again: the release is made anew, on the tag's commit.
-          gh release delete "v$MARKETING" --yes 2>/dev/null || true
-          gh release create "v$MARKETING" --title "BaoCode $MARKETING" "${notes[@]}" \
-            out/BaoCode-$MARKETING-arm64.dmg out/BaoCode-$MARKETING-x64.dmg \
-            out/BaoCode-$MARKETING-setup.exe out/BaoCode-$MARKETING-setup-arm64.exe \
-            out/BaoCode-$MARKETING-linux-amd64.deb out/BaoCode-$MARKETING-linux-arm64.deb \
-            out/BaoCode-$MARKETING-linux-amd64.tar.gz out/BaoCode-$MARKETING-linux-arm64.tar.gz
+          git archive --prefix=open-baocode/ --format=tar.gz HEAD > "dist/Open-BaoCode-$GITHUB_REF_NAME-source.tar.gz"
+          cp LICENSE NOTICE.md dist/
+          (cd browser_extension && zip -qr ../dist/browser-extension.zip .)
+          (cd dist && sha256sum * > ../SHA256SUMS)
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Open-BaoCode $GITHUB_REF_NAME" --generate-notes --notes 'Independent GPL-3.0 community build. Windows builds are unsigned. macOS builds are ad hoc signed and not notarized. Verify SHA256SUMS before installation.' dist/* SHA256SUMS

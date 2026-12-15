@@ -6,11 +6,11 @@
 library;
 
 /// The site they are on.
-const phoneDownloadSite = 'https://baocode.dev';
+const phoneDownloadSite = 'https://github.com/bakaninja9527/open-baocode';
 
 /// Each phone's link on [phoneDownloadSite], by the download page's card:
 /// Android's APK, iOS's TestFlight beta.
-const phoneDownloadTargets = {'android': '/dl/android', 'ios': '/dl/ios'};
+const phoneDownloadTargets = {'android': '/releases', 'ios': '/releases'};
 
 /// [os]'s download, in full.
 String phoneDownloadUrl(String os) =>

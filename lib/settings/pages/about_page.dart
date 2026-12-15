@@ -24,7 +24,7 @@ class AboutSettingsPage extends StatelessWidget {
   /// The phones' link, whose key is the device id; none, none shown.
   final LinkHost? host;
 
-  static final website = Uri.parse('https://baocode.dev');
+  static final website = StarPrompt.repository;
   static final issues = StarPrompt.repository.replace(
     path: '${StarPrompt.repository.path}/issues',
   );
@@ -34,11 +34,8 @@ class AboutSettingsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final zh = Localizations.localeOf(context).languageCode == 'zh';
-    final changelog = website.replace(
-      path: zh ? '/zh/changelog' : '/changelog',
-    );
     final repository = StarPrompt.repository;
+    final changelog = Uri.parse('$repository/releases');
     return SettingsPage(
       title: l10n.settingsSectionAbout,
       lead: Padding(
@@ -64,7 +61,7 @@ class AboutSettingsPage extends StatelessWidget {
                     textBaseline: TextBaseline.alphabetic,
                     children: [
                       Text(
-                        'BaoCode',
+                        'Open-BaoCode',
                         style: TextStyle(
                           color: AppColors.textPrimary,
                           fontSize: 17,

@@ -316,9 +316,15 @@ class _ContextUsagePanelState extends State<ContextUsagePanel>
             ),
           ),
           const SizedBox(width: 8),
-          if(widget.onPrompt case final show?)
-            IconButton(tooltip:l10n.promptView,icon:const Icon(Icons.article_outlined,size:15),
-              color:AppColors.textMuted,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:26,height:22),onPressed:show),
+          if (widget.onPrompt case final show?)
+            IconButton(
+              tooltip: l10n.promptView,
+              icon: const Icon(Icons.article_outlined, size: 15),
+              color: AppColors.textMuted,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints.tightFor(width: 26, height: 22),
+              onPressed: show,
+            ),
           // Sends `/compact`: the same as typing it, without the composer.
           if (widget.onCompact case final onCompact?) ...[
             GestureDetector(

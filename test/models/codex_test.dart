@@ -943,66 +943,95 @@ void main() {
 
       test('five-hour credits are opt-in and respect server limits', () async {
         openai.reply = (path, _, _) {
-          if (path != usagePath) return backend(path) ?? (404, const {}, const []);
-          return (200, const {}, [jsonEncode({
-            'rate_limit': {
-              'allowed': true,
-              'primary_window': {
-                'used_percent': 100,
-                'limit_window_seconds': 18000,
-                'reset_after_seconds': 600,
-              },
-              'secondary_window': {
-                'used_percent': 48,
-                'limit_window_seconds': 604800,
-                'reset_after_seconds': 86400,
-              },
-            },
-            'credits': {'has_credits': true, 'balance': '58069.73'},
-          })]);
+          if (path != usagePath)
+            return backend(path) ?? (404, const {}, const []);
+          return (
+            200,
+            const {},
+            [
+              jsonEncode({
+                'rate_limit': {
+                  'allowed': true,
+                  'primary_window': {
+                    'used_percent': 100,
+                    'limit_window_seconds': 18000,
+                    'reset_after_seconds': 600,
+                  },
+                  'secondary_window': {
+                    'used_percent': 48,
+                    'limit_window_seconds': 604800,
+                    'reset_after_seconds': 86400,
+                  },
+                },
+                'credits': {'has_credits': true, 'balance': '58069.73'},
+              }),
+            ],
+          );
         };
         await accounts.refreshUsage(provider());
         expect(accounts.available(provider()), isEmpty);
         await providers.save(provider().copyWith(useFiveHourCredits: true));
-        expect(ModelProvider.fromJson(provider().toJson())!.useFiveHourCredits,
-            isTrue);
+        expect(
+          ModelProvider.fromJson(provider().toJson())!.useFiveHourCredits,
+          isTrue,
+        );
         expect(accounts.available(provider()), contains(a));
-        accounts.markLimited(provider(), a, DateTime.now().add(const Duration(minutes: 5)));
+        accounts.markLimited(
+          provider(),
+          a,
+          DateTime.now().add(const Duration(minutes: 5)),
+        );
         expect(accounts.available(provider()), isNot(contains(a)));
         expect(openai.to(consumePath), isEmpty);
       });
 
-      test('funded plan exhaustion still respects an actual request cooldown', () async {
-        openai.reply = (path, _, _) {
-          if (path != usagePath) return backend(path) ?? (404, const {}, const []);
-          return (200, const {}, [jsonEncode({
-            'rate_limit': {
-              'allowed': false,
-              'limit_reached': true,
-              'primary_window': {
-                'used_percent': 100,
-                'limit_window_seconds': 18000,
-                'reset_after_seconds': 600,
-              },
-              'secondary_window': {
-                'used_percent': 48,
-                'limit_window_seconds': 604800,
-                'reset_after_seconds': 86400,
-              },
-            },
-            'credits': {'has_credits': true, 'balance': '1.25'},
-          })]);
-        };
-        await accounts.refreshUsage(provider());
-        expect(accounts.available(provider()), isEmpty);
-        await providers.save(provider().copyWith(useFiveHourCredits: true));
-        expect(ModelProvider.fromJson(provider().toJson())!.useFiveHourCredits,
-            isTrue);
-        expect(accounts.available(provider()), contains(a));
-        accounts.markLimited(provider(), a, DateTime.now().add(const Duration(minutes: 5)));
-        expect(accounts.available(provider()), isNot(contains(a)));
-        expect(openai.to(consumePath), isEmpty);
-      });
+      test(
+        'funded plan exhaustion still respects an actual request cooldown',
+        () async {
+          openai.reply = (path, _, _) {
+            if (path != usagePath)
+              return backend(path) ?? (404, const {}, const []);
+            return (
+              200,
+              const {},
+              [
+                jsonEncode({
+                  'rate_limit': {
+                    'allowed': false,
+                    'limit_reached': true,
+                    'primary_window': {
+                      'used_percent': 100,
+                      'limit_window_seconds': 18000,
+                      'reset_after_seconds': 600,
+                    },
+                    'secondary_window': {
+                      'used_percent': 48,
+                      'limit_window_seconds': 604800,
+                      'reset_after_seconds': 86400,
+                    },
+                  },
+                  'credits': {'has_credits': true, 'balance': '1.25'},
+                }),
+              ],
+            );
+          };
+          await accounts.refreshUsage(provider());
+          expect(accounts.available(provider()), isEmpty);
+          await providers.save(provider().copyWith(useFiveHourCredits: true));
+          expect(
+            ModelProvider.fromJson(provider().toJson())!.useFiveHourCredits,
+            isTrue,
+          );
+          expect(accounts.available(provider()), contains(a));
+          accounts.markLimited(
+            provider(),
+            a,
+            DateTime.now().add(const Duration(minutes: 5)),
+          );
+          expect(accounts.available(provider()), isNot(contains(a)));
+          expect(openai.to(consumePath), isEmpty);
+        },
+      );
 
       test('listed as their count is learned; one used by hand', () async {
         await accounts.refreshUsage(provider());

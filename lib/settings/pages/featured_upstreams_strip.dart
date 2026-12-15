@@ -67,10 +67,8 @@ class FeaturedUpstreamsStrip extends StatefulWidget {
   static const cardWidth = 196.0;
 
   /// The page for a site to be listed (site/upstreams.html).
-  static Uri joinUrl(String languageCode) => Uri.https(
-    'baocode.dev',
-    languageCode == 'zh' ? '/zh/upstreams' : '/upstreams',
-  );
+  static Uri joinUrl(String languageCode) =>
+      Uri.parse('https://github.com/bakaninja9527/open-baocode/issues');
 
   @override
   State<FeaturedUpstreamsStrip> createState() => _FeaturedUpstreamsStripState();

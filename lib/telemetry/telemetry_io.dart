@@ -2,8 +2,6 @@ import 'dart:convert';
 import 'dart:ffi' show Abi;
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
-
 import '../update/version.dart';
 import 'telemetry_service.dart';
 
@@ -16,7 +14,7 @@ const telemetryUrlVariable = 'BAOCODE_TELEMETRY_URL';
 PlatformTelemetry? platformTelemetry() {
   final environment = Platform.environment;
   final override = environment[telemetryUrlVariable]?.trim() ?? '';
-  if (!kReleaseMode && override.isEmpty) return null;
+  if (override.isEmpty) return null;
   final url = Uri.tryParse(
     override.isEmpty ? TelemetryService.defaultUrl : override,
   );

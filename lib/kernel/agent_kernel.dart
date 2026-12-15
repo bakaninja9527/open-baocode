@@ -146,7 +146,7 @@ abstract interface class KernelChoiceSource {
 enum KernelChoiceKind { model, mode, permission, effort, context, fast }
 
 abstract interface class InspectsLocalPrompt {
-  Future<Map<String,Object?>> inspectPrompt();
+  Future<Map<String, Object?>> inspectPrompt();
 }
 
 abstract interface class SelectsModel {

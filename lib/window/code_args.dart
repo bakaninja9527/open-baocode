@@ -281,7 +281,9 @@ abstract final class FileLink {
   /// link, or names no absolute path.
   static CodeArgs? parse(String link) {
     final uri = Uri.tryParse(link.trim());
-    if (uri == null || uri.scheme != 'baocode' || uri.host != 'file') {
+    if (uri == null ||
+        !const {'baocode', 'open-baocode'}.contains(uri.scheme) ||
+        uri.host != 'file') {
       return null;
     }
     final String path;

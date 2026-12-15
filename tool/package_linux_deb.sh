@@ -47,32 +47,32 @@ fi
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 
-mkdir -p "$stage/opt/baocode" \
+mkdir -p "$stage/opt/open-baocode" \
   "$stage/usr/bin" \
   "$stage/usr/share/applications" \
   "$stage/usr/share/icons/hicolor/128x128/apps" \
   "$stage/DEBIAN"
 
-cp -a "$bundle/." "$stage/opt/baocode/"
+cp -a "$bundle/." "$stage/opt/open-baocode/"
 cp "$root/assets/branding/app_icon.png" \
-  "$stage/usr/share/icons/hicolor/128x128/apps/baocode.png"
+  "$stage/usr/share/icons/hicolor/128x128/apps/open-baocode.png"
 
-cat > "$stage/usr/bin/baocode" << 'EOF'
+cat > "$stage/usr/bin/open-baocode" << 'EOF'
 #!/bin/sh
-exec /opt/baocode/baocode "$@"
+exec /opt/open-baocode/baocode "$@"
 EOF
-chmod 755 "$stage/usr/bin/baocode"
+chmod 755 "$stage/usr/bin/open-baocode"
 
-cat > "$stage/usr/share/applications/baocode.desktop" << 'EOF'
+cat > "$stage/usr/share/applications/open-baocode.desktop" << 'EOF'
 [Desktop Entry]
-Name=BaoCode
+Name=Open-BaoCode
 Comment=Desktop app for Claude Code
-Exec=baocode %U
-Icon=baocode
+Exec=open-baocode %U
+Icon=open-baocode
 Terminal=false
 Type=Application
 Categories=Development;
-StartupWMClass=dev.baocode.desktop
+StartupWMClass=io.github.bakaninja9527.openbaocode
 EOF
 
 # The newest glibc any of its programs and libraries asks for: what it was
@@ -90,21 +90,21 @@ fi
 # libgles2 are what it opens for GL: without libGLESv2.so.2 it aborts at
 # start, and a minimal desktop (UKUI, some Kylin installs) lacks it (#1115).
 cat > "$stage/DEBIAN/control" << EOF
-Package: baocode
+Package: open-baocode
 Version: ${marketing}
 Section: devel
 Priority: optional
 Architecture: ${package_arch}
 Depends: libc6 (>= ${glibc}), libgtk-3-0, libblkid1, liblzma5, libegl1, libgles2${webkit}
-Maintainer: BaoCode <noreply@baocode.dev>
-Homepage: https://baocode.dev
-Description: BaoCode desktop for Linux
+Maintainer: Open-BaoCode <bakaninja9527@users.noreply.github.com>
+Homepage: https://github.com/bakaninja9527/open-baocode
+Description: Open-BaoCode desktop for Linux
  A desktop UI for Claude Code, with a fast IDE built in.
 EOF
 
 out="$root/build/installers"
 mkdir -p "$out"
-name="BaoCode-${marketing}-linux-${package_arch}${edition}"
+name="Open-BaoCode-${marketing}-linux-${package_arch}${edition}"
 dpkg-deb --build --root-owner-group "$stage" "$out/$name.deb"
 tar -C "$bundle" -czf "$out/$name.tar.gz" .
 echo "Wrote $out/$name.deb"

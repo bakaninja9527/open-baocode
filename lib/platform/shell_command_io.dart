@@ -300,7 +300,7 @@ class WindowsShellCommand implements ShellCommandInstaller {
 
   static String _defaultBinDirectory(Map<String, String> environment) {
     final local = environment['LOCALAPPDATA'] ?? '';
-    return local.isEmpty ? '' : p.join(local, 'BaoCode', 'bin');
+    return local.isEmpty ? '' : p.join(local, 'Open-BaoCode', 'bin');
   }
 
   /// The folder the command goes in; empty when there is no

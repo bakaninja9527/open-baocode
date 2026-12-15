@@ -22,7 +22,7 @@ class BaoBashRelease {
 
   /// Where the builds are named.
   static final latestUrl = Uri.parse(
-    'https://dl.baocode.dev/tools/bash-exe/latest.json',
+    'https://github.com/bakaninja9527/open-baocode/releases/latest/download/bash-exe.json',
   );
 
   /// The build for [arch] (`x64`, `arm64`) in [json], `latest.json`; null
@@ -364,7 +364,7 @@ class BaoBash extends ChangeNotifier {
       if (_latest == null) await check(force: true);
       final release = _latest;
       if (release == null) {
-        throw StateError('dl.baocode.dev could not be reached');
+        throw StateError('Community Bash package unavailable');
       }
       _installed = await host.install(release, (done) {
         _progress = done;

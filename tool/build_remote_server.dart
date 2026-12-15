@@ -54,7 +54,8 @@ const _platforms = [
 ];
 
 /// Where the gzipped builds are downloaded from: `<base>/<VERSION>/<file>`.
-const _downloadsBase = 'https://dl.baocode.dev/releases/remote';
+const _downloadsBase =
+    'https://github.com/bakaninja9527/open-baocode/releases/download';
 
 Future<void> main(List<String> arguments) async {
   final root = File.fromUri(Platform.script).parent.parent.absolute;
@@ -168,7 +169,7 @@ Future<void> main(List<String> arguments) async {
         .encode(File('${out.path}/baocode-server-$platform').readAsBytesSync());
     File('${out.path}/$file').writeAsBytesSync(bytes);
     files[platform] = {
-      'url': '$_downloadsBase/$name/$file',
+      'url': "$_downloadsBase/v${version.split('+').first}/$file",
       'size': bytes.length,
       'sha256': '${sha256.convert(bytes)}',
     };

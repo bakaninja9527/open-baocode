@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 
 import '../channel/channel_setup.dart' show ChannelSetup;
 import 'update_io.dart';
+import 'update_signature.dart';
 import 'update_manifest.dart';
 import 'update_service.dart';
 import 'version.dart';
@@ -15,6 +16,8 @@ import 'version.dart';
 /// debug build (which would replace the build folder's app), unless
 /// [manifestUrlVariable] points at a manifest to try.
 PlatformUpdates? platformUpdates({required String updatesDirectory}) {
+  // Community releases are manual until the distributor supplies its own key.
+  if (updatePublicKey.isEmpty) return null;
   final environment = Platform.environment;
   final override = environment[manifestUrlVariable]?.trim() ?? '';
   if (!kReleaseMode && override.isEmpty) return null;
@@ -221,7 +224,7 @@ class WindowsUpdateInstaller implements UpdateInstaller {
 /// tool/baocode.iss's AppId, which never changes.
 const windowsUninstallKey =
     r'Software\Microsoft\Windows\CurrentVersion\Uninstall\'
-    '{6fdd732b-95c6-4c37-af6f-ff574358deb5}_is1';
+    '{de84cd64-385e-404b-9954-dba7097f44d0}_is1';
 
 /// Whether [executable] is under one of the Program Files folders, where
 /// a per-machine install puts it.

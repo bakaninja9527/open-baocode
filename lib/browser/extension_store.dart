@@ -15,9 +15,8 @@ import 'browser_bridge.dart';
 /// the cache for when the site does not answer, and before the first
 /// answer the page the extension's id makes.
 abstract final class ExtensionStore {
-  static final manifest = Uri.https(
-    'dl.baocode.dev',
-    '/releases/extension/latest.json',
+  static final manifest = Uri.parse(
+    'https://github.com/bakaninja9527/open-baocode/releases/latest/download/extension.json',
   );
 
   /// The extension's page, by its id: the store's address for it.
@@ -27,7 +26,9 @@ abstract final class ExtensionStore {
   );
 
   /// The zip to load unpacked: baocode.dev sends it to the newest.
-  static final zip = Uri.https('baocode.dev', '/dl/browser-extension');
+  static final zip = Uri.parse(
+    'https://github.com/bakaninja9527/open-baocode/releases/latest/download/browser-extension.zip',
+  );
 
   /// The store's page as last known: fetched, or kept; [fallback] before.
   static Uri get page => _page ?? fallback;
