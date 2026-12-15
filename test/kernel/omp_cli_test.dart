@@ -275,6 +275,17 @@ void main() {
       final b = _Window('RIGHT', cwd.path, '@right/$_other');
       final hold = Completer<void>(), stalled = Completer<void>();
       final seen = <String>[];
+      // Describe only the owning test window and the stage of cleanup.
+      // Do not put profile paths, contents or arbitrary file names in CI.
+      List<String> remainingHomes() => [
+        for (final window in [a, b])
+          for (final (index, dir) in window.profiles.indexed)
+            if (dir.existsSync())
+              '${window.name}/$index '
+                  'config=${File(p.join(dir.path, 'agent', 'models.yml')).existsSync()} '
+                  'claim=${File(p.join(dir.path, 'daemon', 'launch.claim')).existsSync()} '
+                  'store=${File(p.join(dir.path, 'daemon', 'daemon.db')).existsSync()}',
+      ];
       addTearDown(() async {
         if (!hold.isCompleted) hold.complete();
         a.kernel.dispose();
@@ -289,7 +300,11 @@ void main() {
             all.map((d) => d.path).toSet(),
             hasLength(a.launches.length + b.launches.length),
           );
-          expect(all.where((d) => d.existsSync()).length, 0);
+          expect(
+            remainingHomes(),
+            isEmpty,
+            reason: 'after the late-write window',
+          );
         } finally {
           ModelProviders.findOmp = finder;
           DataDirectory.current = previous;
@@ -375,8 +390,9 @@ void main() {
       expect(a.launches, hasLength(greaterThan(1)));
       await LocalCliSessions.desktop.stopAll();
       expect(
-        [...a.profiles, ...b.profiles].any((d) => d.existsSync()),
-        isFalse,
+        remainingHomes(),
+        isEmpty,
+        reason: 'immediately after desktop quit',
       );
       for (final entry in fixtures.entries) {
         expect(entry.key.readAsStringSync(), entry.value);

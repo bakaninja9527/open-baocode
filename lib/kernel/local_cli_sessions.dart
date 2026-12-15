@@ -6,11 +6,15 @@ import 'claude_code/claude_code_transport.dart';
 /// still closes just its own transport. Application quit also waits for
 /// clients whose launches are in flight and for deferred profile cleanup.
 final class LocalCliSessions {
+  LocalCliSessions({this.recheckAfter = const Duration(seconds: 45)});
+
   static final desktop = LocalCliSessions();
+  final Duration recheckAfter;
 
   final _starting = <Completer<void>>{};
   final _live = Set<ClaudeCodeTransport>.identity();
   final _cleanup = <Future<void>>{};
+  final _rechecks = <Timer, Future<void> Function()>{};
   bool _closed = false;
   Future<void>? _stopping;
 
@@ -42,7 +46,17 @@ final class LocalCliSessions {
   }
 
   /// An old profile can drain without delaying the next conversation.
-  void retire(Future<void> cleanup) {
+  /// A detached worker can finish booting after its original profile has
+  /// been reclaimed. Recheck only that launch, once, on expiry or at quit.
+  void retire(Future<void> cleanup, {Future<void> Function()? recheck}) {
+    if (recheck != null) {
+      late final Timer timer;
+      timer = Timer(recheckAfter, () {
+        final check = _rechecks.remove(timer);
+        if (check != null) retire(Future.sync(check));
+      });
+      _rechecks[timer] = recheck;
+    }
     _cleanup.add(cleanup);
     unawaited(
       cleanup.then<void>(
@@ -53,8 +67,17 @@ final class LocalCliSessions {
   }
 
   Future<void> flush() async {
-    while (_cleanup.isNotEmpty) {
-      await Future.wait(_cleanup.toList());
+    while (_cleanup.isNotEmpty || _rechecks.isNotEmpty) {
+      if (_cleanup.isNotEmpty) {
+        await Future.wait(_cleanup.toList());
+        continue;
+      }
+      final checks = _rechecks.entries.toList();
+      _rechecks.clear();
+      for (final entry in checks) {
+        entry.key.cancel();
+        retire(Future.sync(entry.value));
+      }
     }
   }
 
@@ -78,6 +101,6 @@ final class LocalCliSessions {
     ]).timeout(const Duration(seconds: 6), onTimeout: () => []);
     // Cold OMP helpers can still be starting after their RPC parent
     // exits. Retirements overlap and have their own shorter deadlines.
-    await flush().timeout(const Duration(seconds: 9), onTimeout: () {});
+    await flush().timeout(const Duration(seconds: 13), onTimeout: () {});
   }
 }

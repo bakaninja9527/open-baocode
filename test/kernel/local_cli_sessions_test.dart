@@ -57,6 +57,55 @@ void main() {
     },
   );
 
+  test('quit rechecks retired clients after newer ones have drained', () async {
+    final group = LocalCliSessions();
+    var firstReappeared = false;
+    var checks = 0;
+    group.retire(
+      Future.value(),
+      recheck: () async {
+        checks++;
+        expect(firstReappeared, isTrue);
+        firstReappeared = false;
+      },
+    );
+    final next = await group.start(() async => _Client());
+    final draining = Completer<void>();
+    group.retire(draining.future);
+    final stopping = group.stopAll();
+    await next.exited;
+    expect(checks, 0);
+    firstReappeared = true;
+    draining.complete();
+    await stopping;
+    await group.flush();
+    expect(firstReappeared, isFalse);
+    expect(checks, 1);
+  });
+
+  test(
+    'a recheck expires once during normal use and does not close a peer',
+    () async {
+      final group = LocalCliSessions(recheckAfter: Duration.zero);
+      final peer = _Client();
+      await group.start(() async => peer);
+      var checks = 0;
+      final verified = Completer<void>();
+      group.retire(
+        Future.value(),
+        recheck: () async {
+          checks++;
+          verified.complete();
+        },
+      );
+      await verified.future;
+      expect(peer.calls, 0);
+      await group.stopAll();
+      expect(checks, 1);
+      expect(peer.calls, 1);
+    },
+  );
+
   test(
     'late cleanup can overlap a fresh window and still drains before quit',
     () async {

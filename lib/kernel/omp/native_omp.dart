@@ -92,7 +92,7 @@ Future<String> _projectInstructions(ClaudeLaunch launch) async {
 /// No provider login, key, .env, profile or global rule file is copied.
 class OmpProcess implements OmpWire {
   OmpProcess._(this._process, this._home, this._registry) {
-    unawaited(_registry?.add(_process.pid));
+    _exit = _observeExit(_registry?.add(_process.pid));
     _process.stdin.done.catchError((Object _) {});
     _process.stderr.drain<void>().catchError((Object _) {});
     _process.stdout
@@ -110,6 +110,7 @@ class OmpProcess implements OmpWire {
   }
 
   final Process _process;
+  late final Future<void> _exit;
   final Directory _home;
   @visibleForTesting
   Directory get runtimeDirectory => _home;
@@ -328,7 +329,8 @@ class OmpProcess implements OmpWire {
     // OMP 19 writes a launch claim before detaching, then opens its store.
     // Treat these as optional lifecycle hints. Do not read the database,
     // contact the daemon, or signal processes discovered from a PID file.
-    while (elapsed.elapsed < const Duration(seconds: 7)) {
+    // A cold OMP daemon can take its entire 10s connection window.
+    while (elapsed.elapsed < const Duration(seconds: 10)) {
       try {
         if (await FileSystemEntity.type(dir.path, followLinks: false) !=
             FileSystemEntityType.directory) {
@@ -415,11 +417,32 @@ class OmpProcess implements OmpWire {
     }
   }
 
+  // Schedule cleanup on process exit even if another process inherited
+  // a pipe. Do not retain the RPC transport or its credentials for a recheck.
+  Future<void> _observeExit(Future<void>? registered) async {
+    await _process.exitCode;
+    _retireHome(_home);
+    // The process may exit before its asynchronous lookup has finished.
+    await registered;
+    await _registry?.remove(_process.pid);
+  }
+
+  static void _retireHome(Directory home) {
+    LocalCliSessions.desktop.retire(
+      _retire(home),
+      recheck: () async {
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+        if (await FileSystemEntity.type(home.path, followLinks: false) ==
+            FileSystemEntityType.directory) {
+          await _remove(home);
+        }
+      },
+    );
+  }
+
   Future<void> _ended() async {
     close();
-    await _process.exitCode;
-    LocalCliSessions.desktop.retire(_retire(_home));
-    await _registry?.remove(_process.pid);
+    await _exit;
     await _out.close();
   }
 }
