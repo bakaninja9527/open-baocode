@@ -44,4 +44,6 @@ Set `OPEN_BAOCODE_CLAUDE_SMOKE` to an absolute Claude Code CLI path to exercise 
 flutter test --no-pub test/kernel/{parallel_sessions,channel_core}_test.dart test/models/{channel_routing,channel_session,codex}_test.dart
 ```
 
+With both CLI paths set, run `flutter test --no-pub test/kernel/cross_engine_cli_test.dart` to check bidirectional delegation. The mock servers return a real `session_new` tool call in each protocol and wait until both children are active before answering. The two parent windows must receive only their own child’s result.
+
 These tests use synthetic settings, rules, accounts and loopback HTTP servers. They cover two agent windows in one project, model changes, independent worker reports, retries, private routing, preset handling, and coexisting account selections. They do not measure live provider billing.

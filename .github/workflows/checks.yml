@@ -41,7 +41,8 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/claude" --ignore-scripts --no-audit --no-fund @anthropic-ai/claude-code-linux-x64@2.1.331
           export OPEN_BAOCODE_CLAUDE_SMOKE="$RUNNER_TEMP/claude/node_modules/@anthropic-ai/claude-code-linux-x64/claude"
           test -x "$OPEN_BAOCODE_CLAUDE_SMOKE"
-          flutter test --no-pub test/kernel/parallel_sessions_test.dart
+          export OPEN_BAOCODE_CODEX_SMOKE="$RUNNER_TEMP/codex/node_modules/.bin/codex"
+          flutter test --no-pub test/kernel/{parallel_sessions,cross_engine_cli}_test.dart
       - name: Run core regression tests
         run: |
           flutter test --no-pub \

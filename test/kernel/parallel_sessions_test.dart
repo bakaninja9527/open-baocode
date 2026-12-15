@@ -7,16 +7,9 @@ import 'dart:io';
 
 import 'package:baocode/chat/chat_session.dart';
 import 'package:baocode/kernel/agent_kernel.dart';
-import 'package:baocode/kernel/claude_code/claude_sdk_tools.dart';
-import 'package:baocode/workspace/session_tools.dart';
-import 'package:baocode/workspace/workspace.dart';
-import 'package:flutter/material.dart' show Icons;
 import 'package:baocode/kernel/claude_code/claude_code_kernel.dart';
 import 'package:baocode/kernel/claude_code/claude_code_transport.dart';
-import 'package:baocode/kernel/claude_code/claude_core_setting.dart';
-import 'package:baocode/kernel/claude_code/claude_environment.dart';
-import 'package:baocode/kernel/claude_code/claude_path_setting.dart';
-import 'package:baocode/kernel/claude_code/claude_settings_file.dart';
+import 'package:baocode/kernel/claude_code/claude_sdk_tools.dart';
 import 'package:baocode/kernel/claude_code/dart_core_transport_io.dart';
 import 'package:baocode/kernel/claude_code/process_transport_io.dart';
 import 'package:baocode/kernel/kernel_event.dart';
@@ -27,14 +20,14 @@ import 'package:baocode/models/channel_routing.dart';
 import 'package:baocode/models/engine_route.dart';
 import 'package:baocode/models/model_provider.dart';
 import 'package:baocode/models/model_providers.dart';
-import 'package:baocode/models/model_runtime.dart';
-import 'package:baocode/network/network_proxy_io.dart';
-import 'package:baocode/network/proxy_settings.dart';
-import 'package:flutter/foundation.dart';
+import 'package:baocode/workspace/session_tools.dart';
+import 'package:baocode/workspace/workspace.dart';
+import 'package:flutter/material.dart' show Icons;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
 import '../kernel_test.dart' show shown;
+import 'agent_fixture.dart';
 
 const _a = 'deepseek-v4.1-flash';
 const _b = 'claude-sonnet-4-5';
@@ -98,21 +91,6 @@ class _Window {
       reason: '$id · ${kernel.health.status}',
     );
   }
-}
-
-Future<void> _answer(HttpResponse out, String model, String text) async {
-  out.headers.contentType = ContentType('text', 'event-stream');
-  for (final data in [
-    '{"type":"message_start","message":{"id":"msg_$text","type":"message","role":"assistant","model":"$model","content":[],"usage":{"input_tokens":10,"output_tokens":0}}}',
-    '{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}',
-    '{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"$text"}}',
-    '{"type":"content_block_stop","index":0}',
-    '{"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":1}}',
-    '{"type":"message_stop"}',
-  ]) {
-    out.write('event: ${jsonDecode(data)['type']}\ndata: $data\n\n');
-  }
-  await out.close();
 }
 
 /// Use the same entry points as Open in New Window, with two session_new
@@ -297,60 +275,9 @@ void main() {
     test(
       'two same-project sessions isolate simultaneous launch, retries, switching and restart (CLI: $cli)',
       () async {
-        final previous = HttpOverrides.current;
-        HttpOverrides.global = null;
-        final old = ModelProviders.current;
-        final core = ClaudeCore.current;
-        final path = ClaudePathSetting.current;
-        final registry = ProcessTransport.registry;
-        final previousParent = ClaudeSettingsFile.parent;
-        final root = Directory.systemTemp.createTempSync('open-parallel-');
-        final home = root.resolveSymbolicLinksSync();
-        final cwd = Directory(p.join(home, 'project'))..createSync();
-        final config = Directory(p.join(home, '.claude'))..createSync();
-        final parent = Directory(p.join(home, 'temporary'))..createSync();
-        ClaudeSettingsFile.parent = parent;
-        final fixtures = <File, String>{
-          File(p.join(home, 'DeepSeek.md')): 'ONLY_DEEP_FILE',
-          File(p.join(config.path, 'CLAUDE.md')): 'ONLY_CLAUDE_FILE',
-          File(p.join(cwd.path, 'CLAUDE.md')): 'BOTH_PROJECT_RULE',
-          File(p.join(config.path, 'settings.json')): jsonEncode({
-            'env': {
-              'ANTHROPIC_MODEL': 'unwanted-model',
-              'ANTHROPIC_BASE_URL': 'http://127.0.0.1:1',
-            },
-          }),
-        };
-        for (final entry in fixtures.entries) {
-          entry.key.writeAsStringSync(entry.value);
-        }
-        final settings = ValueNotifier(0);
-        NetworkProxy.instance.follow(
-          settings,
-          (key) => key == ProxyMode.settingKey ? ProxyMode.off.value : null,
+        final (:cwd, :server, :fixtures) = await openAgentFixture(
+          executable: cli ? executable : null,
         );
-        ClaudeEnvironment.use({
-          'HOME': home,
-          'PATH': Platform.environment['PATH'] ?? '/usr/bin:/bin',
-          'CLAUDE_CONFIG_DIR': config.path,
-          ClaudeEnvironment.dataPathVariable: config.path,
-          'TMPDIR': parent.path,
-          'CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC': '1',
-          'CLAUDE_CODE_DISABLE_AUTO_MEMORY': '1',
-          'DISABLE_AUTOUPDATER': '1',
-          'DISABLE_TELEMETRY': '1',
-          'HTTP_PROXY': 'http://127.0.0.1:1',
-          'HTTPS_PROXY': 'http://127.0.0.1:1',
-          'NO_PROXY': 'localhost,127.0.0.1',
-        });
-        ClaudeCore.current = () => cli ? ClaudeCore.cli : ClaudeCore.builtin;
-        if (cli) ClaudePathSetting.current = () => executable;
-        ProcessTransport.registry = ClaudeProcessRegistry(
-          file: File(p.join(home, 'registry.json')),
-          lookup: (_) async => null,
-          signal: (_) => false,
-        );
-        final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
         final windows = <_Window>[];
         addTearDown(() async {
           for (final window in windows) {
@@ -359,19 +286,6 @@ void main() {
           await Future.wait([
             for (final window in windows) window.kernel.stopped,
           ]);
-          await ProcessTransport.stopAll();
-          await stopModelProxy();
-          await server.close(force: true);
-          HttpOverrides.global = previous;
-          ModelProviders.current.dispose();
-          ModelProviders.current = old;
-          ClaudeCore.current = core;
-          ClaudePathSetting.current = path;
-          ClaudeEnvironment.use(null);
-          ProcessTransport.registry = registry;
-          ClaudeSettingsFile.parent = previousParent;
-          settings.dispose();
-          await root.delete(recursive: true);
         });
         const models = {
           'deep': _a,
@@ -427,6 +341,12 @@ void main() {
           final body = await utf8.decodeStream(req);
           final model = (jsonDecode(body) as Map)['model'].toString();
           final key = req.headers.value('x-api-key');
+          if (req.uri.path.endsWith('/count_tokens')) {
+            req.response.headers.contentType = ContentType.json;
+            req.response.write('{"input_tokens":17}');
+            await req.response.close();
+            return;
+          }
           if (body.contains('_CONTEXT') ||
               body.contains('_WORK') ||
               body.contains('RESULT_FOR_')) {
@@ -456,7 +376,7 @@ void main() {
                 : isWorker
                 ? 'RESULT_FOR_$who'
                 : 'PARENT_READY';
-            await _answer(req.response, model, result);
+            await answerMessages(req.response, model, result);
             return;
           }
           final task = RegExp(r'TASK_[A-Z]_\d+')
@@ -483,7 +403,7 @@ void main() {
             await req.response.close();
             return;
           }
-          await _answer(req.response, model, 'REPLY_${task ?? 'other'}');
+          await answerMessages(req.response, model, 'REPLY_${task ?? 'other'}');
         });
         final a = _Window('A', cwd.path, _source, cli);
         final b = _Window('B', cwd.path, _other, cli);

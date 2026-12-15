@@ -265,7 +265,10 @@ extension ChannelDispatch on ModelProxy {
         if (!background && attempt.committed) cooldown.remove(channel.ref);
         return;
       } on Object catch (error) {
-        if (attempt.committed || slot.left || scope.closed) rethrow;
+        // A retired session may still have several token-count requests
+        // opening sockets. They have no permission to send or retry.
+        if (slot.left || (scope.closed && !attempt.committed)) break;
+        if (attempt.committed || scope.closed) rethrow;
         if (error is _ChannelFailure) {
           status = error.status;
           message = error.message;
@@ -292,11 +295,14 @@ extension ChannelDispatch on ModelProxy {
         slot.trace = null;
       }
     }
-    if (slot.left || scope.closed) {
+    if (slot.left) {
       await response.close().catchError((_) {});
       return;
     }
     response.headers.set('x-should-retry', 'false');
+    if (scope.closed) {
+      return ModelProxy._fail(response, 410, 'This session has closed.');
+    }
     final detail = scope.restricted() && status != 403
         ? 'Restricted mode: trusted channels unavailable. Please retry later.'
         : message;

@@ -433,6 +433,7 @@ class ChannelScope {
     Map<String, Object?> clean,
     ModelChannel channel, {
     required bool responses,
+    bool countFragment = false,
     String suffix = '',
     String? roleInstructions,
   }) {
@@ -440,7 +441,7 @@ class ChannelScope {
       ...clean,
       'model': '${channel.model.id}$suffix',
     };
-    if (channel.preset || !localExtensions) return body;
+    if (countFragment || channel.preset || !localExtensions) return body;
     final key = responses ? 'instructions' : 'system';
     if (_core != null && channel.group == group && !responses) {
       if (body[key] case [final Map first, ...final rest]

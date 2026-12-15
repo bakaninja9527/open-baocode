@@ -17,6 +17,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../models/proxy/model_proxy_test.dart' show FakeUpstream, post;
 
+import 'response_events.dart';
+
 typedef _Json = Map<String, Object?>;
 
 const NativeCodexTarget _target = (
@@ -25,65 +27,6 @@ const NativeCodexTarget _target = (
   effort: 'high',
   fast: true,
 );
-
-List<String> _events({bool tool = false}) {
-  final item = tool
-      ? {
-          'id': 'fc_1',
-          'type': 'function_call',
-          'name': 'session_wait',
-          'call_id': 'call_1',
-          'arguments': '{"session":"fake-child"}',
-          'status': 'completed',
-        }
-      : {
-          'id': 'msg_test',
-          'type': 'message',
-          'role': 'assistant',
-          'status': 'completed',
-          'content': [
-            {'type': 'output_text', 'text': 'NATIVE_OK'},
-          ],
-        };
-  final id = tool ? 'r1' : 'r2';
-  return [
-    for (final event in [
-      {
-        'type': 'response.created',
-        'response': {'id': id, 'status': 'in_progress'},
-      },
-      {
-        'type': 'response.output_item.added',
-        'output_index': 0,
-        'item': tool ? {...item, 'arguments': ''} : {...item, 'content': []},
-      },
-      if (!tool)
-        {
-          'type': 'response.output_text.delta',
-          'item_id': 'msg_test',
-          'output_index': 0,
-          'content_index': 0,
-          'delta': 'NATIVE_OK',
-        },
-      {'type': 'response.output_item.done', 'output_index': 0, 'item': item},
-      {
-        'type': 'response.completed',
-        'response': {
-          'id': id,
-          'status': 'completed',
-          'service_tier': 'default',
-          'output': [item],
-          'usage': {
-            'input_tokens': 23,
-            'output_tokens': 4,
-            'total_tokens': 27,
-            'input_tokens_details': {'cached_tokens': 10},
-          },
-        },
-      },
-    ]) ...['data: ${jsonEncode(event)}', ''],
-  ];
-}
 
 void main() {
   late ModelProxy proxy;
@@ -108,7 +51,7 @@ void main() {
       usage: () => ledger,
     );
     endpoint = await proxy.openCodexEndpoint(_target, 'suite');
-    upstream.reply = (_) => (200, _events());
+    upstream.reply = (_) => (200, responseEvents());
   });
   tearDown(() async {
     endpoint.close();
@@ -254,8 +197,13 @@ void main() {
           ),
         );
         addTearDown(() => ClaudeSdkTools.unregister('session_wait'));
-        upstream.reply = (_) =>
-            (200, _events(tool: upstream.requests.length == 1));
+        upstream.reply = (_) => (
+          200,
+          responseEvents(
+            toolName: upstream.requests.length == 1 ? 'session_wait' : null,
+            arguments: const {'session': 'fake-child'},
+          ),
+        );
         final server = await CodexProcess.start(
           executable: cli!,
           cwd: cwd.path,

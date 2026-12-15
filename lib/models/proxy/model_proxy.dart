@@ -316,6 +316,16 @@ class ModelProxy {
       final suffix = parseSuffix(ref?.model ?? '${body['model'] ?? ''}');
       final name = suffix.modelName.trim();
       final logical = modelRef(wanted, name);
+      // Claude Code calls count_tokens once per tool or message fragment.
+      // Repeating the entire user file in these probes inflates the sum.
+      // A full system prompt still gets the same rules as generation does.
+      final countFragment =
+          countTokens &&
+          switch (body['system']) {
+            final String s => s.trim().isEmpty,
+            final List blocks => blocks.isEmpty,
+            _ => true,
+          };
       return await _dispatch(
         scope,
         logical,
@@ -329,8 +339,12 @@ class ModelProxy {
             original,
             channel,
             responses: false,
+            countFragment: countFragment,
             suffix: extra,
-            roleInstructions: !channel.preset && channel.group != scope.group
+            roleInstructions:
+                !countFragment &&
+                    !channel.preset &&
+                    channel.group != scope.group
                 ? await scope.roleTemplate?.call(channel)
                 : null,
           );

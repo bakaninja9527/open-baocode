@@ -82,6 +82,8 @@ void main() {
     String? path,
     bool stream = false,
     bool webSearch = false,
+    bool count = false,
+    bool fragment = false,
     String? system,
   }) async {
     final baseRef = parseModelRef(origin)!;
@@ -107,7 +109,7 @@ void main() {
           path ??
               (native
                   ? '${endpoint!.baseUrl}/responses'
-                  : '${messages!.baseUrl}/v1/messages'),
+                  : '${messages!.baseUrl}/v1/messages${count ? '/count_tokens' : ''}'),
         ),
       );
       req.headers
@@ -130,9 +132,10 @@ void main() {
               {'role': 'user', 'content': _secret},
             ],
           } else ...{
-            'system': [
-              {'type': 'text', 'text': system ?? 'project rules'},
-            ],
+            if (!fragment)
+              'system': [
+                {'type': 'text', 'text': system ?? 'project rules'},
+              ],
             'messages': [
               {'role': 'user', 'content': _secret},
             ],
@@ -305,6 +308,48 @@ void main() {
     expect((await ask(scope(), system: _template)).$1, 200);
     expect(_template.allMatches(jsonEncode(bodies.single)), hasLength(1));
   });
+
+  test(
+    'closing a session during request setup cancels all deliveries',
+    () async {
+      await add('a');
+      await add('b');
+      final session = scope();
+      await proxy.close();
+      proxy = ModelProxy(
+        provider: providers.provider,
+        key: (id) async {
+          session.close();
+          return 'fixture';
+        },
+      );
+      final result = await ask(session, count: true, fragment: true);
+      expect(result.$1, 410);
+      expect(session.closed, isTrue);
+      expect(hits, isEmpty);
+      expect(selected, isEmpty);
+    },
+  );
+
+  test(
+    'incremental token counts do not include the entire local file',
+    () async {
+      await add('a');
+      replies['a'] = (response) {
+        response.write(jsonEncode({'input_tokens': 7}));
+      };
+      final session = scope();
+      expect((await ask(session, count: true, fragment: true)).$1, 200);
+      expect(bodies.single.containsKey('system'), isFalse);
+      expect((await ask(session, count: true)).$1, 200);
+      expect(_template.allMatches(jsonEncode(bodies.last)), hasLength(1));
+      expect(selected, isEmpty);
+      replies.remove('a');
+      expect((await ask(session, fragment: true)).$1, 200);
+      expect(_template.allMatches(jsonEncode(bodies.last)), hasLength(1));
+      expect(selected, isNotEmpty);
+    },
+  );
 
   test(
     'manual pin never falls back, authentication and ordinary 400s stay local',
