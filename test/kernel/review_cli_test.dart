@@ -36,6 +36,36 @@ const _need = '请把 timeout.txt 的超时从 60 调成 90，保留其余修改
 const _ask = '请让 Claude Code 独立审查一下刚才的修改，只给意见。';
 const _read = 'mcp__baocode__session_changes';
 
+const _expectedDiff =
+    '--- a/timeout.txt\n+++ b/timeout.txt\n@@ -1 +1 @@\n-60\n+90\n';
+
+// The random turn ID can contain "-30" or "-45". Check the actual tool
+// result sent back to Claude, including every line of its diff.
+String _reviewDiff(List messages) {
+  final results = [
+    for (final message in messages)
+      if (message case {'role': 'user', 'content': final List content})
+        for (final block in content)
+          if (block case {
+            'type': 'tool_result',
+            'tool_use_id': 'toolu_review',
+            'content': final result,
+          })
+            result,
+  ];
+  final raw = switch (results.single) {
+    final String text => text,
+    [{'type': 'text', 'text': final String text}] => text,
+    _ => throw const FormatException('Expected one textual review result.'),
+  };
+  final value = jsonDecode(raw) as Map;
+  expect(value['path'], 'timeout.txt');
+  expect(value['segment'], 0);
+  expect(value['view'], 'diff');
+  expect(value.containsKey('next'), isFalse);
+  return value['text'] as String;
+}
+
 Future<void> _fetch(HttpResponse out, String model, String id) async {
   out.headers.contentType = ContentType(
     'text',
@@ -67,6 +97,32 @@ Future<void> _fetch(HttpResponse out, String model, String id) async {
 }
 
 void main() {
+  test('a turn id cannot supply or invalidate a diff line', () {
+    List messages(String patch) => [
+      {
+        'role': 'user',
+        'content': [
+          {
+            'type': 'tool_result',
+            'tool_use_id': 'toolu_review',
+            'content': jsonEncode({
+              'segment': 0,
+              'path': 'timeout.txt',
+              'view': 'diff',
+              'turns': ['e3860eb9-b6e6-4514-b6a0-3bb1c64c7edb'],
+              'text': patch,
+            }),
+          },
+        ],
+      },
+    ];
+    expect(_reviewDiff(messages(_expectedDiff)), _expectedDiff);
+    for (final different in ['-30\n+90', '-45\n+90', '-60\n+100']) {
+      final patch = _expectedDiff.replaceFirst('-60\n+90', different);
+      expect(_reviewDiff(messages(patch)), isNot(_expectedDiff));
+    }
+  });
+
   final exe = Platform.environment['OPEN_BAOCODE_CLAUDE_SMOKE'];
   final codex = Platform.environment['OPEN_BAOCODE_CODEX_SMOKE'];
   test(
@@ -184,8 +240,7 @@ void main() {
       var patched = false,
           delegated = false,
           approved = false,
-          requested = false,
-          diffRead = false;
+          requested = false;
       final hits = <String>[];
       final reviewBodies = <Map>[];
       final received = <String>[];
@@ -265,7 +320,6 @@ void main() {
           return;
         }
         reviewBodies.add(parsed);
-        final messages = jsonEncode(parsed['messages']);
         if (!requested) {
           final id = RegExp(r'snapshot: "([^"]+)"')
               .firstMatch((parsed['messages'] as List).toString())
@@ -276,11 +330,6 @@ void main() {
           file.writeAsStringSync('100\n');
           await _fetch(out, _claude, id!);
         } else {
-          diffRead =
-              messages.contains(r'-60\\n+90') || messages.contains(r'-60\n+90');
-          expect(messages.contains('-30'), isFalse);
-          expect(messages.contains('-45'), isFalse);
-          expect(messages.contains('+100'), isFalse);
           await answerMessages(out, _claude, 'REVIEW_FINDING');
         }
       });
@@ -452,7 +501,7 @@ void main() {
         () =>
             !session.isStreaming && session.lastTurnReply == 'VERIFIED_REPORT',
       );
-      expect(approved && requested && diffRead, isTrue, reason: diagnostics());
+      expect(approved && requested, isTrue, reason: diagnostics());
       expect(received, hasLength(1));
       expect(
         received.single,
@@ -466,6 +515,7 @@ void main() {
       expect(worker.session.routing!.effectiveEngine, ModelEngine.claude);
       expect(worker.session.channels!.actualChannel, '@private/$_claude');
       expect(reviewBodies, hasLength(2));
+      expect(_reviewDiff(reviewBodies.last['messages'] as List), _expectedDiff);
       for (final b in reviewBodies) {
         final text = jsonEncode(b);
         expect('ONLY_CLAUDE_FILE'.allMatches(text).length, 1);

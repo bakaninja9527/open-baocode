@@ -137,6 +137,14 @@ jobs:
           $env:OPEN_BAOCODE_CLAUDE_SMOKE = "$env:RUNNER_TEMP\claude\node_modules\@anthropic-ai\claude-code-win32-x64\claude.exe"
           if (!(Test-Path $env:OPEN_BAOCODE_CLAUDE_SMOKE)) { throw 'Missing Claude Code binary' }
           flutter test --no-pub test/kernel/native_codex_cli_test.dart test/kernel/review_cli_test.dart
+      - name: Check the macOS debugger on an authorized test runner
+        if: runner.os == 'macOS' && github.event_name == 'workflow_dispatch'
+        run: |
+          if xcrun --find lldb-dap && /usr/sbin/DevToolsSecurity -status 2>&1 | grep -qi 'currently enabled'; then
+            flutter test --no-pub --run-skipped --timeout 90s -t exthost test/debug/real/lldb_dap_real_test.dart
+          else
+            echo '::notice::Skipping the LLDB integration suite. This runner does not have an authorized debugger.'
+          fi
       - name: Verify native review with local macOS test channels
         if: runner.os == 'macOS'
         run: |
