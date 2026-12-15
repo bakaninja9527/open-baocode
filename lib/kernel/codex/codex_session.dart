@@ -2,8 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
-import 'package:bao_agent/bao_agent.dart' show SessionStore, newUuid;
-import 'package:bao_remote/acp.dart' show handoffReminder;
+import 'package:bao_shared/conversation.dart' show SessionStore, handoffReminder, newUuid;
 
 import '../../models/launch_environment.dart';
 import '../../update/version.dart';

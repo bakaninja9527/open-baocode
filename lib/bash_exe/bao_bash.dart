@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
-import 'package:bao_agent/bao_agent.dart' show Shell;
+import 'package:bao_shared/system.dart' show Shell;
 
 import 'bao_bash_stub.dart' if (dart.library.io) 'bao_bash_io.dart' as platform;
 

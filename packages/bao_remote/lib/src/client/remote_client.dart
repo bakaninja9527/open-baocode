@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:bao_agent/encoding.dart';
+import 'package:bao_shared/encoding.dart';
 
 import '../acp/agy_release.dart';
 import '../acp/agy_runtime.dart';

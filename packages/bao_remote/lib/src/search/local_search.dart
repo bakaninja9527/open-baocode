@@ -5,7 +5,7 @@ import 'dart:isolate';
 import 'dart:math';
 import 'dart:typed_data';
 
-import 'package:bao_agent/encoding.dart';
+import 'package:bao_shared/encoding.dart';
 
 import '../files/git_ignore.dart';
 import 'text_query.dart';

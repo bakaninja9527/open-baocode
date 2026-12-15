@@ -3,8 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
-import 'package:bao_agent/bao_agent.dart'
-    show AgentPaths, ForeignBrief, SessionStore, newUuid;
+import 'package:bao_agent/bao_agent.dart' show ForeignBrief;
+import 'package:bao_shared/conversation.dart' show AgentPaths, SessionStore, newUuid;
 import 'package:meta/meta.dart' show visibleForTesting;
 import 'package:path/path.dart' as p;
 

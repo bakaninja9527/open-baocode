@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:bao_agent/encoding.dart';
+import 'package:bao_shared/encoding.dart';
 import 'package:bao_remote/review.dart' show diffLines, isBinary;
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;

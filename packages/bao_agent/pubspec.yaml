@@ -13,6 +13,8 @@ environment:
   sdk: ^3.13.4
 
 dependencies:
+  bao_shared:
+    path: ../bao_shared
   bao_websearch:
     path: ../bao_websearch
   crypto: ^3.0.6

@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:bao_agent/encoding.dart';
+import 'package:bao_shared/encoding.dart';
 import 'package:path/path.dart' as p;
 
 import '../files/ide_file.dart';

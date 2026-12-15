@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:bao_agent/bao_agent.dart'
+import 'package:bao_shared/conversation.dart'
     show AgentPaths, SessionStore, newUuid;
 
 import 'claude_code/claude_code_transport.dart';

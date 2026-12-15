@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:bao_agent/bao_agent.dart' show FileIndex;
+import 'package:bao_shared/system.dart' show FileIndex;
 import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'package:path/path.dart' as p;
 

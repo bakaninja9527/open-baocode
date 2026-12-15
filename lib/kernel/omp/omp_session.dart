@@ -1,7 +1,6 @@
 import 'dart:async';
 
-import 'package:bao_agent/bao_agent.dart' show SessionStore, newUuid;
-import 'package:bao_remote/acp.dart' show handoffReminder;
+import 'package:bao_shared/conversation.dart' show SessionStore, handoffReminder, newUuid;
 
 import '../../models/launch_environment.dart' show ProxyEndpoint;
 import '../claude_code/claude_code_translator.dart';

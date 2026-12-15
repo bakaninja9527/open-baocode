@@ -97,6 +97,9 @@ jobs:
       - name: Check direct-only pairing and relay settings
         working-directory: packages/bao_link
         run: flutter test --no-pub test/pairing_test.dart
+      - name: Check shared history, encoding and platform services
+        working-directory: packages/bao_shared
+        run: dart test -r expanded
       - name: Check remote data isolation
         working-directory: packages/bao_remote
         run: dart test -r expanded test/{agy_shared_root,agy_watchdog,agy_spare,server_agy}_test.dart

@@ -1,7 +1,7 @@
 /// A project's files as the IDE sees them, without `dart:io`.
 library;
 
-export 'package:bao_agent/encoding.dart';
+export 'package:bao_shared/encoding.dart';
 
 export 'src/files/browse.dart'
     show

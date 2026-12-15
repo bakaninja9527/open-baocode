@@ -5,7 +5,7 @@ import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:bao_agent/bao_agent.dart' show AgentPaths;
+import 'package:bao_shared/conversation.dart' show AgentPaths;
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 

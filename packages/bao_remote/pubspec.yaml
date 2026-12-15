@@ -12,6 +12,8 @@ environment:
   sdk: ^3.13.4
 
 dependencies:
+  bao_shared:
+    path: ../bao_shared
   bao_agent:
     path: ../bao_agent
   bao_conpty:

@@ -98,7 +98,7 @@ try {
   Test-Bash 'pwd, in Windows spelling' "cd '$msys' && pwd -P" '(?i)^[a-z]:[\\/]windows\n$'
 
   # As bao_agent's Bash tool runs a command (Shell.arguments in
-  # packages/bao_agent/lib/src/util/processes.dart): where it ended up is
+  # packages/bao_shared/lib/util/processes.dart): where it ended up is
   # written to a file, for the next.
   $cwdFile = Join-Path $work 'cwd.txt'
   $script = 'eval "$1" < /dev/null; __bao_status=$?; pwd -P >| "$2" 2>/dev/null; exit $__bao_status'

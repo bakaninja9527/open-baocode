@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:bao_agent/bao_agent.dart' show SseDecoder;
+import 'package:bao_shared/api/sse.dart' show SseDecoder;
 
 import '../kernel/claude_code/claude_environment.dart';
 import 'mcp_probe.dart';
