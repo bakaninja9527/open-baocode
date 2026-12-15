@@ -12,6 +12,7 @@ import '../../chat/chat_models.dart';
 import '../../chat/composer/paste_store.dart';
 import '../../chat/composer/remote_drops.dart';
 import '../../models/codex/codex_service.dart';
+import '../../models/global_rules.dart';
 import '../../models/launch_environment.dart';
 import '../../models/model_icons.dart';
 import '../../models/model_provider.dart';
@@ -129,6 +130,7 @@ class ClaudeCodeKernel
     with KernelEventSource
     implements
         AgentKernel,
+        InspectsLocalPrompt,
         SelectsModel,
         SelectsMode,
         StartsPlans,
@@ -739,6 +741,76 @@ class ClaudeCodeKernel
     );
   }
 
+  String _rulePathFor(String? model) {
+    if ((!_providers.autoRules && _providers.globalRules.isEmpty) ||
+        RemoteLocation.isRemote(_cwd) ||
+        _workspace?.ownPrompt == true)
+      return '';
+    final custom = _resolveCustom(model);
+    return _providers.ruleFor(custom?.$1, custom?.$2, builtin: model);
+  }
+
+  String _loadedPath = '';
+  RuleSource _loadedRule = const RuleSource();
+  String _loadedModelLabel = '';
+
+  @override
+  Future<Map<String, Object?>> inspectPrompt() async {
+    final Object? transport = _transport;
+    final control = _control;
+    if (RemoteLocation.isRemote(_cwd)) return {'remote': true};
+    final selected = _model;
+    final custom = _custom;
+    final next = _rulePathFor(selected);
+    final label = custom == null
+        ? selected ?? 'Claude Code'
+        : '${custom.$1.name} · ${custom.$2.id}';
+    final live =
+        transport is LocalPromptTransport && control != null && _running;
+    final changed =
+        live && (_rulesChanged(selected) || _providerKey != _launchedProvider);
+    final source = live ? _loadedRule : await GlobalRules.load(next);
+    final view = <String, Object?>{
+      'selected': label,
+      'pending': changed,
+      'live': live,
+      'path': GlobalRules.expand(live ? _loadedPath : next),
+      'next': GlobalRules.expand(next),
+      'rules': source.text,
+      'problem': source.problem,
+      'native': source.native,
+      'loadedModel': changed ? _loadedModelLabel : label,
+      'files': [
+        for (final f in _contextDetail?.memoryFiles ?? const <ContextItem>[])
+          if (f.loaded) f.name,
+      ],
+    };
+    if (!live || transport is! LocalPromptTransport || control == null)
+      return view;
+    view['engine'] = transport.promptEngine;
+    if (transport.promptEngine == 'BaoCode') {
+      try {
+        final snapshot = await control.request(
+          'baocode_local_prompt',
+          const {},
+          const Duration(seconds: 5),
+        );
+        if (!identical(_control, control)) return {'stale': true};
+        view.addAll(snapshot);
+      } on Object {
+        view['stale'] = true;
+      }
+    } else {
+      view['external'] = true;
+      view['system'] = transport.submittedPrompt ?? '';
+    }
+    return view;
+  }
+
+  String _ruleStamp = '';
+  bool _rulesChanged(String? model) =>
+      _running && GlobalRules.stamp(_rulePathFor(model)) != _ruleStamp;
+
   Future<void> _launch() async {
     await _history;
     // One process at a time on a session: the last one, if restarted.
@@ -750,6 +822,11 @@ class ClaudeCodeKernel
       // the model's window.
       final custom = _custom;
       final target = _launchTarget;
+      final rulePath = _rulePathFor(_model);
+      _ruleStamp = GlobalRules.stamp(rulePath);
+      final rules = rulePath.isEmpty
+          ? const RuleSource()
+          : await GlobalRules.load(rulePath);
       final (:model, :effort, provider: _, window: _) = target;
       // Through the proxy, the effort goes with the model's name; to
       // Anthropic's API, as Claude Code's own, if it is one of its.
@@ -814,7 +891,11 @@ class ClaudeCodeKernel
           readable: RemoteLocation.isRemote(_cwd)
               ? RemoteDrops.folders
               : [?PasteStore.directory],
-          instructions: workspace?.instructions,
+          instructions: rules.appendTo(workspace?.instructions),
+          ruleExcludes: rulePath.isNotEmpty && !rules.native
+              ? GlobalRules.excludes
+              : const [],
+          ruleDigest: rulePath.isEmpty ? null : rules.digest(rulePath),
           ownPrompt: workspace?.ownPrompt ?? false,
           approvesAll: workspace?.approvesAll ?? false,
           tools: workspace?.tools,
@@ -839,6 +920,11 @@ class ClaudeCodeKernel
         transport.close();
         return;
       }
+      _loadedPath = rulePath;
+      _loadedRule = rules;
+      _loadedModelLabel = custom == null
+          ? model ?? 'Claude Code'
+          : '${custom.$1.name} · ${custom.$2.id}';
       _transport = transport;
       // Share the request merger; custom providers record their calls already.
       _usage = switch (custom) {
@@ -885,7 +971,7 @@ class ClaudeCodeKernel
       }
       // Another model picked as it started (back in view, say), which it
       // was not told: nothing was said to it yet, so it starts again on it.
-      if (_launchTarget != target) {
+      if (_launchTarget != target || _rulePathFor(_model) != rulePath) {
         _teardown();
         return await _launch();
       }
@@ -1089,7 +1175,10 @@ class ClaudeCodeKernel
   void _applyWindow() {
     if (!_running) return;
     final otherModel = _providerKey != _launchedProvider || _modelRefused;
-    if (!otherModel && _autocompact == _launchedWindow) return;
+    if (!otherModel &&
+        _autocompact == _launchedWindow &&
+        !_rulesChanged(_model))
+      return;
     _teardown();
     _translator.endTasks();
     _setHealth(KernelHealth.idle);
@@ -1161,7 +1250,9 @@ class ClaudeCodeKernel
       }
     }
     _sent[turn.id] = turn;
-    if (_turn != null && _running && _providerKey != _launchedProvider) {
+    if (_turn != null &&
+        _running &&
+        (_providerKey != _launchedProvider || _rulesChanged(_model))) {
       // Another upstream picked while a turn runs (one retrying a provider
       // out of its usage, say): the message is for it, not for the process
       // on the one before, behind that turn. The turn stops, and the process
@@ -4253,7 +4344,8 @@ class ClaudeCodeKernel
 
   @override
   bool switchRestarts(String model) =>
-      _conversationStarted && _providerKeyOf(model) != _onProvider;
+      _conversationStarted &&
+      (_providerKeyOf(model) != _onProvider || _rulesChanged(model));
 
   /// Switches to [id], an option of [model], on the effort and context it
   /// was last on (those of the model in use noted first, unless [keep] is
@@ -4267,7 +4359,8 @@ class ClaudeCodeKernel
     final again = _fallback != null;
     _fallback = null;
     final target = _resolveCustom(id);
-    final sameProvider = _providerKeyOf(id) == _onProvider;
+    final sameProvider =
+        _providerKeyOf(id) == _onProvider && !_rulesChanged(id);
     // Its own effort and context, if it had them: not the one before's.
     final targetIsAgy = switch (target) {
       (final provider, final info) =>

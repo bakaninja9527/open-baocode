@@ -87,6 +87,7 @@ class MemoryLoader {
     String cwd, {
     List<String> additional = const [],
     bool readAdditional = false,
+    bool skipUserRules = false,
     String? autoMemory,
   }) {
     final files = <MemoryFile>[];
@@ -146,8 +147,10 @@ class MemoryLoader {
     }
 
     add(p.join(AgentPaths.managedDir, 'CLAUDE.md'), MemoryType.managed);
-    add(paths.userMemory, MemoryType.user);
-    addRules(p.join(paths.configDir, 'rules'), MemoryType.user);
+    if (!skipUserRules) {
+      add(paths.userMemory, MemoryType.user);
+      addRules(p.join(paths.configDir, 'rules'), MemoryType.user);
+    }
     // From the root down: the nearest folder's instructions come last, and
     // weigh most.
     final folders = <String>[];
@@ -158,8 +161,10 @@ class MemoryLoader {
     for (final dir in folders.reversed) {
       // The home folder's `.claude/CLAUDE.md` is the user's, read above.
       add(p.join(dir, 'CLAUDE.md'), MemoryType.project);
-      add(p.join(dir, '.claude', 'CLAUDE.md'), MemoryType.project);
-      addRules(p.join(dir, '.claude', 'rules'), MemoryType.project);
+      if (!skipUserRules || !p.equals(dir, paths.home)) {
+        add(p.join(dir, '.claude', 'CLAUDE.md'), MemoryType.project);
+        addRules(p.join(dir, '.claude', 'rules'), MemoryType.project);
+      }
       add(p.join(dir, 'CLAUDE.local.md'), MemoryType.local);
     }
     if (readAdditional) {

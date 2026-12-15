@@ -47,6 +47,7 @@ import 'claude_settings_guard_dialog.dart';
 import 'codex_import_dialog.dart';
 import 'featured_upstreams_strip.dart';
 import 'model_dialogs.dart';
+import 'global_rules_group.dart';
 import 'settings_dropdown.dart';
 import 'settings_widgets.dart';
 import '../../ide/ide_back_button.dart';
@@ -454,6 +455,7 @@ class _ModelsSettingsPageState extends State<ModelsSettingsPage> {
             _imageRow(context),
           ],
         ),
+        if (!kIsWeb) GlobalRulesGroup(store: _providers),
         SettingsGroup(
           title: l10n.modelsProviders,
           children: [
@@ -1489,6 +1491,10 @@ class _ProviderSettingsPageState extends State<ProviderSettingsPage> {
         ],
         const SizedBox(height: 16),
         _models(context),
+        if (!kIsWeb) ...[
+          const SizedBox(height: 16),
+          GlobalRulesGroup(key: ValueKey('rules-${provider.id}'), store: _providers, provider: provider),
+        ],
         // Antigravity's models are its CLI's alone: no roles to give them.
         if (provider.protocol != ProviderProtocol.agy) ...[
           const SizedBox(height: 16),
@@ -1655,6 +1661,15 @@ class _ProviderSettingsPageState extends State<ProviderSettingsPage> {
                         unawaited(_save(_providerNow.copyWith(balance: value))),
                   ),
               ],
+            ),
+          ),
+        if (provider.accounts.isNotEmpty && !antigravity)
+          SettingsSwitchRow(
+            label: l10n.useFiveHourCredits,
+            description: l10n.useFiveHourCreditsDescription,
+            value: provider.useFiveHourCredits,
+            onChanged: (value) => unawaited(
+              _save(_providerNow.copyWith(useFiveHourCredits: value)),
             ),
           ),
         // Reset credits are ChatGPT's.

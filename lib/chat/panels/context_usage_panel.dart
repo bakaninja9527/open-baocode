@@ -34,6 +34,7 @@ class ContextUsagePanel extends StatefulWidget {
     required this.usage,
     required this.onClose,
     this.stats,
+    this.onPrompt,
     this.onRefreshUsage,
     this.onCompact,
   });
@@ -41,6 +42,7 @@ class ContextUsagePanel extends StatefulWidget {
   final ContextUsage usage;
   final UsageStats? stats;
   final VoidCallback onClose;
+  final VoidCallback? onPrompt;
   final VoidCallback? onRefreshUsage;
 
   /// Null while the next message cannot be sent (a turn runs and cannot queue).
@@ -314,6 +316,9 @@ class _ContextUsagePanelState extends State<ContextUsagePanel>
             ),
           ),
           const SizedBox(width: 8),
+          if(widget.onPrompt case final show?)
+            IconButton(tooltip:l10n.promptView,icon:const Icon(Icons.article_outlined,size:15),
+              color:AppColors.textMuted,padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:26,height:22),onPressed:show),
           // Sends `/compact`: the same as typing it, without the composer.
           if (widget.onCompact case final onCompact?) ...[
             GestureDetector(

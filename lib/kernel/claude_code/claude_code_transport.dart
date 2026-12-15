@@ -44,6 +44,12 @@ abstract final class ClaudeExit {
   };
 }
 
+/// Local, read-only inspection. External CLIs expose only BaoCode's contribution.
+abstract interface class LocalPromptTransport {
+  String get promptEngine;
+  String? get submittedPrompt;
+}
+
 /// How to start Claude Code for one session.
 class ClaudeLaunch {
   const ClaudeLaunch({
@@ -66,6 +72,8 @@ class ClaudeLaunch {
     this.skillsDirectory,
     this.folderInstructions = true,
     this.readable = const [],
+    this.ruleExcludes = const [],
+    this.ruleDigest,
     this.instructions,
     this.ownPrompt = false,
     this.approvesAll = false,
@@ -119,6 +127,8 @@ class ClaudeLaunch {
 
   /// Told the agent after [appendedSystemPrompt] (what the workspace it
   /// works in is); none when null.
+  final List<String> ruleExcludes;
+  final String? ruleDigest;
   final String? instructions;
 
   /// Whether [instructions] are all its system prompt (`--system-prompt`),
@@ -252,6 +262,8 @@ class ClaudeLaunch {
     skillsDirectory: skillsDirectory ?? this.skillsDirectory,
     folderInstructions: folderInstructions,
     readable: readable,
+    ruleExcludes: ruleExcludes,
+    ruleDigest: ruleDigest,
     instructions: instructions ?? this.instructions,
     ownPrompt: ownPrompt,
     approvesAll: approvesAll,
@@ -275,6 +287,9 @@ class ClaudeLaunch {
 
   /// Given as flag settings, over the user's own: one `--settings`.
   Map<String, Object?> get settings => {
+    if (ruleExcludes.isNotEmpty) 'claudeMdExcludes': ruleExcludes,
+    if (agy && ruleExcludes.isNotEmpty) 'baoSkipUserRules': true,
+    if (agy && ruleDigest != null) 'baoRuleDigest': ruleDigest,
     'attribution': ?_attribution,
     'useAutoModeDuringPlan': ?autoModeDuringPlan,
     'alwaysThinkingEnabled': ?thinking,

@@ -50,8 +50,8 @@
 AppId={{6fdd732b-95c6-4c37-af6f-ff574358deb5}
 AppName=BaoCode
 AppVersion={#VersionNumber}
-AppPublisher=BaoCode
-AppVerName=BaoCode {#VersionNumber}
+AppPublisher=BaoCode Community Build (Unofficial)
+AppVerName=BaoCode {#VersionNumber} - Rules Edition (Unofficial)
 DefaultDirName={autopf}\BaoCode
 DefaultGroupName=BaoCode
 UninstallDisplayName=BaoCode

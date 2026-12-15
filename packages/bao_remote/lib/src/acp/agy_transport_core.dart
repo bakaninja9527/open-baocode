@@ -182,7 +182,10 @@ class AgyTransportCore {
     _model = options.model;
     _effort = options.effort;
     _sdkServers = [...options.sdkServers];
-    if (_syncLine case final line?) {
+    // ACP resume reuses the original system prompt. A new rule file
+    // needs a fresh ACP session with the existing handoff transcript.
+    if (_syncLine case final line?
+        when line.rules == options.flagSettings['baoRuleDigest']) {
       _agySession = line.session;
       _synced = line.synced;
       _handedOff = line.handedOff;
@@ -784,6 +787,7 @@ class AgyTransportCore {
       _store.note({
         'type': syncType,
         'agySessionId': _agySession,
+        'baoRuleDigest': ?options.flagSettings['baoRuleDigest'],
         'syncedUuid': _synced,
         'handedOff': _handedOff,
         'used': ?_used,
@@ -2137,12 +2141,20 @@ class AgyTransportCore {
   static const syncType = 'antigravity-session';
 
   /// The last note of agy's session in the conversation's file.
-  ({String session, String? synced, int handedOff, int? used, int? size})?
+  ({
+    String session,
+    String? synced,
+    int handedOff,
+    int? used,
+    int? size,
+    Object? rules,
+  })?
   get _syncLine {
     for (final entry in _store.extras.reversed) {
       if (entry case {'type': syncType, 'agySessionId': final String id}) {
         return (
           session: id,
+          rules: entry['baoRuleDigest'],
           synced: entry['syncedUuid'] as String?,
           handedOff: (entry['handedOff'] as num?)?.toInt() ?? 0,
           used: (entry['used'] as num?)?.toInt(),
@@ -2322,7 +2334,7 @@ class AgyTransportCore {
         ...base,
         '_meta': {
           'antigravity': {
-            'systemPrompt': {'append': _appendedPrompt()},
+            'systemPrompt': {'append': submittedPrompt = _appendedPrompt()},
           },
         },
       });
@@ -2570,6 +2582,7 @@ class AgyTransportCore {
   /// When [AgyLaunchOptions.ownPrompt] is set (e.g. a bot), keeps ACP's
   /// `systemPrompt.append` mechanism but omits coding-agent formatting rules
   /// and project CLAUDE.md/skills briefs so the bot's own instructions lead.
+  String? submittedPrompt;
   String _appendedPrompt() {
     if (options.ownPrompt) {
       _toldBrief = const ForeignBrief();

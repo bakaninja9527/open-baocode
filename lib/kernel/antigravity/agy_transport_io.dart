@@ -9,7 +9,12 @@ import 'agy_runtime.dart';
 import 'agy_runtime_io.dart' show LocalAgyRuntime;
 
 /// Desktop adapter wrapping [acp.AgyTransportCore] as a [ClaudeCodeTransport].
-class AgyTransport implements ClaudeCodeTransport {
+class AgyTransport implements ClaudeCodeTransport, LocalPromptTransport {
+  @override
+  String get promptEngine => 'Antigravity CLI';
+  @override
+  String? get submittedPrompt => _core.submittedPrompt;
+
   AgyTransport._(this.launch, this._core);
 
   final ClaudeLaunch launch;

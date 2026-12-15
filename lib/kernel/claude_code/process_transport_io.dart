@@ -17,7 +17,13 @@ import 'claude_settings_file.dart';
 import 'local_claude_io.dart';
 
 /// Claude Code as a child process, over its stdin and stdout.
-class ProcessTransport implements ClaudeCodeTransport {
+class ProcessTransport implements ClaudeCodeTransport, LocalPromptTransport {
+  @override
+  String get promptEngine => 'Claude Code CLI';
+  @override
+  String? get submittedPrompt => _submitted;
+  String? _submitted;
+
   ProcessTransport._(this._process, {this.executable}) {
     _live.add(this);
     unawaited(registry.add(_process.pid));
@@ -166,7 +172,7 @@ class ProcessTransport implements ClaudeCodeTransport {
       );
       // Read as it starts; gone with it.
       unawaited(process.exitCode.then((_) => deleteFiles()));
-      return ProcessTransport._(process, executable: cli.executable);
+      return ProcessTransport._(process, executable: cli.executable).._submitted=told.systemPrompt;
     } on ProcessException catch (error) {
       await deleteFiles();
       // Which file: Windows' own words for it leave `%1` in its place.

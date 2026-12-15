@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../channel/channel_setup.dart' show ChannelSetup;
 import '../kernel/claude_code/claude_core_setting.dart';
 import '../settings/user_settings.dart';
+import 'global_rules.dart';
 import 'model_provider.dart';
 import 'secret_store.dart';
 
@@ -60,6 +61,48 @@ class ModelProviders extends ChangeNotifier {
 
   /// The app's; main() points it at settings.json.
   static ModelProviders current = ModelProviders.memory();
+
+  bool get autoRules => _read(GlobalRules.autoKey) != false;
+  Future<void> setAutoRules(bool value) => _write(GlobalRules.autoKey, value);
+  String ruleFor(
+    ModelProvider? provider,
+    ProviderModel? model, {
+    String? builtin,
+  }) {
+    final explicit = GlobalRules.select(
+      globalRules,
+      provider,
+      model,
+      builtin: builtin,
+    );
+    if (explicit.isNotEmpty || !autoRules) return explicit;
+    final family = GlobalRules.family(
+      model?.id ?? builtin ?? 'default',
+      model == null ? null : provider?.protocolOf(model),
+    );
+    return GlobalRules.automatic(family);
+  }
+
+  Map<String, String> get globalRules => switch (_read(GlobalRules.key)) {
+    final Map map => {
+      for (final e in map.entries)
+        if (e.key is String &&
+            e.value is String &&
+            (e.value as String).trim().isNotEmpty)
+          e.key as String: (e.value as String).trim(),
+    },
+    _ => {},
+  };
+
+  Future<void> setGlobalRule(String target, String path) async {
+    final updated = globalRules;
+    if (path.trim().isEmpty) {
+      updated.remove(target);
+    } else {
+      updated[target] = path.trim();
+    }
+    await _write(GlobalRules.key, updated.isEmpty ? null : updated);
+  }
 
   static const providersKey = 'models.providers';
   static const providersOrderedKey = 'models.providers.ordered';

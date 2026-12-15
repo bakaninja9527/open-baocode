@@ -57,6 +57,7 @@ import 'panels/activity_strip.dart';
 import 'panels/health_banner.dart';
 import 'panels/interaction_panel.dart';
 import 'panels/limit_reset_panel.dart';
+import 'panels/current_prompt.dart';
 import 'panels/context_usage_panel.dart';
 import 'panels/mcp_servers_panel.dart';
 import 'panels/goal_panel.dart';
@@ -760,6 +761,7 @@ class _ChatScreenState extends State<ChatScreen>
   Widget _buildTitleBar({required bool title}) {
     final inset = widget.titleBarInset ?? AppMetrics.trafficLightsWidth + 12;
     final buttons = [
+      if (title && !kIsWeb && _session.promptInspector != null) PromptButton(session:_session),
       if (title) ...[?widget.cardLeading, ?widget.cardTrailing],
       ?widget.trailing,
     ];
@@ -825,6 +827,7 @@ class _ChatScreenState extends State<ChatScreen>
       ?widget.cardLeading,
     ];
     final trailing = [
+      if (!kIsWeb && _session.promptInspector != null) PromptButton(session:_session),
       if (!start) ?widget.cardTrailing,
       if (!window) ?widget.trailing,
     ];
@@ -1931,6 +1934,7 @@ class _ChatScreenState extends State<ChatScreen>
             final usage? when _contextPanelOpen => ContextUsagePanel(
               usage: usage,
               stats: _session.stats,
+              onPrompt: kIsWeb || _session.promptInspector==null ? null:()=>showCurrentPrompt(context,_session),
               onClose: _toggleContextPanel,
               onCompact: _session.canSend ? _compact : null,
               onRefreshUsage: () =>

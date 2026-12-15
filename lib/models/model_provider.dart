@@ -652,6 +652,7 @@ class ModelProvider {
     this.balance = AccountBalance.roundRobin,
     this.autoResetCredits = false,
     this.resetCreditsFiveHours = false,
+    this.useFiveHourCredits = false,
     this.icon,
     this.follows,
   });
@@ -722,6 +723,7 @@ class ModelProvider {
   /// of its own, if it has one, and goes on.
   final bool autoResetCredits;
   final bool resetCreditsFiveHours;
+  final bool useFiveHourCredits;
 
   /// What the picker heads its models with, picked in the icon picker
   /// (the site's icon among its choices); its maker's logo, as its base URL
@@ -934,6 +936,7 @@ class ModelProvider {
     AccountBalance? balance,
     bool? autoResetCredits,
     bool? resetCreditsFiveHours,
+    bool? useFiveHourCredits,
     ProjectIcon? Function()? icon,
   }) => ModelProvider(
     id: id,
@@ -957,6 +960,7 @@ class ModelProvider {
     balance: balance ?? this.balance,
     autoResetCredits: autoResetCredits ?? this.autoResetCredits,
     resetCreditsFiveHours: resetCreditsFiveHours ?? this.resetCreditsFiveHours,
+    useFiveHourCredits: useFiveHourCredits ?? this.useFiveHourCredits,
     icon: icon == null ? this.icon : icon(),
     follows: follows,
   );
@@ -1003,6 +1007,7 @@ class ModelProvider {
     if (balance != AccountBalance.roundRobin) 'balance': balance.id,
     if (autoResetCredits) 'autoResetCredits': true,
     if (resetCreditsFiveHours) 'resetCreditsFiveHours': true,
+    if (useFiveHourCredits) 'useFiveHourCredits': true,
     'icon': ?icon?.toJson(),
     'follows': ?follows,
   };
@@ -1049,6 +1054,7 @@ class ModelProvider {
       balance: AccountBalance.parse(json['balance']),
       autoResetCredits: json['autoResetCredits'] == true,
       resetCreditsFiveHours: json['resetCreditsFiveHours'] == true,
+      useFiveHourCredits: json['useFiveHourCredits'] == true,
       icon: ProjectIcon.fromJson(json['icon']),
       follows: switch (json['follows']) {
         final String app when app.isNotEmpty => app,

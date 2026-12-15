@@ -66,6 +66,7 @@ class ForeignBrief {
       cwd,
       additional: additional,
       readAdditional: readAdditional,
+      skipUserRules: flagSettings['baoSkipUserRules'] == true,
       autoMemory: autoMemoryDir == null
           ? null
           : p.join(autoMemoryDir, 'MEMORY.md'),

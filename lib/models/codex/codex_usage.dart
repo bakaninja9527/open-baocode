@@ -144,6 +144,25 @@ class CodexUsage {
       ? null
       : windows.map((w) => w.usedPercent).reduce((a, b) => a > b ? a : b);
 
+  /// The usage snapshot describes the plan, including its limit flags.
+  /// Paid requests are still subject to the actual response cooldown
+  /// in CodexAccounts.limitedUntil. Only the five-hour plan can spill over.
+  DateTime? requestLimit({required bool useFiveHourCredits}) {
+    final window = primary;
+    if (!useFiveHourCredits ||
+        window == null ||
+        window.minutes != 300 ||
+        window.usedPercent < 100 ||
+        (secondary?.usedPercent ?? 0) >= 100 ||
+        windowList.any((w) => w.usedPercent >= 100)) {
+      return limitedUntil;
+    }
+    final balance = double.tryParse(credits ?? '');
+    final funded = credits == 'unlimited' ||
+        (balance != null && balance.isFinite && balance > 0);
+    return funded ? null : limitedUntil;
+  }
+
   /// Until when it can take no request: the latest reset of a window used
   /// up, when the limit is reached.
   DateTime? get limitedUntil {

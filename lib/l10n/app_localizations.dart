@@ -22983,6 +22983,90 @@ abstract class AppLocalizations {
   /// **'The calls are deleted from this computer. This cannot be undone.'**
   String get ustatClearDetail;
 
+  String get ruleTitle;
+
+  String get ruleByFamily;
+
+  String get ruleByProvider;
+
+  String get ruleConfigured;
+
+  String get ruleFamilyHelp;
+
+  String get ruleProviderHelp;
+
+  String get ruleProviderDefault;
+
+  String get ruleModel;
+
+  String get ruleInherited;
+
+  String get ruleUnconfigured;
+
+  String get ruleBrowse;
+
+  String get ruleSuggested;
+
+  String get ruleClear;
+
+  String get rulePathHint;
+
+  String get ruleReady;
+
+  String get ruleEmpty;
+
+  String get ruleMissing;
+
+  String get ruleLarge;
+
+  String get ruleUnreadable;
+
+  String get ruleAuto;
+
+  String get ruleAutoHelp;
+
+  String get promptView;
+
+  String get promptReload;
+
+  String get promptStale;
+
+  String get promptRemote;
+
+  String get promptRuleText;
+
+  String get promptAppend;
+
+  String get promptSystem;
+
+  String get promptContext;
+
+  String get promptReminders;
+
+  String get promptFiles;
+
+  String get promptPreview;
+
+  String get promptExternal;
+
+  String get promptLast;
+
+  String get promptPrepared;
+
+  String get promptActual;
+
+  String get promptNext;
+
+  String get promptNative;
+
+  String get promptNoSnapshot;
+
+  String get promptEstimate;
+
+  String get useFiveHourCredits;
+
+  String get useFiveHourCreditsDescription;
+
   /// No description provided for @autoResetCreditsToggle.
   ///
   /// In en, this message translates to:

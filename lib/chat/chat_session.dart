@@ -311,6 +311,11 @@ class ChatSession extends ChangeNotifier implements ChatFeed {
 
   // --- The kernel -------------------------------------------------------------
 
+  InspectsLocalPrompt? get promptInspector => switch (_kernel) {
+    final InspectsLocalPrompt inspector => inspector,
+    _ => null,
+  };
+
   KernelDescriptor get kernel => _kernel.descriptor;
 
   KernelHealth get health => switch (healthAs) {

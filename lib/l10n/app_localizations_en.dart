@@ -14088,6 +14088,132 @@ class AppLocalizationsEn extends AppLocalizations {
       'The calls are deleted from this computer. This cannot be undone.';
 
   @override
+  String get ruleTitle => 'Global rule files';
+
+  @override
+  String get ruleByFamily => 'By model family';
+
+  @override
+  String get ruleByProvider => 'By upstream or model';
+
+  @override
+  String get ruleConfigured => 'Configured';
+
+  @override
+  String get ruleFamilyHelp => 'A model override takes priority over its upstream, then the family. The file contents are shared with matching models.';
+
+  @override
+  String get ruleProviderHelp => 'Model overrides take priority. Clear a path to inherit again. New chats and the next message after switching read the original file. Project rules still apply.';
+
+  @override
+  String get ruleProviderDefault => 'Default for this upstream';
+
+  @override
+  String get ruleModel => 'Model override';
+
+  @override
+  String get ruleInherited => 'Inherited';
+
+  @override
+  String get ruleUnconfigured => 'No override. Existing rules apply.';
+
+  @override
+  String get ruleBrowse => 'Choose file…';
+
+  @override
+  String get ruleSuggested => 'Use suggested path';
+
+  @override
+  String get ruleClear => 'Clear path';
+
+  @override
+  String get rulePathHint => 'Enter an absolute path or a path starting with ~/';
+
+  @override
+  String get ruleReady => 'Ready. Reads the original file.';
+
+  @override
+  String get ruleEmpty => 'Empty file. Add instructions to activate it.';
+
+  @override
+  String get ruleMissing => 'File not found. Check the path. Other families’ files will not be loaded.';
+
+  @override
+  String get ruleLarge => 'File exceeds 1 MB and was skipped.';
+
+  @override
+  String get ruleUnreadable => 'Cannot read the file. Check permissions and UTF-8 encoding.';
+
+  @override
+  String get ruleAuto => 'Detect global rules';
+
+  @override
+  String get ruleAutoHelp => 'Find local Codex, Claude Code and Antigravity rules. Manual paths take precedence. Matching models receive the contents.';
+
+  @override
+  String get promptView => 'Current prompt and rules';
+
+  @override
+  String get promptReload => 'Refresh';
+
+  @override
+  String get promptStale => 'Session changed or unavailable. Refresh to retry.';
+
+  @override
+  String get promptRemote => 'Prompt inspection is unavailable for remote sessions.';
+
+  @override
+  String get promptRuleText => 'Global rule source';
+
+  @override
+  String get promptAppend => 'Prompt supplied by BaoCode';
+
+  @override
+  String get promptSystem => 'System prompt';
+
+  @override
+  String get promptContext => 'Environment and skills';
+
+  @override
+  String get promptReminders => 'Project rules, memory and reminders';
+
+  @override
+  String get promptFiles => 'Rule files reported by the engine';
+
+  @override
+  String get promptPreview => 'No active engine. Preview of rules for the next turn.';
+
+  @override
+  String get promptExternal => 'Only the content supplied by BaoCode is visible. Additional CLI and server instructions are unavailable.';
+
+  @override
+  String get promptLast => 'Last main turn assembled by the built-in engine, excluding chat history and tool arguments.';
+
+  @override
+  String get promptPrepared => 'Built-in engine ready. Preview only, not sent yet.';
+
+  @override
+  String get promptActual => 'Last model';
+
+  @override
+  String get promptNext => 'Next turn';
+
+  @override
+  String get promptNative => 'This file is handled by the Claude rules loader.';
+
+  @override
+  String get promptNoSnapshot => 'No appended prompt was captured for this external session.';
+
+  @override
+  String get promptEstimate => 'Approximate counts use four characters per token. Sections may overlap. Local inspection only, not billing data.';
+
+  @override
+  String get useFiveHourCredits => 'Use extra credits after five hours of quota';
+
+  @override
+  String get useFiveHourCreditsDescription => 'Applies to all accounts here. Requests may spend extra credits when the five-hour allowance runs out. Automatic reset cards are configured separately.';
+
+  @override
   String get autoResetCreditsToggle => 'Auto-Use Reset Credits';
 
   @override

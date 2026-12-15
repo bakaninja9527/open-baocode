@@ -13366,6 +13366,132 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ustatClearDetail => '这些调用记录会从本机删除，无法恢复。';
 
   @override
+  String get ruleTitle => '全局规则文件';
+
+  @override
+  String get ruleByFamily => '按模型系列设置';
+
+  @override
+  String get ruleByProvider => '按上游或单个模型设置';
+
+  @override
+  String get ruleConfigured => '已设置';
+
+  @override
+  String get ruleFamilyHelp => '按模型系列指定文件。单个模型的设置优先，其次是上游，最后是这里的设置。文件内容会随对话发送给匹配的模型。';
+
+  @override
+  String get ruleProviderHelp => '模型设置优先于上游默认值。清除后恢复继承。新对话或切换后的下一条消息会读取原文件，项目规则仍保留。';
+
+  @override
+  String get ruleProviderDefault => '此上游的默认规则';
+
+  @override
+  String get ruleModel => '单独设置模型';
+
+  @override
+  String get ruleInherited => '继承';
+
+  @override
+  String get ruleUnconfigured => '未指定，沿用现有规则';
+
+  @override
+  String get ruleBrowse => '选择文件…';
+
+  @override
+  String get ruleSuggested => '使用推荐路径';
+
+  @override
+  String get ruleClear => '清除路径';
+
+  @override
+  String get rulePathHint => '请输入绝对路径或以 ~/ 开头的路径';
+
+  @override
+  String get ruleReady => '文件可读，直接引用原文件';
+
+  @override
+  String get ruleEmpty => '文件为空，写入内容后生效';
+
+  @override
+  String get ruleMissing => '找不到文件，请检查路径。不会加载其他系列的规则。';
+
+  @override
+  String get ruleLarge => '文件超过 1 MB，未加载';
+
+  @override
+  String get ruleUnreadable => '无法读取，请检查权限和 UTF-8 编码';
+
+  @override
+  String get ruleAuto => '自动识别全局规则';
+
+  @override
+  String get ruleAutoHelp => '在本机查找 Codex、Claude Code 和 Antigravity 规则，手动指定的路径优先。内容将随请求发送给匹配的模型。';
+
+  @override
+  String get promptView => '当前提示词与规则';
+
+  @override
+  String get promptReload => '刷新';
+
+  @override
+  String get promptStale => '会话已变更或暂时无法读取，请刷新。';
+
+  @override
+  String get promptRemote => '远程会话无法在本机检查提示词。';
+
+  @override
+  String get promptRuleText => '全局规则原文';
+
+  @override
+  String get promptAppend => 'BaoCode 传入的提示词';
+
+  @override
+  String get promptSystem => '系统提示词';
+
+  @override
+  String get promptContext => '工作环境与技能';
+
+  @override
+  String get promptReminders => '项目规则、记忆与提醒';
+
+  @override
+  String get promptFiles => '内核报告的规则文件';
+
+  @override
+  String get promptPreview => '内核尚未运行。下方仅预览下一轮匹配的规则。';
+
+  @override
+  String get promptExternal => '外部内核仅显示 BaoCode 传入的内容。内核和服务端的其他指令不可见。';
+
+  @override
+  String get promptLast => '内置内核最近一轮组装的主对话提示词，不含聊天记录和工具参数。';
+
+  @override
+  String get promptPrepared => '内置内核已就绪。下方为当前预览，尚未发送。';
+
+  @override
+  String get promptActual => '最近使用的模型';
+
+  @override
+  String get promptNext => '下一轮生效';
+
+  @override
+  String get promptNative => '此文件由 Claude 规则加载器处理。';
+
+  @override
+  String get promptNoSnapshot => '尚未捕获本次外部会话的附加提示词。';
+
+  @override
+  String get promptEstimate => '各节按约 4 个字符估算 1 个 token，内容可能重叠，不用于计费。仅在本机查看。';
+
+  @override
+  String get useFiveHourCredits => '5 小时额度用尽后使用额外点数';
+
+  @override
+  String get useFiveHourCreditsDescription => '适用于此上游的所有账号。5 小时额度用尽后继续请求可能消耗额外点数。自动使用重置卡需单独设置。';
+
+  @override
   String get autoResetCreditsToggle => '自动使用重置卡';
 
   @override
