@@ -38,7 +38,15 @@ jobs:
             test/browser/{browser_bridge,extension_store}_test.dart test/tips/star_prompt_test.dart \
             test/models/{codex,global_rules,windows_rules}_test.dart \
             test/kernel/{usage_limit_kernel,community_session,claude_sdk_tools}_test.dart \
+            test/models/{codex_import,codex_quota_format}_test.dart \
+            test/kernel/{agy_context,claude_core_setting}_test.dart test/kernel_test.dart \
+            test/link/chat_codec_test.dart test/workspace/session_tools_test.dart \
+            test/usage/{agy_usage_meter,claude_usage_meter,usage_calls_list,usage_prices,usage_pricing_rules}_test.dart \
+            test/models/proxy/model_proxy_test.dart \
             test/models/proxy/translate/responses_{request,response}_test.dart
+      - name: Check built-in agent compaction and turn handling
+        working-directory: packages/bao_agent
+        run: flutter test --no-pub test/engine/{edges,commands,controls}_test.dart
       - name: Check remote data isolation
         working-directory: packages/bao_remote
         run: flutter test --no-pub test/agy_shared_root_test.dart

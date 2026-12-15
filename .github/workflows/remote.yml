@@ -59,7 +59,7 @@ jobs:
     # cross-compiled, the macOS x64 one by an x64 Dart SDK under Rosetta;
     # the Windows ones are taken from Windows.
     needs: windows
-    runs-on: macos-15
+    runs-on: macos-26
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
@@ -82,7 +82,7 @@ jobs:
           "$RUNNER_TEMP/dart-x64/dart-sdk/bin/dart" --version
       - uses: ./.github/actions/bao-iroh-prebuilt
         with:
-          image: macos-15
+          image: macos-26
       - run: flutter pub get
       - uses: actions/download-artifact@v7
         with:
