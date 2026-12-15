@@ -8,6 +8,8 @@ import 'package:baocode/models/model_providers.dart';
 import 'package:baocode/models/proxy/model_proxy.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'offline_search.dart';
+
 const _secret = 'private-project-contents';
 const _template = 'shared-local-template';
 const _model = 'gpt-6.3-astra';
@@ -15,6 +17,7 @@ const _model = 'gpt-6.3-astra';
 void main() {
   late ModelProviders providers;
   late ModelProxy proxy;
+  late OfflineSearch search;
   late HttpServer server;
   late List<String> hits;
   late List<Map<String, dynamic>> bodies;
@@ -78,6 +81,7 @@ void main() {
     String? credential,
     String? path,
     bool stream = false,
+    bool webSearch = false,
     String? system,
   }) async {
     final baseRef = parseModelRef(origin)!;
@@ -116,6 +120,10 @@ void main() {
         jsonEncode({
           'model': model ?? baseRef.model,
           'stream': native || stream,
+          if (webSearch)
+            'tools': [
+              {'type': 'web_search_20250305', 'name': 'web_search'},
+            ],
           if (native) ...{
             'instructions': system ?? 'engine rules',
             'input': [
@@ -196,7 +204,9 @@ void main() {
         // Client closed by test.
       }
     });
+    search = OfflineSearch();
     proxy = ModelProxy(
+      webSearch: search,
       provider: providers.provider,
       key: (id) async => 'key-$id',
     );
@@ -557,6 +567,20 @@ void main() {
     expect(selected, ['b']);
   });
 
+  test('private tool queries do not reach external search fallbacks', () async {
+    await add('a', protocol: ProviderProtocol.openaiChat, trusted: true);
+    restricted = true;
+    final denied = await ask(scope(), webSearch: true);
+    expect(denied.$1, 403);
+    expect(search.queries, isEmpty);
+    expect(hits, isEmpty);
+    restricted = false;
+    final result = await ask(scope(), webSearch: true);
+    expect(result.$1, 200);
+    expect(result.$2, contains('fixture offline'));
+    expect(search.queries, [_secret]);
+  });
+
   test('a late project restriction takes effect between attempts', () async {
     await add('a', trusted: true);
     await add('b');
@@ -579,6 +603,34 @@ void main() {
     expect(results.map((a) => a.$1), [200, 200]);
     expect(hits, unorderedEquals(['a', 'b']));
   });
+
+  test(
+    'local links and nested aliases use the same project restriction',
+    () async {
+      final dir = Directory.systemTemp.createTempSync('channel-path-');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final project = Directory('${dir.path}/project')..createSync();
+      final real = project.resolveSymbolicLinksSync();
+      final inner = Directory('$real/inner')..createSync();
+      final alias = Link('${dir.path}/alias')..createSync(real);
+      final other = Link('${dir.path}/nested')..createSync(inner.path);
+      await providers.setProjectRestricted(real, true);
+      expect(providers.projectRestricted(alias.path), isTrue);
+      expect(providers.projectRestricted(other.path), isTrue);
+      expect(providers.projectRestricted('${other.path}/later'), isTrue);
+      expect(providers.projectRestricted('${dir.path}/project2'), isFalse);
+      expect(providers.projectRestricted('ssh://test$real'), isFalse);
+      await providers.setProjectRestricted(alias.path, false);
+      expect(providers.projectRestricted(real), isFalse);
+      await providers.setProjectRestricted(alias.path, true);
+      alias.deleteSync();
+      expect(providers.projectRestricted(inner.path), isTrue);
+      await providers.setProjectRestricted(real, false);
+      expect(providers.projectRestricted(inner.path), isFalse);
+    },
+    // Creating a directory link can require Developer Mode on Windows.
+    skip: Platform.isWindows,
+  );
 
   test(
     'project paths respect component boundaries and Windows casing',

@@ -818,6 +818,7 @@ class CodexAccounts extends CodexService {
     required ContentType contentType,
     String? session,
     bool events = false,
+    void Function()? beforeSend,
     Duration timeout = const Duration(minutes: 5),
   }) async {
     final tried = <String>{};
@@ -840,7 +841,15 @@ class CodexAccounts extends CodexService {
             account,
             rejected: rejected,
           );
+          beforeSend?.call();
           final request = await _http.postUrl(url);
+          request.followRedirects = false;
+          try {
+            beforeSend?.call();
+          } catch (_) {
+            request.abort();
+            rethrow;
+          }
           codexHeaders(
             token,
             accountId: account.accountId,

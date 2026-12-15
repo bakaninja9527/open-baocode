@@ -325,21 +325,30 @@ void main() {
           })!,
         ],
       );
-      final launches = <ClaudeLaunch>[];
+      // This checks engine selection, independent of the runner's personal
+      // files. Wait for the actual launch rather than a fixed event count.
+      await providers.setAutoRules(false);
+      final launched = Completer<ClaudeLaunch>();
       final kernel = ClaudeCodeKernel(
         MockKernels.claudeCode,
         KernelContext(cwd: '/p', settings: {'model': model}),
         start: (launch) async {
-          launches.add(launch);
+          launched.complete(launch);
           return FakeCli();
         },
         providers: providers,
         providerEnvironment: (_, _) async => const {},
       );
-      kernel.send(const KernelTurn(id: 'u1', text: 'hi'));
-      await pumpEventQueue();
-      kernel.dispose();
-      return launches.single.builtinCore;
+      try {
+        kernel.send(const KernelTurn(id: 'u1', text: 'hi'));
+        final launch = await launched.future.timeout(
+          const Duration(seconds: 5),
+        );
+        return launch.builtinCore;
+      } finally {
+        kernel.dispose();
+        providers.dispose();
+      }
     }
 
     expect(await builtinCore(const {}, '@ds/deepseek-v4'), isFalse);

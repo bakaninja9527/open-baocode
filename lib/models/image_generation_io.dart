@@ -42,6 +42,7 @@ class ImageGenerator {
     ImageRequest request, {
     String? session,
   }) async {
+    request.checkRoute?.call();
     final route = await NetworkProxy.instance.resolve();
     final client = HttpClient(context: await upstreamSecurityContext())
       ..connectionTimeout = const Duration(seconds: 30)
@@ -75,7 +76,10 @@ class ImageGenerator {
         ),
         _ => await _images(client, speaking, model, request),
       };
-      return [for (final image in images) await _fetched(client, image)];
+      return [
+        for (final image in images)
+          await _fetched(client, image, speaking, model, request),
+      ];
     } on SocketException catch (error) {
       throw UpstreamException('Could not connect: ${error.message}');
     } on HandshakeException catch (error) {
@@ -123,7 +127,15 @@ class ImageGenerator {
         parameters: {'boundary': form.boundary},
       );
     }
-    final text = await _post(client, provider, model, url, body, type);
+    final text = await _post(
+      client,
+      provider,
+      model,
+      url,
+      body,
+      type,
+      request.checkRoute,
+    );
     return parseImagesResponse(_decode(text, url));
   }
 
@@ -146,6 +158,7 @@ class ImageGenerator {
       url,
       utf8.encode(jsonEncode(chatImageBody(model.id, request))),
       ContentType.json,
+      request.checkRoute,
     );
     return parseChatImages(_decode(text, url));
   }
@@ -181,6 +194,7 @@ class ImageGenerator {
       url,
       body,
       contentType: type,
+      beforeSend: request.checkRoute,
       session: session,
       timeout: timeout,
     );
@@ -208,6 +222,7 @@ class ImageGenerator {
       contentType: ContentType.json,
       session: session,
       events: true,
+      beforeSend: request.checkRoute,
       timeout: timeout,
     );
     if (answered >= 400) {
@@ -237,6 +252,7 @@ class ImageGenerator {
         model.id,
         body,
         session: session,
+        beforeSend: request.checkRoute,
         timeout: timeout,
       );
       if (status >= 400) {
@@ -276,6 +292,7 @@ class ImageGenerator {
         url,
         payload,
         ContentType.json,
+        request.checkRoute,
       );
       out.addAll(parseAntigravityImages(text));
     }
@@ -304,13 +321,19 @@ class ImageGenerator {
     Uri url,
     List<int> body,
     ContentType type,
+    bool Function()? checkRoute,
   ) async {
+    final apiKey = await key(provider.id);
+    checkRoute?.call();
     final request = await client.postUrl(url);
     request.followRedirects = false;
-    upstreamHeaders(
-      provider,
-      await key(provider.id),
-    ).forEach(request.headers.set);
+    try {
+      checkRoute?.call();
+    } catch (_) {
+      request.abort();
+      rethrow;
+    }
+    upstreamHeaders(provider, apiKey).forEach(request.headers.set);
     customUpstreamHeaders(
       provider,
       model: model.id,
@@ -337,11 +360,51 @@ class ImageGenerator {
   Future<GeneratedImage> _fetched(
     HttpClient client,
     GeneratedImage image,
+    ModelProvider provider,
+    ProviderModel model,
+    ImageRequest source,
   ) async {
     final url = image.url;
     if (image.bytes != null || url == null) return image;
+    // A link in a model response is not a user-approved channel.
+    bool checkDownload() {
+      if (source.checkRoute?.call() != true) return false;
+      final endpoint = switch (provider.protocol) {
+        ProviderProtocol.codex => codex.endpoints.imageGenerations,
+        ProviderProtocol.antigravity => antigravity.endpoints.stream,
+        ProviderProtocol.gemini => UpstreamUrls.geminiEndpoint(
+          provider,
+          model: model.id,
+          stream: false,
+        ),
+        _ => Uri.tryParse(imagesBase(provider) ?? ''),
+      };
+      if (endpoint == null ||
+          !const {'https', 'http'}.contains(endpoint.scheme) ||
+          url.scheme != endpoint.scheme ||
+          url.host != endpoint.host ||
+          url.port != endpoint.port ||
+          url.userInfo.isNotEmpty) {
+        throw const UpstreamException(
+          'Restricted mode blocked an external image link.',
+        );
+      }
+      return true;
+    }
+
+    checkDownload();
     final request = await client.getUrl(url);
+    try {
+      if (checkDownload()) request.followRedirects = false;
+    } catch (_) {
+      request.abort();
+      rethrow;
+    }
     final response = await request.close().timeout(timeout);
+    if (response.statusCode >= 300 && response.statusCode < 400) {
+      await response.listen(null).cancel();
+      throw const UpstreamException('Image download redirected the request.');
+    }
     if (response.statusCode >= 400) {
       await response.drain<void>();
       throw UpstreamException(

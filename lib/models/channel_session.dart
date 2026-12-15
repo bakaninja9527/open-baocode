@@ -87,9 +87,7 @@ class ChannelSession implements SelectsChannels {
   @override
   String? get selectedChannel => selected();
   @override
-  bool get projectManagedHere => providers.privateProjects.contains(
-    ChannelCatalog.normalize(projectLocation),
-  );
+  bool get projectManagedHere => providers.managesProject(projectLocation);
   @override
   bool get extensionEnabled => _extension;
   bool get enabled => bound || !_extension || providers.channels.enabled;

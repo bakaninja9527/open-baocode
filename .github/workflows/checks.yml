@@ -58,6 +58,7 @@ jobs:
             test/usage/{agy_usage_meter,claude_usage_meter,usage_calls_list,usage_prices,usage_pricing_rules}_test.dart \
             test/models/{channel_routing,channel_session,model_plan}_test.dart test/workspace/channel_preferences_test.dart \
             test/kernel/channel_core_test.dart test/bots/bots_test.dart \
+            test/models/{image_api,antigravity_accounts}_test.dart test/images/image_tools_test.dart \
             test/models/proxy/model_proxy_test.dart \
             test/models/proxy/translate/responses_{request,response}_test.dart
       - name: Check settings, model switching, desktop integration and translations

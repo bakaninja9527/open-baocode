@@ -15,6 +15,8 @@ import 'package:baocode/models/secret_store.dart';
 import 'package:baocode/usage/usage_ledger.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'offline_search.dart';
+
 typedef Answer = (int status, List<String> lines);
 
 /// Google's token endpoint and Code Assist, on this machine.
@@ -116,6 +118,7 @@ void main() {
   late ModelProviders providers;
   late AntigravityAccounts accounts;
   late ModelProxy proxy;
+  late OfflineSearch search;
   late UsageLedger ledger;
   const a = ProviderAccount(id: 'a@x', email: 'a@x', accountId: 'proj-a');
   const b = ProviderAccount(id: 'b@x', email: 'b@x', accountId: 'proj-b');
@@ -147,7 +150,9 @@ void main() {
       providers: () => providers,
       endpoints: google.endpoints,
     );
+    search = OfflineSearch();
     proxy = ModelProxy(
+      webSearch: search,
       provider: (id) => providers.provider(id),
       key: (_) async => null,
       findProxy: (_) => 'DIRECT',
@@ -442,8 +447,9 @@ void main() {
       {'googleSearch': <String, Object?>{}},
     ]);
 
-    // Unsupported Antigravity model: HTTP 200 with web_search_tool_result_error,
-    // no upstream call and no API error.
+    expect(search.queries, isEmpty);
+    // Unsupported model: use the offline fallback. The client still gets
+    // an ordinary tool error instead of a transport failure.
     final claudeStream = await ask(
       'claude-opus-5-5(high)',
       first: 'Search for: Dart 4',
@@ -455,12 +461,7 @@ void main() {
       claudeStream.text,
       contains('"type":"web_search_tool_result_error"'),
     );
-    expect(
-      claudeStream.text,
-      contains(
-        'Web search is not supported for claude-opus-5-5 on Antigravity.',
-      ),
-    );
+    expect(claudeStream.text, contains('fixture offline'));
     final claudeJson = await ask(
       'claude-opus-5-5(high)',
       first: 'Search for: Dart 4',
@@ -472,6 +473,7 @@ void main() {
     final blocks = decoded['content'] as List;
     expect((blocks[1] as Map)['type'], 'web_search_tool_result');
     expect(((blocks[1] as Map)['content'] as Map)['error_code'], 'unavailable');
+    expect(search.queries, ['Dart 4', 'Dart 4']);
     // Upstream was never called for Claude's web search.
     expect(google.to('/v1internal:streamGenerateContent'), hasLength(1));
   });

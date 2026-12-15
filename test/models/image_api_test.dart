@@ -514,6 +514,114 @@ void main() {
       expect(imageMediaType(Uint8List.fromList([1, 2, 3])), isNull);
     });
 
+    test(
+      'restricted images recheck trust and cannot redirect to another origin',
+      () async {
+        HttpOverrides.global = null;
+        final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        final other = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        addTearDown(() => server.close(force: true));
+        addTearDown(() => other.close(force: true));
+        final paths = <String>[];
+        final base = 'http://127.0.0.1:${server.port}';
+        final external = 'http://127.0.0.1:${other.port}/foreign.png';
+        var foreignHits = 0;
+        other.listen((request) async {
+          foreignHits++;
+          await request.drain<void>();
+          request.response.add(_png);
+          await request.response.close();
+        });
+
+        var mode = 'external';
+        server.listen((request) async {
+          final path = request.uri.path;
+          paths.add(path);
+          await request.drain<void>();
+          if (path == '/redirect' || mode == 'post-redirect') {
+            request.response.statusCode = HttpStatus.seeOther;
+            request.response.headers.set(HttpHeaders.locationHeader, external);
+          } else if (path == '/local.png') {
+            request.response.add(_png);
+          } else {
+            final url = switch (mode) {
+              'external' => external,
+              'redirect' => '$base/redirect',
+              _ => '$base/local.png',
+            };
+            request.response.write(
+              jsonEncode({
+                'data': [
+                  {'url': url},
+                ],
+              }),
+            );
+          }
+          await request.response.close();
+        });
+
+        final providers = ModelProviders.memory();
+        final codex = CodexAccounts(providers: () => providers);
+        final antigravity = AntigravityAccounts(providers: () => providers);
+        addTearDown(() {
+          codex.close();
+          antigravity.close();
+          providers.dispose();
+        });
+        var trusted = true;
+        final generator = ImageGenerator(
+          codex: codex,
+          antigravity: antigravity,
+          key: (_) async {
+            if (mode == 'revoked') trusted = false;
+            return 'fixture';
+          },
+        );
+        Future<List<GeneratedImage>> send({bool restricted = true}) =>
+            generator.generate(
+              ModelProvider(
+                id: 'fixture',
+                name: 'Local gateway',
+                protocol: ProviderProtocol.openaiChat,
+                baseUrl: '$base/v1',
+              ),
+              const ProviderModel(id: 'gpt-image-1', kind: ModelKind.image),
+              ImageRequest(
+                prompt: 'private fixture',
+                checkRoute: () {
+                  if (!trusted) throw const UpstreamException('revoked');
+                  return restricted;
+                },
+              ),
+            );
+        for (final which in ['post-redirect', 'external', 'redirect']) {
+          mode = which;
+          await expectLater(
+            send(),
+            throwsA(isA<UpstreamException>()),
+            reason: which,
+          );
+          expect(foreignHits, 0);
+        }
+        expect(paths.where((p) => p.endsWith('generations')), hasLength(3));
+        expect(paths.last, '/redirect');
+        mode = 'local';
+        expect((await send()).single.bytes, _png);
+        expect(paths.last, '/local.png');
+        expect(foreignHits, 0);
+
+        // A normal conversation may still use CDN-backed images.
+        mode = 'external';
+        expect((await send(restricted: false)).single.bytes, _png);
+        expect(foreignHits, 1);
+        final count = paths.length;
+        mode = 'revoked';
+        await expectLater(send(), throwsA(isA<UpstreamException>()));
+        expect(paths, hasLength(count));
+        expect(foreignHits, 1);
+      },
+    );
+
     test('ImageGenerator sends Gemini-compatible providers to :generateContent '
         'with x-goog-api-key', () async {
       HttpOverrides.global = null;

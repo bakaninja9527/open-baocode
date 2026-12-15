@@ -103,17 +103,40 @@ class ModelProviders extends ChangeNotifier {
         _ => {},
       };
 
-  bool projectRestricted(String path) =>
-      privateProjects.any((project) => ChannelCatalog.covers(project, path));
+  bool projectRestricted(String path) {
+    final projects = privateProjects;
+    if (projects.isEmpty) return false;
+    if (projects.any((root) => ChannelCatalog.covers(root, path))) return true;
+    final target = ChannelCatalog.projectDirectory(path);
+    return projects.any(
+      (root) =>
+          ChannelCatalog.covers(ChannelCatalog.projectDirectory(root), target),
+    );
+  }
+
+  bool managesProject(String path) {
+    final projects = privateProjects;
+    if (projects.isEmpty) return false;
+    final target = ChannelCatalog.projectDirectory(path);
+    return projects.any(
+      (root) =>
+          root == ChannelCatalog.normalize(path) ||
+          ChannelCatalog.projectDirectory(root) == target,
+    );
+  }
 
   Future<void> setProjectRestricted(String path, bool value) async {
-    final normalized = ChannelCatalog.normalize(path);
+    final normalized = ChannelCatalog.projectDirectory(path);
     if (normalized.isEmpty) throw ArgumentError('Missing project path');
     final paths = privateProjects;
     if (value) {
       paths.add(normalized);
     } else {
-      paths.remove(normalized);
+      paths.removeWhere(
+        (root) =>
+            root == ChannelCatalog.normalize(path) ||
+            ChannelCatalog.projectDirectory(root) == normalized,
+      );
     }
     await _write(
       ChannelCatalog.projectsKey,

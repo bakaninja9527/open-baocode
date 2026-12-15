@@ -35,7 +35,13 @@ class ImageRequest {
     this.background,
     this.count = 1,
     this.references = const [],
+    this.checkRoute,
   });
+
+  /// Called after asynchronous preparation and before each transfer.
+  /// Throws for a revoked destination. True limits downloads to its origin.
+  /// This callback is local to the call and never part of the request body.
+  final bool Function()? checkRoute;
 
   final String prompt;
 

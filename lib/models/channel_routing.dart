@@ -1,6 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:path/path.dart' as p;
 
 import '../remote/remote_location.dart';
@@ -272,6 +275,48 @@ class ChannelCatalog {
       return p.windows.normalize(name).replaceAll(r'\', '/').toLowerCase();
     }
     return p.posix.normalize(name);
+  }
+
+  // A picker may check hundreds of models in one build. Share a path lookup
+  // only within that synchronous pass. A later attempt must recheck links.
+  static final _resolved = <String, String>{};
+
+  /// Bind new restrictions to the actual directory, so reopening a project
+  /// via a symlink or macOS's /var alias does not change its routing policy.
+  /// Keep SSH locations and foreign paths entirely lexical.
+  static String projectDirectory(String location) {
+    final path = normalize(location);
+    if (path.isEmpty ||
+        kIsWeb ||
+        path.contains('://') ||
+        path.startsWith('//') ||
+        !p.isAbsolute(path)) {
+      return path;
+    }
+    if (_resolved.isEmpty) scheduleMicrotask(_resolved.clear);
+    return _resolved.putIfAbsent(location, () {
+      var directory = location;
+      final tail = <String>[];
+      while (true) {
+        try {
+          var real = Directory(directory).resolveSymbolicLinksSync();
+          if (Platform.isWindows && real.startsWith(r'\\?\')) {
+            real = real.startsWith(r'\\?\UNC\')
+                ? r'\\' + real.substring(8)
+                : real.substring(4);
+          }
+          return normalize(p.joinAll([real, ...tail.reversed]));
+        } on FileSystemException {
+          // A just-created worktree or a future subfolder can be missing.
+          final parent = p.dirname(directory);
+          if (parent == directory || tail.length >= 32) return path;
+          tail.add(p.basename(directory));
+          directory = parent;
+        } on ArgumentError {
+          return path;
+        }
+      }
+    });
   }
 
   static bool covers(String root, String location) {

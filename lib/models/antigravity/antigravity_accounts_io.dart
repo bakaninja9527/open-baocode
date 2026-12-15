@@ -837,6 +837,7 @@ class AntigravityAccounts extends CodexService {
     String model,
     Map<String, Object?> body, {
     String? session,
+    void Function()? beforeSend,
     Duration timeout = const Duration(minutes: 5),
   }) async {
     await loadVersion();
@@ -879,7 +880,15 @@ class AntigravityAccounts extends CodexService {
             account,
             rejected: rejected,
           );
+          beforeSend?.call();
           final request = await _http.postUrl(endpoints.stream);
+          request.followRedirects = false;
+          try {
+            beforeSend?.call();
+          } catch (_) {
+            request.abort();
+            rethrow;
+          }
           headers(token).forEach(request.headers.set);
           custom.forEach(request.headers.set);
           request.headers
