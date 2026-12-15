@@ -244,9 +244,9 @@ void main() {
     tester,
   ) async {
     await render(tester, ModelChannelsGroup(store: providers, provider: b));
-    await tester.tap(find.text('Channels & failover'));
+    await tester.tap(find.text('Channel'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Trusted for restricted mode'));
+    await tester.tap(find.text('Trusted channel'));
     await tester.pumpAndSettle();
     expect(providers.channels.members[otherRef]!.trusted, isTrue);
     expect(providers.channels.members[mainRef]!.trusted, isFalse);
@@ -272,7 +272,7 @@ void main() {
     expect(saved.label, 'My Opus');
     expect(saved.cost, 0.3);
     expect(saved.priority, 7);
-    expect(find.text('Shared rule file for this model'), findsOneWidget);
+    expect(find.text('My Opus'), findsWidgets);
     await tester.tap(find.text('Keep this model separate'));
     await tester.pumpAndSettle();
     expect(providers.channels.members[otherRef]!.alias, isEmpty);

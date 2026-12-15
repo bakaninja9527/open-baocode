@@ -33,6 +33,7 @@ enum SettingsSection {
   appearance,
   models,
   builtinCore,
+  channels,
   usage,
   network,
   ssh,
@@ -56,6 +57,7 @@ enum SettingsCategory {
     SettingsSection.appearance,
     SettingsSection.models,
     SettingsSection.builtinCore,
+    SettingsSection.channels,
     SettingsSection.usage,
     SettingsSection.network,
     SettingsSection.ssh,
@@ -246,6 +248,7 @@ class SettingsDialogState extends State<SettingsDialog> {
     SettingsSection.appearance => Codicons.symbolColor,
     SettingsSection.models => Codicons.sparkle,
     SettingsSection.builtinCore => Codicons.chip,
+    SettingsSection.channels => Icons.hub_outlined,
     SettingsSection.usage => SvgIcons.usage,
     SettingsSection.network => Codicons.radioTower,
     SettingsSection.ssh => Codicons.remote,
@@ -275,9 +278,9 @@ class SettingsDialogState extends State<SettingsDialog> {
     return switch (section) {
       SettingsSection.general => l10n.settingsSectionGeneral,
       SettingsSection.appearance => l10n.settingsSectionAppearance,
-      SettingsSection.models =>
-        l10n.settingsSectionModels,
+      SettingsSection.models => l10n.settingsSectionModels,
       SettingsSection.builtinCore => l10n.settingsSectionBuiltinCore,
+      SettingsSection.channels => l10n.settingsChannels,
       SettingsSection.usage => l10n.settingsSectionUsage,
       SettingsSection.network => l10n.settingsSectionNetwork,
       SettingsSection.ssh => l10n.settingsSectionSsh,
@@ -301,6 +304,8 @@ class SettingsDialogState extends State<SettingsDialog> {
         SettingsSection.general => context.l10n.settingsGeneralKeywords,
         SettingsSection.appearance => context.l10n.settingsAppearanceKeywords,
         SettingsSection.builtinCore => context.l10n.settingsBuiltinCoreKeywords,
+        SettingsSection.channels => context.l10n.channelKeywords,
+        SettingsSection.models => context.l10n.modelKeywords,
         SettingsSection.usage => context.l10n.ustatKeywords,
         SettingsSection.network => context.l10n.settingsNetworkKeywords,
         SettingsSection.ssh => context.l10n.settingsSshKeywords,
@@ -493,7 +498,12 @@ class SettingsDialogState extends State<SettingsDialog> {
         Expanded(
           child: KeyedSubtree(
             key: ValueKey(_section),
-            child: widget.pageBuilder(context, _section),
+            child: SettingsOpener(
+              open: show,
+              child: Builder(
+                builder: (context) => widget.pageBuilder(context, _section),
+              ),
+            ),
           ),
         ),
       ],

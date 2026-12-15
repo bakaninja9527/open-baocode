@@ -43,7 +43,13 @@ void main() {
   test('each press moves the scale by 2, within the slider\'s range', () {
     expect(CodeFont.zoomedUiScale(100, 1), 102);
     expect(CodeFont.zoomedUiScale(100, -1), 98);
-    expect(CodeFont.zoomedUiScale(CodeFont.maxUiScale - 1, 1), 150);
-    expect(CodeFont.zoomedUiScale(CodeFont.minUiScale, -1), 90);
+    expect(
+      CodeFont.zoomedUiScale(CodeFont.maxUiScale - 1, 1),
+      CodeFont.maxUiScale,
+    );
+    expect(
+      CodeFont.zoomedUiScale(CodeFont.minUiScale, -1),
+      CodeFont.minUiScale,
+    );
   });
 }

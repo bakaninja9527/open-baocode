@@ -6,9 +6,10 @@ Open-BaoCode is a community-maintained coding assistant and IDE for Windows, mac
 
 ## Features
 
-- [Use native Codex and delegate across engines](docs/community-engines.md). Configure defaults by provider or model and switch local conversations independently. Codex CLI is a separate installation.
+- [Use native Codex and delegate across engines](docs/community-engines.md). Choose an engine per model or override it in a conversation. Codex CLI is a separate installation.
 - ChatGPT users can opt in to spending available credits after the five-hour window fills. Server limits and weekly restrictions still apply.
-- Select global instructions by model, provider or family. Review detected files in Settings → Models before sending project context to a provider. The prompt viewer shows local instructions available to the active engine.
+- [Group channels by model](docs/channel-routing.md), order compatible endpoints, or pin a conversation to one. Enable project or conversation restrictions before sending private code. Shared routing may send conversation history to any compatible channel in the group.
+- Configure global files in Settings → Engines. Models inherit their engine’s file unless you choose a different file in Settings → Models. Channels with a server preset skip the local extension and retain project instructions. The prompt viewer shows instructions the desktop can inspect.
 - Settings and accounts are stored in a separate data directory. Back up your existing workspace before migration. Only one instance should write to a database.
 - Updates are manual through GitHub Releases. Usage reports are kept locally. Windows packages are unsigned and macOS builds use ad hoc signing without notarization.
 

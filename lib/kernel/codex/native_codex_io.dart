@@ -18,7 +18,7 @@ Future<ClaudeCodeTransport> startNativeCodex(ClaudeLaunch launch) async {
   final executable = launch.codexExecutable;
   if (executable == null) {
     throw const ClaudeUnavailable(
-      'Codex CLI is unavailable. Set its executable in Settings → Models or select another engine.',
+      'Codex CLI is unavailable. Set its executable in Settings → Engines or select another engine.',
     );
   }
   if (!Directory(launch.cwd).existsSync()) throw ClaudeFolderGone(launch.cwd);
@@ -78,7 +78,7 @@ final _registry = ChildProcessRegistry(
 /// Codex daemon, its login, or its global instructions. Project instructions
 /// are still discovered by Codex in the actual working directory.
 class CodexProcess implements CodexTransport {
-  CodexProcess._(this._process, this._registry) {
+  CodexProcess._(this._process, this._registry, this._home) {
     unawaited(_registry?.add(_process.pid));
     _process.stdin.done.catchError((Object _) {});
     _process.stderr.drain<void>().catchError((Object _) {});
@@ -98,7 +98,11 @@ class CodexProcess implements CodexTransport {
     if (!p.isAbsolute(executable)) {
       throw const ClaudeUnavailable('Choose an absolute Codex CLI path.');
     }
-    await Directory(home).create(recursive: true);
+    // app-server persists SQLite state and caches even for ephemeral
+    // threads. A process owns exactly one directory, never another
+    // window's runtime or the user's Codex home.
+    final root = await Directory(home).create(recursive: true);
+    final runtime = await root.createTemp('thread-');
     final env = {...environment};
     env.removeWhere(
       (name, _) => const {
@@ -106,6 +110,8 @@ class CodexProcess implements CodexTransport {
         'OPENAI_BASE_URL',
         'CODEX_API_KEY',
         'CODEX_HOME',
+        'CODEX_SQLITE_HOME',
+        'CODEX_LOG_DIR',
         'CODEX_THREAD_ID',
         'CODEX_INTERNAL_ORIGINATOR_OVERRIDE',
         'ANTHROPIC_API_KEY',
@@ -114,30 +120,48 @@ class CodexProcess implements CodexTransport {
       }.contains(name.toUpperCase()),
     );
     final bypass = [?env['NO_PROXY'], '127.0.0.1', 'localhost'].join(',');
-    env.addAll({'CODEX_HOME': home, 'NO_PROXY': bypass, 'no_proxy': bypass});
-    final process = await Process.start(
-      executable,
-      const [
-        'app-server',
-        '--listen',
-        'stdio://',
-        '-c',
-        'check_for_update_on_startup=false',
-        '-c',
-        'analytics.enabled=false',
-      ],
-      workingDirectory: cwd,
-      environment: env,
-      includeParentEnvironment: false,
-      // npm installs codex.cmd. The only arguments are fixed CLI flags;
-      // user text, model names and local routing stay on stdio.
-      runInShell:
-          Platform.isWindows && executable.toLowerCase().endsWith('.cmd'),
-    );
-    return CodexProcess._(process, registry);
+    env.addAll({
+      'CODEX_HOME': runtime.path,
+      'NO_PROXY': bypass,
+      'no_proxy': bypass,
+    });
+    try {
+      final process = await Process.start(
+        executable,
+        const [
+          'app-server',
+          '--listen',
+          'stdio://',
+          '-c',
+          'check_for_update_on_startup=false',
+          '-c',
+          'analytics.enabled=false',
+        ],
+        workingDirectory: cwd,
+        environment: env,
+        includeParentEnvironment: false,
+        // npm installs codex.cmd. The only arguments are fixed CLI flags;
+        // user text, model names and local routing stay on stdio.
+        runInShell:
+            Platform.isWindows && executable.toLowerCase().endsWith('.cmd'),
+      );
+      return CodexProcess._(process, registry, runtime);
+    } on Object {
+      await _removeHome(runtime);
+      rethrow;
+    }
+  }
+
+  static Future<void> _removeHome(Directory runtime) async {
+    try {
+      await runtime.delete(recursive: true);
+    } on FileSystemException {
+      // A platform helper can briefly retain a file lock as it exits.
+    }
   }
 
   final Process _process;
+  final Directory _home;
   final ChildProcessRegistry? _registry;
   final _out = StreamController<Map<String, Object?>>();
   bool _closing = false;
@@ -159,6 +183,7 @@ class CodexProcess implements CodexTransport {
     if (!_closing) close();
     unawaited(
       _process.exitCode.then((_) async {
+        await _removeHome(_home);
         await _registry?.remove(_process.pid);
         await _out.close();
       }),

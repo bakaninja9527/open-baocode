@@ -86,6 +86,7 @@ abstract final class BotTools {
       for (final thread in workspace.threads)
         if (!thread.archived &&
             !bots.isBotThread(thread) &&
+            !workspace.isRestricted(thread) &&
             workspace.listsInSidebar(thread))
           thread,
     ]..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));

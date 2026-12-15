@@ -72,7 +72,7 @@ abstract final class SessionTools {
     'rules': {
       'type': 'string',
       'enum': SelectsEngine.profiles,
-      'description': 'Global rule profile. Defaults to model and upstream rules. A different profile requires permission. Never supply a path.',
+      'description': 'The model uses its configured file or follows its engine. A manual rule profile requires permission. Never supply a path.',
     },
   };
 
@@ -103,7 +103,7 @@ abstract final class SessionTools {
     }
     if (engine == ModelEngine.codex &&
         ModelProviders.current.codexExecutable == null) {
-      throw StateError('Codex CLI is unavailable. Check Settings → Models.');
+      throw StateError('Codex CLI is unavailable. Check Settings → Engines.');
     }
     if (profile != null && !SelectsEngine.profiles.contains(profile)) {
       throw ArgumentError('Use a named rule profile from session_models.');
@@ -646,6 +646,16 @@ abstract final class SessionTools {
             requested,
             thread.project.path,
           );
+          _checkPool(workspace, call, thread);
+          final channels = session.channels;
+          final locked = channels?.pinnedChannel;
+          if (locked != null &&
+              requested != null &&
+              !channels!
+                  .channelsFor(requested)
+                  .any((candidate) => candidate.ref == locked)) {
+            return 'Not delivered: the user pinned this conversation to another channel.';
+          }
           final working = session.isStreaming;
           if ((route.engine != null || route.rules != null) &&
               session.routing?.canSelectEngine != true) {
@@ -1008,7 +1018,14 @@ abstract final class SessionTools {
 
   static KernelOption _modelNamed(List<KernelOption> options, String name) {
     final wanted = name.toLowerCase();
+    final catalog = ModelProviders.current.channels;
+    final group = catalog.members[name]?.group;
     return options.where((o) => o.id.toLowerCase() == wanted).firstOrNull ??
+        (group == null
+            ? null
+            : options
+                  .where((o) => catalog.members[o.id]?.group == group)
+                  .firstOrNull) ??
         options.where((o) => o.label.toLowerCase() == wanted).firstOrNull ??
         (throw ArgumentError(
           'No model "$name". The models: '
@@ -1259,7 +1276,7 @@ class _Reports {
 
   /// Who is told of each conversation (their sessions' ids), and how it
   /// stood when last looked at.
-  final Map<AgentThread, Set<String>> _told = Map.identity();
+  final Map<AgentThread, Map<String, bool>> _told = Map.identity();
   final Map<AgentThread, _State> _was = Map.identity();
 
   /// What agents wait on (session_wait): who, and on which.
@@ -1267,12 +1284,12 @@ class _Reports {
 
   /// Reports not given yet (the agent to tell waits on the user, say):
   /// who to, from which conversation, and what (see [SessionTools._report]).
-  final List<(String, AgentThread, ({String text, String note}))> _undelivered =
-      [];
+  final List<(String, AgentThread, bool, ({String text, String note}))>
+  _undelivered = [];
 
   void follow(String by, AgentThread thread) {
     (mine[by] ??= {}).add(thread);
-    (_told[thread] ??= {}).add(by);
+    (_told[thread] ??= {})[by] = workspace.isRestricted(thread);
     _was[thread] = _State.sent;
   }
 
@@ -1328,6 +1345,21 @@ class _Reports {
         _forget(thread);
         continue;
       }
+      // Remember the pool at delegation, including while a report is
+      // delayed by a permission question. Changing both sessions to shared
+      // must not make an old private result deliverable again.
+      final restricted = workspace.isRestricted(thread);
+      told.removeWhere((by, original) {
+        final parent = SessionTools._threadWithId(workspace, by);
+        return restricted != original ||
+            parent == null ||
+            parent.archived ||
+            workspace.isRestricted(parent) != original;
+      });
+      if (told.isEmpty) {
+        _forget(thread);
+        continue;
+      }
       final now = SessionTools._stateOf(thread);
       final was = _was[thread];
       _was[thread] = now;
@@ -1340,14 +1372,14 @@ class _Reports {
       };
       if (!tell) continue;
       final report = SessionTools._report(thread, thread.session);
-      for (final by in [...told]) {
+      for (final by in [...told.keys]) {
         // Told it once: until written to again; but what it waits on the
         // user for, it goes on from.
         if (now != _State.waiting) told.remove(by);
         final waited = _waits.any(
           (wait) => wait.$1 == by && wait.$2.contains(thread),
         );
-        if (!waited) _undelivered.add((by, thread, report));
+        if (!waited) _undelivered.add((by, thread, restricted, report));
       }
       if (told.isEmpty) _forget(thread);
     }
@@ -1355,11 +1387,12 @@ class _Reports {
 
   void _deliver() {
     for (final report in [..._undelivered]) {
-      final (to, from, (:text, :note)) = report;
+      final (to, from, restricted, (:text, :note)) = report;
       final agent = SessionTools._threadWithId(workspace, to);
       if (agent == null ||
           agent.archived ||
-          workspace.isRestricted(agent) != workspace.isRestricted(from)) {
+          workspace.isRestricted(agent) != restricted ||
+          workspace.isRestricted(from) != restricted) {
         _undelivered.remove(report);
         continue;
       }

@@ -252,6 +252,7 @@ class ClaudeLaunch {
     String? skillsDirectory,
     String? settingsPath,
     String? promptPath,
+    List<String>? ruleExcludes,
     String? instructions,
   }) => ClaudeLaunch(
     cwd: cwd ?? this.cwd,
@@ -277,7 +278,7 @@ class ClaudeLaunch {
     skillsDirectory: skillsDirectory ?? this.skillsDirectory,
     folderInstructions: folderInstructions,
     readable: readable,
-    ruleExcludes: ruleExcludes,
+    ruleExcludes: ruleExcludes ?? this.ruleExcludes,
     ruleDigest: ruleDigest,
     instructions: instructions ?? this.instructions,
     ownPrompt: ownPrompt,

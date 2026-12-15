@@ -7,7 +7,6 @@ import '../../l10n/l10n.dart';
 import '../../models/channel_routing.dart';
 import '../../models/model_provider.dart';
 import '../../models/model_providers.dart';
-import 'global_rules_group.dart';
 import 'settings_dropdown.dart';
 import 'settings_widgets.dart';
 
@@ -48,44 +47,126 @@ class _ModelChannelsGroupState extends State<ModelChannelsGroup> {
 
   Widget _number(String ref, String key, String label, String hint) {
     final value = catalog.rule(ref).toJson()[key]?.toString() ?? '';
+    return SettingsTextField(
+      key: ValueKey((ref, key, value)),
+      semanticLabel: label,
+      value: value,
+      hint: hint,
+      width: 84,
+      onSubmitted: (text) {
+        if (text.isEmpty) {
+          _set(ref, key, null);
+          return;
+        }
+        final n = key == 'priority'
+            ? int.tryParse(text)
+            : double.tryParse(text);
+        if (n == null ||
+            !n.isFinite ||
+            n < 0 ||
+            (key == 'priority' && n > 9999)) {
+          setState(() => error = context.l10n.channelNumberHelp);
+          return;
+        }
+        _set(ref, key, n);
+      },
+    );
+  }
+
+  Widget _rank(String key, {ChannelRule? defaults}) {
+    final l = context.l10n;
+    final priority = defaults == null
+        ? l.channelPriority
+        : l.channelModelPriority;
+    final cost = defaults == null ? l.channelCost : l.channelModelCost;
     return SettingsRow(
-      label: label,
-      trailing: SettingsTextField(
-        key: ValueKey((ref, key, value)),
-        semanticLabel: label,
-        value: value,
-        hint: hint,
-        width: 128,
-        onSubmitted: (text) {
-          if (text.isEmpty) {
-            _set(ref, key, null);
-            return;
-          }
-          final n = key == 'priority'
-              ? int.tryParse(text)
-              : double.tryParse(text);
-          if (n == null ||
-              !n.isFinite ||
-              n < 0 ||
-              (key == 'priority' && n > 9999)) {
-            setState(() => error = context.l10n.channelNumberHelp);
-            return;
-          }
-          _set(ref, key, n);
-        },
+      label: priority,
+      trailing: Wrap(
+        spacing: 14,
+        runSpacing: 6,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          _number(key, 'priority', priority, '${defaults?.priority ?? 100}'),
+          Text(cost, style: SettingsText.label),
+          _number(key, 'cost', cost, defaults?.cost?.toString() ?? '—'),
+        ],
       ),
     );
   }
 
-  String _order(List<ModelChannel> group) => group
-      .map(
-        (c) => [
-          if (c.trusted) '✓',
-          c.provider.name,
-          '(${c.priority}${c.cost == null ? '' : ' · ${c.cost}'})',
-        ].join(' '),
-      )
-      .join('  →  ');
+  Widget _order(List<ModelChannel> group) {
+    final l = context.l10n;
+    final plan = store.planFor(group.first.ref);
+    final allowed = group
+        .where((c) => store.compatibleChannel(plan.engine, c))
+        .toList();
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 14),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final compact = box.maxWidth < 480;
+          final name = Text(
+            plan.name,
+            style: SettingsText.label,
+            overflow: TextOverflow.ellipsis,
+          );
+          final sequence = Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              for (final (index, c) in allowed.indexed) ...[
+                if (index > 0)
+                  Icon(
+                    Icons.arrow_forward,
+                    size: 14,
+                    color: SettingsColors.textTertiary,
+                  ),
+                Tooltip(
+                  message:
+                      '${c.model.id}\n${l.channelPriority}  ${c.priority}${c.cost == null ? '' : '\n${l.channelCost}  ${c.cost}'}',
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (c.trusted) ...[
+                        Icon(
+                          Icons.shield_outlined,
+                          semanticLabel: l.channelTrusted,
+                          size: 14,
+                          color: SettingsColors.textSecondary,
+                        ),
+                        const SizedBox(width: 4),
+                      ],
+                      Flexible(
+                        child: Text(
+                          c.provider.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: SettingsText.description,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          );
+          return compact
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [name, sequence],
+                )
+              : Row(
+                  children: [
+                    Expanded(flex: 2, child: name),
+                    const SizedBox(width: 10),
+                    Expanded(flex: 3, child: sequence),
+                  ],
+                );
+        },
+      ),
+    );
+  }
 
   List<Widget> _overview() {
     final l = context.l10n;
@@ -100,9 +181,7 @@ class _ModelChannelsGroupState extends State<ModelChannelsGroup> {
       if (groups.isEmpty)
         SettingsRow(label: l.channelGroupEmpty, description: l.channelMapHelp)
       else ...[
-        SettingsRow(label: l.channelOrder, description: l.channelOrderHelp),
-        for (final group in groups)
-          SettingsRow(label: group.first.label, description: _order(group)),
+        for (final group in groups) _order(group),
       ],
       if (store.privateProjects.isNotEmpty)
         SettingsRow(
@@ -138,13 +217,11 @@ class _ModelChannelsGroupState extends State<ModelChannelsGroup> {
         value: rule.preset == true,
         onChanged: (yes) => _set(key, 'preset', yes ? true : null),
       ),
-      SettingsRow(label: l.channelOrder, description: l.channelOrderHelp),
-      _number(key, 'priority', l.channelPriority, '100'),
-      _number(key, 'cost', l.channelCost, '—'),
+      _rank(key),
       if (model != null) ...[
         SettingsRow(
           label: l.ruleModel,
-          description: model.id,
+          description: provider.labelOf(model) == model.id ? null : model.id,
           trailing: SettingsDropdown(
             current: provider.labelOf(model),
             semanticLabel: l.ruleModel,
@@ -210,20 +287,8 @@ class _ModelChannelsGroupState extends State<ModelChannelsGroup> {
             ),
           ],
         ),
-      if (channel != null && channel.alias.isNotEmpty) ...[
-        SettingsRow(
-          label: channel.label,
-          description: _order(catalog.groups[channel.group]!),
-        ),
-        RuleFileEditor(
-          key: ValueKey(channel.group),
-          store: store,
-          target: channel.group,
-          label: l.channelTemplate,
-          inherited: store.ruleFor(provider, model),
-          save: (key, value) => _update(() => store.setGlobalRule(key, value)),
-        ),
-      ],
+      if (channel != null && catalog.groups[channel.group]!.length > 1)
+        _order(catalog.groups[channel.group]!),
       SettingsRow(
         label: l.channelModelPreset,
         trailing: SettingsDropdown(
@@ -240,18 +305,7 @@ class _ModelChannelsGroupState extends State<ModelChannelsGroup> {
           ],
         ),
       ),
-      _number(
-        ref,
-        'priority',
-        l.channelModelPriority,
-        '${defaults.priority ?? 100}',
-      ),
-      _number(
-        ref,
-        'cost',
-        l.channelModelCost,
-        defaults.cost?.toString() ?? '—',
-      ),
+      _rank(ref, defaults: defaults),
     ];
   }
 
@@ -262,12 +316,10 @@ class _ModelChannelsGroupState extends State<ModelChannelsGroup> {
       final l = context.l10n;
       final provider = widget.provider;
       return SettingsFolding(
-        title: l.channelTitle,
+        title: provider == null ? l.channelTitle : l.channelRoute,
         open: open,
         onToggle: () => setState(() => open = !open),
-        description: provider == null
-            ? l.channelSharedHelp
-            : l.channelProviderHelp,
+        description: provider != null && open ? l.channelOrderHelp : null,
         children: [
           if (open) ...[
             if (error case final message?) SettingsRow(label: message),

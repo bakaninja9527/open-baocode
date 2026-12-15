@@ -23,6 +23,7 @@ import 'package:baocode/kernel/claude_code/claude_code_transport.dart';
 import 'package:baocode/kernel/claude_code/claude_sdk_tools.dart';
 import 'package:baocode/kernel/claude_code/mock_claude_code_transport.dart';
 import 'package:baocode/workspace/preference_store.dart';
+import 'package:baocode/models/model_providers.dart';
 import 'package:baocode/images/image_tools.dart';
 import 'package:baocode/workspace/workspace.dart';
 import 'package:bao_link/bao_link.dart' show linkGroupLeastPasses;
@@ -1228,6 +1229,12 @@ void main() {
         for (var i = 0; i < 300 && !agent.session.isStreaming; i++) {
           await Future<void>.delayed(const Duration(milliseconds: 10));
         }
+        // The streaming state can precede the transport's session id.
+        // This test asserts the persisted id, not the temporary new-… id.
+        for (var i = 0; i < 300 && agent.id == null; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+        expect(agent.id, isNotNull);
         workspace.notifyListeners();
         return agent;
       }
@@ -1792,13 +1799,18 @@ void main() {
       expect(notes(bot), hasLength(1));
     });
 
-    Future<AgentThread> runAndFinish() async {
+    Future<AgentThread> runAndFinish({
+      bool restrictBeforeFinish = false,
+    }) async {
       final agent = workspace.startAgent(workspace.projectAt(app));
       agent.session.send(const ComposerMessage(text: 'build it'));
       for (var i = 0; i < 300 && !agent.session.isStreaming; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 10));
       }
       workspace.notifyListeners();
+      if (restrictBeforeFinish) {
+        await ModelProviders.current.setProjectRestricted(app, true);
+      }
       agent.session.stop();
       for (var i = 0; i < 300 && agent.session.isStreaming; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 10));
@@ -1806,6 +1818,35 @@ void main() {
       workspace.notifyListeners();
       now = now.add(const Duration(minutes: 2));
       return agent;
+    }
+
+    for (final beforeFinish in [true, false]) {
+      test(
+        'no private agent or queued event reaches a shared bot (locked before finish: $beforeFinish)',
+        () async {
+          final bot = toldOfAll();
+          bots.setWatchRules(bot, const [
+            BotWatchRule(
+              kinds: {BotEventKind.done},
+              action: BotWatchAction.tell,
+            ),
+          ]);
+          addTearDown(
+            () => ModelProviders.current.setProjectRestricted(app, false),
+          );
+          final thread = await runAndFinish(restrictBeforeFinish: beforeFinish);
+          if (beforeFinish) {
+            expect(bots.recentEvents(bot), isEmpty);
+          } else {
+            expect(bots.recentEvents(bot), hasLength(1));
+            await ModelProviders.current.setProjectRestricted(app, true);
+          }
+          expect(workspace.isRestricted(thread), isTrue);
+          bots.deliver();
+          expect(notes(bot), isEmpty);
+          expect(bots.notices(bot), isEmpty);
+        },
+      );
     }
 
     test('the assistant is told of no agent at first', () async {

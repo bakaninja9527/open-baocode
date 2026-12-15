@@ -1,4 +1,5 @@
 import 'channel_routing.dart';
+import 'engine_route.dart';
 import 'model_provider.dart';
 import 'model_providers.dart';
 
@@ -11,6 +12,8 @@ class ChannelSession implements SelectsChannels {
     required this.folders,
     required this.isIdle,
     required this.selected,
+    this.engineFor,
+    this.roleTemplate,
     required this.changed,
     required this.policyChanged,
     required Map<String, String> settings,
@@ -25,6 +28,12 @@ class ChannelSession implements SelectsChannels {
   final Iterable<String> Function() folders;
   final bool Function() isIdle;
   final String? Function() selected;
+  final ModelEngine Function(String)? engineFor;
+  final Future<String> Function(ModelChannel, ModelEngine)? roleTemplate;
+  bool _allows(String ref, ModelChannel channel) => providers.compatibleChannel(
+    engineFor?.call(ref) ?? ModelEngine.auto,
+    channel,
+  );
   final void Function() changed;
   final void Function() policyChanged;
   bool _private;
@@ -51,6 +60,7 @@ class ChannelSession implements SelectsChannels {
   @override
   String? get storedSelection =>
       _group != null || restricted || _pin != null ? _anchor : null;
+  String? get anchor => _anchor;
   bool get bound => restricted || _pin != null || _group != null;
   ModelChannel? _actual;
   ChannelScope? _scope;
@@ -87,8 +97,10 @@ class ChannelSession implements SelectsChannels {
   ChannelScope? get scope => _scope;
 
   @override
-  List<ModelChannel> channelsFor(String ref) =>
-      providers.channels.candidates(ref, restricted: restricted);
+  List<ModelChannel> channelsFor(String ref) => providers.channels
+      .candidates(ref, restricted: restricted)
+      .where((c) => _allows(ref, c))
+      .toList();
 
   /// Resolve a previous physical selection to an eligible member of its
   /// original logical model. Never silently pick an unrelated pool.
@@ -97,7 +109,9 @@ class ChannelSession implements SelectsChannels {
     final key = ref == _anchor && _group != null
         ? _group
         : catalog.members[ref]?.group;
-    final choices = catalog.inGroup(key, restricted: restricted, pin: _pin);
+    final choices = catalog
+        .inGroup(key, restricted: restricted, pin: _pin)
+        .where((c) => _allows(ref, c));
     if (choices.any((c) => c.ref == ref)) return ref;
     return choices.firstOrNull?.ref;
   }
@@ -196,12 +210,19 @@ class ChannelSession implements SelectsChannels {
         !providers.channels.members.containsKey(model)) {
       return null;
     }
+    final launchedEngine = engineFor?.call(model) ?? ModelEngine.auto;
     final scope = ChannelScope(
+      compatible: (channel) =>
+          providers.compatibleChannel(launchedEngine, channel),
       origin: model,
       catalog: () => providers.channels,
       restricted: () => _launchedPrivate || restricted,
       pin: _pin,
       template: _extension ? template : '',
+      localExtensions: _extension,
+      roleTemplate: _extension && roleTemplate != null
+          ? (channel) => roleTemplate!(channel, launchedEngine)
+          : null,
       onSelected: (channel) {
         if (identical(_actual, channel)) return;
         _actual = channel;

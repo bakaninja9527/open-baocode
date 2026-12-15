@@ -35,6 +35,7 @@ import 'pages/data_dir_page.dart';
 import 'pages/general_page.dart';
 import 'pages/keybindings_page.dart';
 import 'pages/mobile_page.dart';
+import 'pages/channels_page.dart';
 import 'pages/models_page.dart';
 import 'pages/language_page.dart';
 import 'pages/network_page.dart';
@@ -164,7 +165,6 @@ class AppSettings {
         return GeneralSettingsPage(
           settings: files?.settings,
           tips: tips,
-          claudeStatus: claudeStatus,
           bash: bash,
         );
       case SettingsSection.appearance:
@@ -175,12 +175,18 @@ class AppSettings {
           settings: files?.settings,
         );
       case SettingsSection.models:
-        return ModelsSettingsPage(
+        return ModelsSettingsPage(providers: ModelProviders.current);
+      case SettingsSection.channels:
+        return ChannelsSettingsPage(
           providers: ModelProviders.current,
           workspace: workspace,
         );
       case SettingsSection.builtinCore:
-        return BuiltinCoreSettingsPage(settings: files?.settings);
+        return BuiltinCoreSettingsPage(
+          settings: files?.settings,
+          claudeStatus: claudeStatus,
+          store: ModelProviders.current,
+        );
       case SettingsSection.usage:
         return UsageSettingsPage(workspace: workspace);
       case SettingsSection.network:

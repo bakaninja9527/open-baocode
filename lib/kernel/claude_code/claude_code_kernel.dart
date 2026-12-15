@@ -287,7 +287,7 @@ class ClaudeCodeKernel
   final ClaudeTooOldHandler? _rejectTooOld;
   late final ClaudeTranslator _translator;
 
-  /// The providers of the user's (Settings → Models), whose models are
+  /// The providers of the user's (Settings → Channels), whose models are
   /// offered beside Claude Code's own.
   final ModelProviders _providers;
 
@@ -584,7 +584,7 @@ class ClaudeCodeKernel
 
   /// The model asked for, as the CLI names it (e.g. `opus[1m]`), or a
   /// provider's ([modelRef]). When Claude Code as set up here is not offered
-  /// (BaoCode's own core, or hidden in Settings → Models on this machine),
+  /// (BaoCode's own core, or hidden in Settings → Channels on this machine),
   /// anything not resolving to an offered upstream falls back as the picker
   /// shows it: to the first offered upstream's model.
   String? get _model {
@@ -827,6 +827,18 @@ class ClaudeCodeKernel
         _permissions.isEmpty &&
         !_translator.workingInBackground,
     selected: () => _model,
+    engineFor: (ref) => _plan(ref).engine,
+    roleTemplate: (channel, engine) async {
+      // A CLI's own role (e.g. CLAUDE_CODE_SUBAGENT_MODEL) shares the
+      // running engine but has its own model defaults. Independent agents
+      // launched with session_new instead have a full plan of their own.
+      if (!_localInteractive) return '';
+      final plan = _providers.planFor(channel.ref, engine: engine);
+      final path = _providers.profilePath(plan.profile);
+      if (path.isEmpty) return '';
+      final rule = await GlobalRules.load(path);
+      return rule.appendTo(null, nativeLoader: false) ?? '';
+    },
     changed: () {
       if (!_disposed) emitInfoChanged();
     },
@@ -857,90 +869,71 @@ class ClaudeCodeKernel
   @override
   List<ModelEngine> enginesFor(String? model) => _compatible(model);
   @override
-  List<ModelEngine> get availableEngines => _compatible(_model);
+  List<ModelEngine> get availableEngines {
+    final pinned = _providers.channels.members[channels.pinnedChannel];
+    final model = _model;
+    final engines = _compatible(model);
+    if (pinned == null) return engines;
+    return [
+      for (final choice in engines)
+        if (_providers.compatibleChannel(
+          _plan(model, engine: choice).engine,
+          pinned,
+        ))
+          choice,
+    ];
+  }
 
-  List<ModelEngine> _compatible(String? model) {
-    final custom = _resolveCustom(model);
-    return ModelEngine.compatible(
-      custom?.$1.protocolOf(custom.$2),
-      builtinOnly: custom != null && _providers.builtinCoreOnly(custom.$1),
-      restricted: !_localInteractive,
+  ModelPlan _plan(String? model, {ModelEngine? engine}) {
+    final target = model ?? (channels.bound ? channels.anchor : null);
+    return _providers.planFor(
+      target,
+      engine: engine ?? _engine,
+      rules: _profile,
+      local: _localInteractive,
+      logicalModel: target == channels.anchor ? channels.logicalModel : null,
     );
   }
 
-  bool _prefersCodex(ModelProvider provider, ProviderModel info) {
-    final protocol = provider.protocolOf(info);
-    return protocol == ProviderProtocol.codex ||
-        (protocol == ProviderProtocol.openaiResponses &&
-            GlobalRules.family(info.id, protocol) == 'GPT');
-  }
+  List<ModelEngine> _compatible(String? model) => _plan(model).options;
 
   ModelEngine _route(String? model) {
     final custom = _resolveCustom(model);
     if (custom == null) return ModelEngine.auto;
-    final (provider, info) = custom;
-    if (provider.protocolOf(info) == ProviderProtocol.agy) {
+    if (custom.$1.protocolOf(custom.$2) == ProviderProtocol.agy) {
       return ModelEngine.agy;
     }
     if (!_localInteractive) return ModelEngine.auto;
-    final options = _compatible(model);
-    final preference = _engine != ModelEngine.auto && options.contains(_engine)
-        ? _engine
-        : _providers.engineFor(provider, info);
-    if (preference != ModelEngine.auto && options.contains(preference)) {
-      return preference;
-    }
-    // An automatic mixed-protocol pool needs a Messages front end. Only
-    // native Responses destinations can take an app-server request.
-    if (_providers.autoEngine &&
-        _prefersCodex(provider, info) &&
-        (channels.pinnedChannel != null ||
-            channels
-                .channelsFor(model!)
-                .every((channel) => channel.responses)) &&
-        _providers.codexExecutable != null) {
-      return ModelEngine.codex;
-    }
-    // Honour the user's existing Claude Code / built-in preference.
-    return ModelEngine.auto;
+    return _plan(model).engine;
   }
 
   @override
-  bool get codexUnavailable {
-    final custom = _custom;
-    return custom != null &&
-        _localInteractive &&
-        (_route(_model) == ModelEngine.codex ||
-            (_engine == ModelEngine.auto &&
-                _providers.autoEngine &&
-                _providers.engineFor(custom.$1, custom.$2) ==
-                    ModelEngine.auto &&
-                _prefersCodex(custom.$1, custom.$2))) &&
-        _providers.codexExecutable == null;
-  }
+  bool get codexUnavailable => _localInteractive && _plan(_model).codexMissing;
 
   @override
-  ModelEngine get effectiveEngine {
-    final engine = _route(_model);
-    if (engine != ModelEngine.auto) return engine;
-    final custom = _custom;
-    if (custom == null) return ModelEngine.claude;
-    if (_providers.builtinCoreOnly(custom.$1)) return ModelEngine.builtin;
-    return ClaudeCore.current() == ClaudeCore.cli
-        ? ModelEngine.claude
-        : ModelEngine.builtin;
-  }
+  ModelEngine get effectiveEngine => _plan(_model).engine;
 
   @override
   void selectEngine({ModelEngine? engine, String? rules}) {
     if (!canSelectEngine) {
       throw StateError('Wait for the session to become idle.');
     }
-    if (engine != null && !availableEngines.contains(engine)) {
+    if (engine != null && !_compatible(_model).contains(engine)) {
       throw ArgumentError('This model cannot use ${engine.label}.');
     }
     if (rules != null && !SelectsEngine.profiles.contains(rules)) {
       throw ArgumentError('Unknown rule profile.');
+    }
+    final pinned = _providers.channels.members[channels.pinnedChannel];
+    if (engine != null &&
+        pinned != null &&
+        !_providers.compatibleChannel(
+          _plan(_model, engine: engine).engine,
+          pinned,
+        )) {
+      throw StateError(
+        'Unlock the pinned channel before switching to this engine.',
+      );
     }
     _engine = engine ?? _engine;
     _profile = rules ?? _profile;
@@ -952,24 +945,12 @@ class ClaudeCodeKernel
   }
 
   String _rulePathFor(String? model) {
-    if (!channels.extensionEnabled) return '';
-    if (_localInteractive && _profile != 'auto') {
-      if (_profile == 'none') return '';
-      return _providers.globalRules[_profile] ??
-          GlobalRules.automatic(_profile);
-    }
-    if ((!_providers.autoRules && _providers.globalRules.isEmpty) ||
+    if (!channels.extensionEnabled ||
         RemoteLocation.isRemote(_cwd) ||
         _workspace?.ownPrompt == true) {
       return '';
     }
-    final custom = _resolveCustom(model);
-    final channel = _providers.channels.members[model];
-    if (channel != null && channel.alias.isNotEmpty) {
-      final template = _providers.globalRules[channel.group];
-      if (template != null) return template;
-    }
-    return _providers.ruleFor(custom?.$1, custom?.$2, builtin: model);
+    return _providers.profilePath(_plan(model).profile);
   }
 
   String _loadedPath = '';
@@ -1025,6 +1006,15 @@ class ClaudeCodeKernel
         );
         if (!identical(_control, control)) return {'stale': true};
         view.addAll(snapshot);
+        if ((channels.scope, view['system']) case (
+          final scope?,
+          final String system,
+        )) {
+          view['system'] = scope.renderCore(
+            system,
+            preset: actual?.preset == true,
+          );
+        }
       } on Object {
         view['stale'] = true;
       }
@@ -1051,7 +1041,7 @@ class ClaudeCodeKernel
       final custom = _custom;
       if (custom == null && channels.bound) {
         throw const ClaudeNoModel(
-          'No eligible channel. Select a trusted model in Settings → Models.',
+          'No eligible channel. Check trusted channels in Settings → Channels.',
         );
       }
       final target = _launchTarget;
@@ -1168,8 +1158,11 @@ class ClaudeCodeKernel
               ? rules.appendTo(workspace?.instructions)
               : workspace?.instructions,
           ruleExcludes:
-              ((_profile == 'none' || !channels.extensionEnabled) &&
-                      _localInteractive) ||
+              (_localInteractive &&
+                      (scope != null ||
+                          _plan(_model).profile == 'none' ||
+                          !channels.extensionEnabled ||
+                          (!_providers.autoRules && rulePath.isEmpty))) ||
                   (rulePath.isNotEmpty && (scope != null || !rules.native))
               ? GlobalRules.excludes
               : const [],
@@ -3088,13 +3081,13 @@ class ClaudeCodeKernel
             final hint =
                 'Sign in to Antigravity on ${RemoteLocation.hostName(host)} '
                 'in the card above the input box.';
-            noticeText = error.contains('Settings → Models')
+            noticeText = error.contains('Settings → Channels')
                 ? hint
                 : '$error\n\n$hint';
           } else {
             const hint =
-                'Sign in to Antigravity in Settings → Models → Antigravity.';
-            noticeText = error.contains('Settings → Models')
+                'Sign in to Antigravity in Settings → Channels → Antigravity.';
+            noticeText = error.contains('Settings → Channels')
                 ? error
                 : '$error\n\n$hint';
           }
@@ -4036,7 +4029,7 @@ class ClaudeCodeKernel
         if (remote != null) {
           return 'Sign in to Antigravity on ${RemoteLocation.hostName(remote)}';
         }
-        return 'Sign in to Antigravity in Settings → Models → Antigravity.';
+        return 'Sign in to Antigravity in Settings → Channels → Antigravity.';
       }
       return 'Antigravity stopped';
     }
@@ -4505,9 +4498,11 @@ class ClaudeCodeKernel
   /// The models as picked, by name: a model and its 1M-context variant,
   /// listed apart by the CLI, are one (as its own picker has them). The
   /// standard variant comes first.
-  Map<String, List<_ModelInfo>> get _models {
+  Map<String, List<_ModelInfo>> get _models => _groupVariants(_catalog);
+
+  static Map<String, List<_ModelInfo>> _groupVariants(_Catalog catalog) {
     final models = <String, List<_ModelInfo>>{};
-    for (final info in _catalog.models) {
+    for (final info in catalog.models) {
       (models[_baseOf(info.value)] ??= []).add(info);
     }
     for (final variants in models.values) {
@@ -4515,6 +4510,18 @@ class ClaudeCodeKernel
     }
     return models;
   }
+
+  /// The local CLI's choices, without starting a session for Settings.
+  static Map<String, String> get localModelLabels => {
+    for (final entry in _groupVariants(_lastCatalog).entries)
+      if (parseModelRef(entry.key) == null)
+        entry.key: _displayName(entry.value.first),
+  };
+
+  static String _displayName(_ModelInfo info) => info.label.replaceFirst(
+    RegExp(r'\s*\(recommended\)$', caseSensitive: false),
+    '',
+  );
 
   /// [model]'s variant with the context now in effect, if it has one.
   _ModelInfo? _variantOf(String model) {
@@ -4628,7 +4635,7 @@ class ClaudeCodeKernel
   }
 
   /// Whether Claude Code as set up where this session runs is in the picker:
-  /// Settings → Models' built-in toggle hides this machine's setup alone; an
+  /// Settings → Channels' built-in toggle hides this machine's setup alone; an
   /// SSH host is governed by its own [SshCore] setting.
   bool get _builtinOffered =>
       _builtinAvailable &&
@@ -4655,7 +4662,12 @@ class ClaudeCodeKernel
           continue;
         }
         final ref = modelRef(provider.id, info.id);
-        if (channels.restricted && channels.eligible(ref) != ref) continue;
+        if (channels.restricted ||
+            _providers.channels.members[ref]?.alias.isNotEmpty == true) {
+          final eligible = channels.eligible(ref);
+          if (eligible != null) return eligible;
+          continue;
+        }
         return ref;
       }
     }
@@ -4968,7 +4980,7 @@ class ClaudeCodeKernel
             provider,
       ];
       final options = <KernelOption>[
-        // Shown unless turned off in Settings → Models; never on BaoCode's
+        // Shown unless turned off in Settings → Channels; never on BaoCode's
         // own core, which runs on the upstreams alone.
         if (_builtinOffered)
           if (_models.isEmpty)
@@ -4986,12 +4998,7 @@ class ClaudeCodeKernel
             for (final MapEntry(key: id, value: variants) in _models.entries)
               KernelOption(
                 id,
-                // "Default (recommended)": the recommending goes without
-                // saying.
-                variants.first.label.replaceFirst(
-                  RegExp(r'\s*\(recommended\)$', caseSensitive: false),
-                  '',
-                ),
+                _displayName(variants.first),
                 Icons.bolt_rounded,
                 variants.first.description,
                 group: _builtinGroup,

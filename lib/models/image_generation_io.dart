@@ -306,6 +306,7 @@ class ImageGenerator {
     ContentType type,
   ) async {
     final request = await client.postUrl(url);
+    request.followRedirects = false;
     upstreamHeaders(
       provider,
       await key(provider.id),
@@ -319,6 +320,10 @@ class ImageGenerator {
       ..set(HttpHeaders.acceptHeader, 'application/json');
     request.add(body);
     final response = await request.close().timeout(timeout);
+    if (response.statusCode >= 300 && response.statusCode < 400) {
+      await response.listen(null).cancel();
+      throw UpstreamException('Image endpoint redirected the request.');
+    }
     final text = await utf8.decodeStream(response).timeout(timeout);
     if (response.statusCode >= 400) {
       throw UpstreamException(

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
+import '../remote/remote_location.dart';
 import 'model_provider.dart';
 
 /// User-approved mapping of a local provider or a single model. Trust is
@@ -257,7 +258,16 @@ class ChannelCatalog {
   static String normalize(String location) {
     final name = location.trim();
     if (name.isEmpty || name == '.') return '';
+    if (RemoteLocation.isRemote(name)) {
+      final path = RemoteLocation.pathOf(name);
+      // Use the remote filesystem's semantics even on a different host OS.
+      return RemoteLocation.of(RemoteLocation.hostOf(name), normalize(path));
+    }
     if (name.contains('://')) return name.replaceFirst(RegExp(r'/+$'), '');
+    if (name.startsWith('//') || name.startsWith(r'\\')) {
+      final unc = name.replaceAll('/', r'\');
+      return p.windows.normalize(unc).replaceAll(r'\', '/').toLowerCase();
+    }
     if (p.windows.isAbsolute(name) && !name.startsWith('/')) {
       return p.windows.normalize(name).replaceAll(r'\', '/').toLowerCase();
     }
@@ -281,7 +291,10 @@ class ChannelScope {
     required this.restricted,
     this.pin,
     this.template = '',
+    this.localExtensions = true,
+    this.roleTemplate,
     this.onSelected,
+    this.compatible,
     this.firstResponseTimeout = const Duration(seconds: 90),
   }) : group = catalog().members[origin]?.group;
 
@@ -291,7 +304,33 @@ class ChannelScope {
   final bool Function() restricted;
   final String? pin;
   final String template;
+  final bool localExtensions;
+  final Future<String> Function(ModelChannel)? roleTemplate;
   final void Function(ModelChannel)? onSelected;
+
+  // In replace mode the embedded engine prepares a normal core. Only the
+  // local gateway swaps this exact leading block on a raw channel. A preset
+  // gets the normal engine instructions and all project-specific reminders.
+  ({String standard, String custom})? _core;
+
+  String? prepareCore(String standard, String? custom) {
+    if (!localExtensions || custom == null) return null;
+    _core = (standard: standard, custom: custom);
+    return standard;
+  }
+
+  String renderCore(String system, {required bool preset}) {
+    final pair = _core;
+    if (preset ||
+        pair == null ||
+        (system != pair.standard &&
+            !system.startsWith('${pair.standard}\n\n'))) {
+      return system;
+    }
+    return pair.custom + system.substring(pair.standard.length);
+  }
+
+  final bool Function(ModelChannel)? compatible;
   final Duration firstResponseTimeout;
 
   bool _closed = false;
@@ -327,12 +366,15 @@ class ChannelScope {
       return const [];
     }
     final main = ref == origin || source?.group == group;
-    final result = current.inGroup(
-      main ? group : source?.group,
-      restricted: restricted(),
-      pin: main ? pin : null,
-      responsesOnly: responsesOnly,
-    );
+    final result = current
+        .inGroup(
+          main ? group : source?.group,
+          restricted: restricted(),
+          pin: main ? pin : null,
+          responsesOnly: responsesOnly,
+        )
+        .where((c) => compatible?.call(c) ?? true)
+        .toList();
     if (main || pin == null) return result;
     // A manual pin covers auxiliary calls too. Never use a different host.
     return result
@@ -347,15 +389,31 @@ class ChannelScope {
     ModelChannel channel, {
     required bool responses,
     String suffix = '',
+    String? roleInstructions,
   }) {
     final body = <String, Object?>{
       ...clean,
       'model': '${channel.model.id}$suffix',
     };
-    if (channel.preset || template.trim().isEmpty || channel.group != group) {
-      return body;
-    }
+    if (channel.preset || !localExtensions) return body;
     final key = responses ? 'instructions' : 'system';
+    if (_core != null && channel.group == group && !responses) {
+      if (body[key] case [final Map first, ...final rest]
+          when first['text'] is String) {
+        final original = first['text'] as String;
+        final rendered = renderCore(original, preset: false);
+        if (rendered != original) {
+          body[key] = [
+            {...first, 'text': rendered},
+            ...rest,
+          ];
+        }
+      }
+    }
+    final template = channel.group == group
+        ? this.template
+        : roleInstructions ?? '';
+    if (template.trim().isEmpty) return body;
     final existing = body[key];
     if (existing is List && !responses) {
       if (!existing.any((v) => v is Map && v['text'] == template)) {

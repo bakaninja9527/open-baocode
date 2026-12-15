@@ -147,7 +147,7 @@ Future<ClaudeTimedAnswer> timeAgyAnswer(
   try {
     if (await agy.version() == null) {
       throw const ClaudeHaikuException(
-        'Antigravity is not installed. Install it in Settings → Models → Antigravity.',
+        'Antigravity is not installed. Install it in Settings → Channels → Antigravity.',
       );
     }
     if (cancelled) throw const ClaudeHaikuCancelled();
@@ -283,7 +283,7 @@ Future<ClaudeTimedAnswer> timeAgyAnswer(
     if (cancelled) throw const ClaudeHaikuCancelled();
     throw ClaudeHaikuException(
       error.signIn
-          ? 'Sign in to Antigravity in Settings → Models → Antigravity.'
+          ? 'Sign in to Antigravity in Settings → Channels → Antigravity.'
           : '$error',
     );
   } on TimeoutException {

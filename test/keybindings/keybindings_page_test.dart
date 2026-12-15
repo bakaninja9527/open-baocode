@@ -134,6 +134,10 @@ void main() {
     expect(find.text(_toggleSidebar), findsOneWidget);
     expect(find.text('⌘B'), findsOneWidget);
     expect(find.text('Default'), findsOneWidget);
+    expect(
+      tester.getTopRight(find.text('⌘B')).dx,
+      greaterThan(tester.getTopRight(find.text('Default')).dx),
+    );
 
     // By key, when and id as well.
     await search(tester, 'shift+cmd+e');

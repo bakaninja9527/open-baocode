@@ -141,7 +141,9 @@ class ModelProxy {
         ({NativeCodexTarget target, String session, ChannelScope? scope})
       >{};
   final _scopes = <String, ({String provider, ChannelScope scope})>{};
-  final _backoff = <String, DateTime>{};
+  // An endpoint may reject one conversation's input while another works.
+  // Only authoritative provider account limits are shared between sessions.
+  final _cooldowns = Expando<Map<String, DateTime>>();
 
   Future<HttpServer>? _server;
   WatchedServerSocket? _sockets;
@@ -177,7 +179,6 @@ class ModelProxy {
   Future<void> close() async {
     _native.clear();
     _scopes.clear();
-    _backoff.clear();
     final server = await _server;
     _server = null;
     await server?.close(force: true);
@@ -315,32 +316,50 @@ class ModelProxy {
       final suffix = parseSuffix(ref?.model ?? '${body['model'] ?? ''}');
       final name = suffix.modelName.trim();
       final logical = modelRef(wanted, name);
-      return await _dispatch(scope, logical, response, (channel) async {
-        final extra = channel.protocol.proxied && suffix.hasSuffix
-            ? '(${suffix.rawSuffix})'
-            : '';
-        final original = jsonDecode(text) as Map<String, Object?>;
-        final outgoing = scope.body(
-          original,
-          channel,
-          responses: false,
-          suffix: extra,
-        );
-        if (ref != null) {
-          outgoing['model'] = modelRef(
-            channel.provider.id,
-            '${outgoing['model']}',
+      return await _dispatch(
+        scope,
+        logical,
+        response,
+        (channel) async {
+          final extra = channel.protocol.proxied && suffix.hasSuffix
+              ? '(${suffix.rawSuffix})'
+              : '';
+          final original = jsonDecode(text) as Map<String, Object?>;
+          final outgoing = scope.body(
+            original,
+            channel,
+            responses: false,
+            suffix: extra,
+            roleInstructions: !channel.preset && channel.group != scope.group
+                ? await scope.roleTemplate?.call(channel)
+                : null,
           );
-        }
-        await _message(
-          request,
-          text,
-          outgoing,
-          channel.provider.id,
-          countTokens,
-          channel: channel,
-        );
-      }, countTokens: countTokens);
+          if (ref != null) {
+            outgoing['model'] = modelRef(
+              channel.provider.id,
+              '${outgoing['model']}',
+            );
+          }
+          await _message(
+            request,
+            text,
+            outgoing,
+            channel.provider.id,
+            countTokens,
+            channel: channel,
+          );
+        },
+        background:
+            countTokens ||
+            request.headers.value(UsageHeaders.agentId) != null ||
+            request.headers.value(UsageHeaders.session) != null ||
+            switch (UsageClass.parse(
+              request.headers.value(UsageHeaders.requestClass),
+            )) {
+              null || UsageClass.main => false,
+              _ => true,
+            },
+      );
     } on FormatException catch (error) {
       await _fail(response, 400, 'The request is not JSON: ${error.message}');
     } on Object catch (error) {
@@ -695,6 +714,7 @@ class ModelProxy {
         final message = upstreamErrorMessage(answer.statusCode, text);
         meter?.fail(message);
         _onError?.call(provider.id, message);
+        _retryableAnswer(answer.statusCode, text);
         return _json(
           response,
           answer.statusCode,
@@ -1064,15 +1084,18 @@ class ModelProxy {
     String modelId,
     String? session,
     String? sessionHeader,
-    UsageMeter? meter,
-  ) async {
+    UsageMeter? meter, {
+    bool native = false,
+  }) async {
     final codex = _codex;
     if (codex == null) {
       await _fail(response, 501, 'ChatGPT accounts are not available here');
       return null;
     }
     prepareCodexRequest(outgoing);
-    final cacheKey = promptCacheKey(body, header: sessionHeader);
+    final cacheKey = native && session != null
+        ? promptCacheKeyOf(session)
+        : promptCacheKey(body, header: sessionHeader);
     // The user's own headers on the Codex backend too, with the same
     // session and model variables.
     final custom = customUpstreamHeaders(
@@ -1182,6 +1205,7 @@ class ModelProxy {
           }
           meter?.fail(message);
           _onError?.call(provider.id, message);
+          _retryableAnswer(status, text);
           await _json(response, status, anthropicError(status, message));
           return null;
         }
@@ -1411,6 +1435,7 @@ class ModelProxy {
           }
           meter?.fail(message);
           _onError?.call(provider.id, message);
+          _retryableAnswer(status, text);
           return _json(response, status, anthropicError(status, message));
         }
         accounts.markError(provider, account, null);
@@ -1537,6 +1562,7 @@ class ModelProxy {
       final message = upstreamErrorMessage(answer.statusCode, text);
       meter?.fail(message);
       _onError?.call(provider.id, message);
+      _retryableAnswer(answer.statusCode, text);
       return _json(
         response,
         answer.statusCode,

@@ -234,13 +234,20 @@ void main() {
       await add('b', priority: 4, cost: 8);
       await add('c', priority: 4, cost: 3);
       failure('c', 429);
-      expect((await ask(scope())).$1, 200);
+      final session = scope();
+      expect((await ask(session)).$1, 200);
       expect(hits, ['c', 'b']);
-      expect((await ask(scope())).$1, 200);
+      expect((await ask(session)).$1, 200);
       expect(hits, ['c', 'b', 'b']);
       expect(selected, ['b', 'b']);
       expect(keys.first, contains('key-c'));
       expect(keys.last, contains('key-b'));
+      // Another window using the same physical model keeps its own order.
+      replies.remove('c');
+      expect((await ask(scope())).$1, 200);
+      expect(hits.last, 'c');
+      expect((await ask(session)).$1, 200);
+      expect(hits.last, 'b');
     },
   );
 
@@ -301,6 +308,35 @@ void main() {
       failure('a', 429);
       expect((await ask(scope(pin: origin))).$1, 429);
       expect(hits, ['a', 'a', 'a']);
+    },
+  );
+
+  test(
+    'a role model resolves its own template only for a raw attempt',
+    () async {
+      await add('a');
+      await add('b', alias: 'Child', preset: true);
+      await add('c', alias: 'Child');
+      failure('b', 429);
+      final seen = <String>[];
+      final current = ChannelScope(
+        origin: origin,
+        catalog: () => providers.channels,
+        restricted: () => false,
+        template: 'PRIMARY_ONLY',
+        roleTemplate: (target) async {
+          seen.add(target.ref);
+          return 'CHILD_ONLY';
+        },
+      );
+      addTearDown(current.close);
+      expect((await ask(current, model: '@b/b/$_model')).$1, 200);
+      expect(hits, ['b', 'c']);
+      expect(seen, ['@c/c/$_model']);
+      expect(jsonEncode(bodies), isNot(contains('PRIMARY_ONLY')));
+      expect(jsonEncode(bodies.first), isNot(contains('CHILD_ONLY')));
+      expect(jsonEncode(bodies.last), contains('CHILD_ONLY'));
+      expect(jsonEncode(bodies.last), contains('project rules'));
     },
   );
 
@@ -463,6 +499,48 @@ void main() {
     },
   );
 
+  for (final native in [false, true]) {
+    test(
+      'structured quota code survives provider error translation (native=$native)',
+      () async {
+        await add('a', protocol: ProviderProtocol.openaiResponses);
+        await add(
+          'b',
+          protocol: native
+              ? ProviderProtocol.openaiResponses
+              : ProviderProtocol.anthropic,
+        );
+        replies['a'] = (r) {
+          r.statusCode = 403;
+          r.write(
+            '{"error":{"code":"insufficient_balance","message":"Contact support."}}',
+          );
+        };
+        final result = await ask(scope(), native: native);
+        expect(result.$1, 200);
+        expect(hits, ['a', 'b']);
+        expect(selected, ['b']);
+      },
+    );
+  }
+
+  test('a trickling error never resets the first response deadline', () async {
+    await add('a');
+    await add('b');
+    replies['a'] = (r) async {
+      r.statusCode = 503;
+      for (var n = 0; n < 25; n++) {
+        r.write('x');
+        await r.flush();
+        await Future<void>.delayed(const Duration(milliseconds: 60));
+      }
+    };
+    final result = await ask(scope(ms: 300))
+        .timeout(const Duration(milliseconds: 1200));
+    expect(result.$1, 200);
+    expect(hits, ['a', 'b']);
+  });
+
   test('a stalled 503 error body is bounded by the channel deadline', () async {
     await add('a');
     await add('b');
@@ -511,6 +589,39 @@ void main() {
       expect(providers.projectRestricted('/code/product-other'), isFalse);
       expect(providers.projectRestricted('/code/product/../public'), isFalse);
       expect(providers.projectRestricted('c:/projects/PRIVATE/work'), isTrue);
+      await providers.setProjectRestricted(
+        'ssh://build/home/user/secret/',
+        true,
+      );
+      expect(
+        providers.projectRestricted('ssh://build/home/user/tmp/../secret/src'),
+        isTrue,
+      );
+      expect(
+        providers.projectRestricted('ssh://build/home/user/secret/../app'),
+        isFalse,
+      );
+      expect(
+        providers.projectRestricted('ssh://other/home/user/secret'),
+        isFalse,
+      );
+      await providers.setProjectRestricted(
+        'ssh://build/C:/Projects/Private',
+        true,
+      );
+      expect(
+        providers.projectRestricted('ssh://build/c:/projects/pRivate/src'),
+        isTrue,
+      );
+      expect(
+        providers.projectRestricted('ssh://build/c:/projects/private2'),
+        isFalse,
+      );
+      await providers.setProjectRestricted(r'\\files\work\Sensitive', true);
+      expect(
+        providers.projectRestricted(r'\\files\work\sensitive\docs'),
+        isTrue,
+      );
       await providers.setProjectRestricted('/code/product', false);
       expect(providers.projectRestricted('/code/product'), isFalse);
     },

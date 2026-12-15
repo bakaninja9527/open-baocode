@@ -3822,10 +3822,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get generalSettingsClaudeCore => '内核';
 
   @override
-  String get generalSettingsClaudeCoreDescription =>
-      'Claude Code CLI：Anthropic 官方程序，沿用本机的登录和配置，用 Claude 订阅请选它。内置：Open-BaoCode 自带，只用 设置 → 模型 里添加的模型。默认：本机装有 Claude Code 时用 CLI，没有时用内置内核；选 CLI 而本机没有时会自动下载。改动对新开的会话生效。';
-
-  @override
   String get generalSettingsClaudeCoreBuiltin => '内置';
 
   @override
@@ -6523,13 +6519,13 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get modelsBuiltinName => 'Claude Code（跟随本机配置）';
+  String get modelsBuiltinName => 'Claude Code';
 
   @override
   String get modelsBuiltinDefault => 'Claude Code 默认';
 
   @override
-  String get modelsBuiltinBadge => '内置';
+  String get modelsBuiltinBadge => '本机';
 
   @override
   String get modelsBuiltinDescription => '使用本机的登录和配置，不做任何改动';
@@ -6599,8 +6595,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get modelsImportInvalid => '这个导入链接无法使用';
 
   @override
-  String get modelsImportInvalidDetail =>
-      '链接里需要有 Base URL（http 或 https）和 Open-BaoCode 支持的协议。请让站点重新生成链接，或在 设置 → 模型 中手动添加上游。';
+  String get modelsImportInvalidDetail => '请检查地址和协议，或在「设置 → 渠道」中手动添加供应商。';
 
   @override
   String get modelsAddProvider => '添加上游';
@@ -7547,7 +7542,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get modelsAuxiliaryAuto => '自动';
 
   @override
-  String get modelsAuxiliaryBuiltin => 'Claude Code Haiku（本机配置）';
+  String get modelsAuxiliaryBuiltin => 'Claude Code Haiku';
 
   @override
   String get settingsSectionUpdates => '更新';
@@ -9356,13 +9351,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsSectionStash => 'Stash';
 
   @override
-  String get settingsSectionBuiltinCore => '内置内核';
+  String get settingsSectionBuiltinCore => '内核';
 
   @override
-  String get settingsBuiltinCoreKeywords => '内置内核 系统提示词 提示词 指令 prompt';
+  String get settingsBuiltinCoreKeywords =>
+      '内置内核 Codex Claude Code agy 系统提示词 全局规则 路径';
 
   @override
-  String get builtinCoreSettingsTitle => '内置内核';
+  String get builtinCoreSettingsTitle => '内核';
 
   @override
   String get builtinCoreSettingsDescription =>
@@ -10695,44 +10691,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get modelWelcomeTitle => '选一个模型开始';
 
   @override
-  String get modelWelcomeLead =>
-      'Open-BaoCode 用你选的模型来运行 agent。添加一个上游（提供 API Key 的服务），它的模型就能直接用了。';
+  String get modelWelcomeStep => '填写渠道地址，选择要使用的模型。API 密钥保存在系统钥匙串中。';
 
   @override
-  String get modelWelcomeAnyTitle => '任意上游';
-
-  @override
-  String get modelWelcomeAny =>
-      '支持 Anthropic API、OpenAI Chat Completions 和 Responses，以及兼容它们的服务，比如 OpenRouter、DeepSeek。';
-
-  @override
-  String get modelWelcomeKeysTitle => 'Key 只在你手里';
-
-  @override
-  String get modelWelcomeKeys => 'Key 存在系统钥匙串里，请求从这台电脑直接发往上游。';
-
-  @override
-  String get modelWelcomeSwitchTitle => '随时切换';
-
-  @override
-  String get modelWelcomeSwitch => '之后随时可以再添加上游，每个对话都能在输入框下方选模型。';
-
-  @override
-  String get modelWelcomeStepTitle => '添加第一个上游';
-
-  @override
-  String get modelWelcomeStep => '填上地址和 Key，再勾选要用的模型。部分服务也能在 设置 → 模型 里一键导入。';
-
-  @override
-  String get modelWelcomeReadyTitle => '准备好了';
+  String get modelWelcomeReadyTitle => '默认模型';
 
   @override
   String modelWelcomeReady(String model) {
-    return '新对话会使用 $model，随时可以在输入框下方换成别的。';
+    return '新对话将使用 $model。';
   }
-
-  @override
-  String get modelWelcomeLater => '也可以之后在 设置 → 模型 中添加。';
 
   @override
   String get modelWelcomeSkip => '稍后';
@@ -10741,7 +10708,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get modelWelcomeStart => '开始对话';
 
   @override
-  String get healthNoModel => '选一个模型就能开始：添加一个上游，它的模型就能直接用了。';
+  String get healthNoModel => '请先在设置中添加渠道。';
 
   @override
   String get modelSetUp => '设置模型';
@@ -10886,7 +10853,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sshServerCoreAutoHint => '服务器上装了 Claude Code CLI 就用它，没装就用内置内核。';
 
   @override
-  String get sshServerCoreBuiltinHint => 'Open-BaoCode 自带的内核，使用“设置 → 模型”里的上游。';
+  String get sshServerCoreBuiltinHint => '使用「设置 → 渠道」中配置的供应商。';
 
   @override
   String get sshServerCoreCliHint => '服务器上的 Claude Code CLI，没装会自动装上。';
@@ -13186,7 +13153,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ruleClear => '清除路径';
 
   @override
-  String get rulePathHint => '请输入绝对路径或以 ~/ 开头的路径';
+  String get rulePathHint => '绝对路径或 ~/…';
 
   @override
   String get ruleReady => '文件可读，直接引用原文件';
@@ -13204,11 +13171,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ruleUnreadable => '无法读取，请检查权限和 UTF-8 编码';
 
   @override
-  String get ruleAuto => '自动识别全局规则';
+  String get ruleAuto => '自动识别规则文件';
 
   @override
-  String get ruleAutoHelp =>
-      '在本机查找 Codex、Claude Code 和 Antigravity 规则，手动指定的路径优先。内容将随请求发送给匹配的模型。';
+  String get ruleAutoHelp => '生效的规则内容会随请求发给所选渠道。';
 
   @override
   String get promptView => '当前提示词与规则';
@@ -14423,12 +14389,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String claudeSettingsGuardSourceNote(String source) {
-    return '疑似由 $source 写入。请通过 Open-BaoCode 的「设置 → 模型」统一管理上游，避免修改 Claude Code 原生配置文件。';
+    return '疑似由 $source 写入。请通过 Open-BaoCode 的「设置 → 渠道」统一管理上游，避免修改 Claude Code 原生配置文件。';
   }
 
   @override
   String get claudeSettingsGuardGuidance =>
-      '建议不要直接修改 Claude Code 配置文件，改在 Open-BaoCode 的「设置 → 模型」中添加和切换自定义上游。';
+      '建议不要直接修改 Claude Code 配置文件，改在 Open-BaoCode 的「设置 → 渠道」中添加和切换自定义上游。';
 
   @override
   String get claudeSettingsGuardBackupNote =>
@@ -14498,47 +14464,28 @@ class AppLocalizationsZh extends AppLocalizations {
   String get queueRetryWarning => '重试（可能重复已执行的操作）';
 
   @override
-  String get engineRulesTitle => '代理内核与全局规则';
-
-  @override
   String get engineMatch => '自动匹配内核';
 
   @override
-  String get engineMatchHelp =>
-      '本地对话优先用已安装的 Codex 运行 ChatGPT 和 Responses 协议的 GPT 模型。Claude 和 DeepSeek 等兼容模型沿用 Claude Code 或内置内核。Antigravity CLI 账号使用 agy。手动指定优先。';
+  String get engineCli => 'Codex 路径';
 
   @override
-  String get engineCli => 'Codex CLI 可执行文件';
-
-  @override
-  String get engineCliMissing => '找不到 Codex CLI。请安装或填写绝对路径。自动匹配时会沿用现有内核。';
-
-  @override
-  String get engineCliHelp => '留空时在 PATH 和常用安装目录中查找。';
+  String get engineCliMissing => '未找到 Codex CLI。请安装或选择可执行文件。';
 
   @override
   String get engineAuto => '自动';
 
   @override
-  String get engineModel => '模型内核';
+  String get engineSession => '内核';
 
   @override
-  String get engineProvider => '供应商默认内核';
-
-  @override
-  String get engineSession => '当前对话内核';
-
-  @override
-  String get engineProfile => '当前对话全局规则';
+  String get engineProfile => '全局规则';
 
   @override
   String get engineNoRules => '仅项目规则';
 
   @override
-  String get engineNext => '更改从下一条消息生效。所选模型会收到指定的规则内容。切换内核时会传递有长度限制的对话记录。';
-
-  @override
-  String get engineBusy => '请等当前轮次和后台任务结束后再切换。';
+  String get engineNext => '切换内核会向新内核传递近期对话记录。';
 
   @override
   String get aboutLicense => '开源协议与声明';
@@ -14553,38 +14500,34 @@ class AppLocalizationsZh extends AppLocalizations {
   String get channelTitle => '渠道与故障接力';
 
   @override
-  String get channelSharedHelp => '常规会话可能把完整历史发送给同一模型的任一可用渠道。涉及私有代码时，请先开启严格隔离。';
+  String get channelSharedHelp => '常规模式可把历史消息发往组内任一兼容渠道。';
 
   @override
   String get channelAutomatic => '自动归并同名模型';
 
   @override
-  String get channelAutomaticHelp =>
-      '识别常见命名空间和日期后缀，保留型号与规格。使用前请核对下方顺序。关闭后仍可手动指定统一名称。';
-
-  @override
-  String get channelProviderHelp => '先配置本渠道，再按需为单个模型覆盖默认值。';
+  String get channelAutomaticHelp => '匹配时可能把历史消息发往同组其他渠道。使用前请核对分组。';
 
   @override
   String get channelGroupEmpty => '尚未归并任何模型';
 
   @override
-  String get channelMapHelp => '在各上游中给等效模型填写相同名称。留空则跟随自动归并设置。';
+  String get channelMapHelp => '同一模型的各渠道填写相同名称。';
 
   @override
-  String get channelTrustHelp => '允许私密会话使用本上游及其模型单独指定的端点。请先核对所有地址。';
+  String get channelTrustHelp => '允许本渠道的所有端点接收私密内容。';
 
   @override
-  String get channelTrustChanged => '目标地址已变更，信任已失效。请核对端点后重新启用。';
+  String get channelTrustChanged => '地址已变化，请核对后重新信任。';
 
   @override
-  String get channelTrusted => '受信任渠道（允许严格隔离）';
+  String get channelTrusted => '受信任渠道';
 
   @override
   String get channelPreset => '上游已含预设';
 
   @override
-  String get channelPresetHelp => '跳过本地扩展模板，保留项目规则和内核指令。请确认上游预设与本地模板内容一致。';
+  String get channelPresetHelp => '跳过本地扩展模板，保留项目规则和内核指令。';
 
   @override
   String get channelRaw => '原生透传';
@@ -14593,8 +14536,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get channelOrder => '接力顺序';
 
   @override
-  String get channelOrderHelp =>
-      '优先级数字越小越优先，同级先用相对成本低的，成本留空排在最后。仍相同则按上游顺序。✓ 表示受信任。';
+  String get channelOrderHelp => '优先级数字小的先用，同级优先用低成本渠道。成本留空排在最后。';
 
   @override
   String get channelPriority => '渠道优先级';
@@ -14624,25 +14566,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String get channelModelPreset => '模型预设策略';
 
   @override
-  String get channelTemplate => '该统一模型共用的规则文件';
-
-  @override
   String get channelAuto => '自动接力';
 
   @override
   String get channelActual => '最近实际响应渠道';
 
   @override
-  String get channelLock => '指定单一渠道';
+  String get channelLock => '指定渠道';
 
   @override
-  String get channelPrivate => '仅本会话严格隔离';
+  String get channelPrivate => '会话隔离';
 
   @override
-  String get channelProject => '整个项目严格隔离';
+  String get channelProject => '项目隔离';
 
   @override
-  String get channelPrivateHelp => '只将请求发送给受信任的渠道。无可用渠道时停止发送。项目隔离对所有会话生效。';
+  String get channelPrivateHelp => '只使用受信任渠道，无可用渠道时停止。';
 
   @override
   String get channelBlocked => '暂无可用的受信任渠道';
@@ -14660,13 +14599,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get channelRestricted => '严格隔离';
 
   @override
-  String get channelAutomaticShort => '常规共享';
+  String get channelAutomaticShort => '常规';
 
   @override
-  String get channelCodexHelp => '原生 Codex 内核仅接力至兼容 Responses 的渠道。';
+  String get channelCodexHelp => 'Codex 仅支持 Responses。';
 
   @override
-  String get channelBusy => '请等待当前轮次及队列结束后再切换渠道。';
+  String get channelBusy => '当前任务和排队消息处理完后可切换。';
 
   @override
   String get channelRoute => '渠道';
@@ -14681,6 +14620,35 @@ class AppLocalizationsZh extends AppLocalizations {
   String get channelUnavailable => '暂无兼容渠道';
 
   @override
-  String get channelMixedHelp =>
-      '此组包含多种协议。自动模式使用可跨协议接力的内核。手动指定 Codex 时仅用 Responses 渠道。';
+  String get channelMixedHelp => '仅列出与当前内核兼容的渠道。';
+
+  @override
+  String get settingsChannels => '渠道';
+
+  @override
+  String get channelKeywords => '供应商 上游 账号 额度 点数 信任 优先级 成本 隔离 接力';
+
+  @override
+  String get modelKeywords => '默认模型 全局规则 内核 代理';
+
+  @override
+  String get modelColumn => '模型';
+
+  @override
+  String get engineColumn => '内核';
+
+  @override
+  String get rulesColumn => '全局规则';
+
+  @override
+  String get ruleFollow => '跟随内核';
+
+  @override
+  String get engineClaudePath => 'Claude Code 路径';
+
+  @override
+  String get engineFallback => '兼容模型的默认内核';
+
+  @override
+  String get ruleModelDefault => '按模型设置';
 }

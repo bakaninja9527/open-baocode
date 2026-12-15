@@ -122,11 +122,17 @@ void main() {
     expect(features, ['liga', 'calt']);
   });
 
-  test('the window\'s text scale: a percentage from 90 to 150; the default is '
+  test('the window\'s text scale: a percentage from 75 to 300; the default is '
       'unwritten', () {
     expect(CodeFont.parseUiScale(null), CodeFont.defaultUiScale);
-    expect(CodeFont.parseUiScale(89), CodeFont.defaultUiScale);
-    expect(CodeFont.parseUiScale(151), CodeFont.defaultUiScale);
+    expect(CodeFont.parseUiScale(74), CodeFont.defaultUiScale);
+    expect(CodeFont.parseUiScale(75), 75);
+    expect(CodeFont.parseUiScale(151), 151);
+    expect(CodeFont.parseUiScale(200), 200);
+    expect(CodeFont.parseUiScale(300), 300);
+    expect(CodeFont.parseUiScale(301), CodeFont.defaultUiScale);
+    expect(CodeFont.sizeSteps.first, CodeFont.minSize);
+    expect(CodeFont.sizeSteps.last, CodeFont.maxSize);
     expect(CodeFont.parseUiScale(111), 111);
     expect(CodeFont.parseUiScale(125), 125);
     expect(CodeFont.uiScaleSetting(CodeFont.defaultUiScale), isNull);

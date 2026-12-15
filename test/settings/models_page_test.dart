@@ -20,6 +20,7 @@ import 'package:baocode/models/model_providers.dart';
 import 'package:baocode/models/secret_store.dart';
 import 'package:baocode/models/upstream.dart';
 import 'package:baocode/settings/pages/model_dialogs.dart';
+import 'package:baocode/settings/pages/channels_page.dart';
 import 'package:baocode/settings/pages/models_page.dart';
 import 'package:baocode/settings/pages/settings_widgets.dart';
 import 'package:baocode/workspace/workspace.dart';
@@ -178,6 +179,7 @@ void main() {
 
   Future<void> pump(
     WidgetTester tester, {
+    bool models = false,
     CodexService? codex,
     ModelTester testModel = testModelThroughClaudeCode,
     Workspace? workspace,
@@ -190,15 +192,17 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: ModelsSettingsPage(
-            providers: providers,
-            listModels: list,
-            testModel: testModel,
-            codex: codex,
-            workspace: workspace,
-            magpie: magpie,
-            claudeResets: claudeResets,
-          ),
+          body: models
+              ? ModelsSettingsPage(providers: providers)
+              : ChannelsSettingsPage(
+                  providers: providers,
+                  listModels: list,
+                  testModel: testModel,
+                  codex: codex,
+                  workspace: workspace,
+                  magpie: magpie,
+                  claudeResets: claudeResets,
+                ),
         ),
       ),
     );
@@ -220,13 +224,13 @@ void main() {
     tester,
   ) async {
     await pump(tester);
-    expect(find.text('Models'), findsWidgets);
-    expect(find.text("Claude Code (this machine's setup)"), findsOneWidget);
-    expect(find.text('Built-in'), findsOneWidget);
+    expect(find.text('Channels'), findsWidgets);
+    expect(find.text("Claude Code"), findsOneWidget);
+    expect(find.text('Local'), findsOneWidget);
     await tester.tap(find.byType(SettingsSwitch));
     await tester.pump();
     expect(providers.builtinHidden, isTrue);
-    await tester.tap(find.text("Claude Code (this machine's setup)"));
+    await tester.tap(find.text("Claude Code"));
     await tester.pump();
     // No page of its own to open, nor delete.
     expect(find.text('Connection'), findsNothing);
@@ -341,8 +345,9 @@ void main() {
     await providers.setDefaultModel('default');
     await providers.setAuxiliaryModel(builtinProviderId);
     await pump(tester);
-    expect(find.text("Claude Code (this machine's setup)"), findsNothing);
-    expect(find.text('Built-in'), findsNothing);
+    expect(find.text("Claude Code"), findsNothing);
+    expect(find.text('Local'), findsNothing);
+    await pump(tester, models: true);
     // As for none: the last one picked, automatic.
     expect(find.text('Last picked'), findsOneWidget);
     expect(find.text('Automatic'), findsOneWidget);
@@ -353,7 +358,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Automatic'));
     await tester.pumpAndSettle();
-    expect(find.text("Claude Code Haiku (this machine's setup)"), findsNothing);
+    expect(find.text("Claude Code Haiku"), findsNothing);
   });
 
   testWidgets('a long model id shows whole, its context window after it '
@@ -533,7 +538,7 @@ void main() {
         models: [ProviderModel(id: 'flash', label: 'Flash')],
       ),
     );
-    await pump(tester);
+    await pump(tester, models: true);
     expect(find.text('Auxiliary Model'), findsOneWidget);
     await tester.tap(find.text('Automatic'));
     await tester.pumpAndSettle();

@@ -12,7 +12,7 @@ import 'package:baocode/kernel/claude_code/claude_path_setting.dart';
 import 'package:baocode/kernel/claude_code/local_claude_io.dart';
 import 'package:baocode/l10n/l10n.dart';
 import 'package:baocode/remote/remote_status.dart';
-import 'package:baocode/settings/pages/general_page.dart';
+import 'package:baocode/settings/pages/builtin_core_page.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -214,7 +214,7 @@ void main() {
       isA<LocalClaudeFailed>().having(
         (s) => s.message,
         'message',
-        contains('Settings → General → Claude Code'),
+        contains('Settings → Engines → Claude Code'),
       ),
     );
   });
@@ -282,7 +282,7 @@ void main() {
     );
   });
 
-  testWidgets('Settings → General: the path set, and the one in use under '
+  testWidgets('Settings → Engines: the path set, and the one in use under '
       'it', (tester) async {
     // Tall enough for the Claude Code group, below the chat's.
     tester.view.physicalSize = const Size(1200, 3000);
@@ -295,7 +295,7 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
-            body: GeneralSettingsPage(claudeStatus: () async => status),
+            body: BuiltinCoreSettingsPage(claudeStatus: () async => status),
           ),
         ),
       );
@@ -312,7 +312,8 @@ void main() {
     await show(const LocalClaudeFound('/usr/local/bin/claude', '2.1.3'));
     expect(find.text('Claude Code CLI'), findsOneWidget);
     expect(find.text('Built-in'), findsNothing);
-    expect(find.text('Automatic'), findsOneWidget);
+    // The Claude and Codex executable paths both default to discovery.
+    expect(find.text('Automatic'), findsNWidgets(2));
     expect(find.text('In use: /usr/local/bin/claude (2.1.3)'), findsOneWidget);
     await show(
       const LocalClaudeFound('/data/claude-2.1.4', '2.1.4', downloaded: true),

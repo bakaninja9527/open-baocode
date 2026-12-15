@@ -6,6 +6,7 @@ import 'package:bao_agent/bao_agent.dart' show Shell;
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import '../../bash_exe/bao_bash.dart';
+import '../../models/global_rules.dart';
 import '../../models/launch_environment.dart';
 import '../../network/network_proxy_io.dart';
 import '../../network/tls.dart';
@@ -115,6 +116,14 @@ class ProcessTransport
     final cli = await LocalClaude.locate();
     if (!Directory(launch.cwd).existsSync()) {
       throw ClaudeFolderGone(launch.cwd);
+    }
+    if (launch.ruleExcludes.isNotEmpty) {
+      launch = launch.copyWith(
+        ruleExcludes: {
+          ...launch.ruleExcludes,
+          ...GlobalRules.excludesFor(cli.environment),
+        }.toList(),
+      );
     }
     // A key goes in a file only the user reads, not the command line.
     final settingsFile = launch.hasSecrets

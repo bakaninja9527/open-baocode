@@ -5,7 +5,7 @@ import 'package:baocode/kernel/claude_code/claude_settings_guard.dart';
 import 'package:baocode/l10n/l10n.dart';
 import 'package:baocode/models/model_providers.dart';
 import 'package:baocode/settings/pages/claude_settings_guard_dialog.dart';
-import 'package:baocode/settings/pages/models_page.dart';
+import 'package:baocode/settings/pages/channels_page.dart';
 import 'package:baocode/settings/user_settings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -216,7 +216,7 @@ void main() {
     });
   });
 
-  group('Claude settings guard dialog & ModelsSettingsPage banner', () {
+  group('Claude settings guard dialog & ChannelsSettingsPage banner', () {
     Widget wrap(Widget child) => MaterialApp(
       locale: const Locale('zh'),
       localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -293,43 +293,44 @@ void main() {
       expect(decoded, {'enabledPlugins': <String, Object?>{}});
     });
 
-    testWidgets('ModelsSettingsPage shows banner and hides it after restore', (
-      tester,
-    ) async {
-      var disk = '''
+    testWidgets(
+      'ChannelsSettingsPage shows banner and hides it after restore',
+      (tester) async {
+        var disk = '''
 {
   "env": {
     "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "272000"
   }
 }
 ''';
-      final guard = ClaudeSettingsGuard(
-        readFile: () async => (path: '/u/.claude/settings.json', text: disk),
-        writeWithBackup: (path, cleaned) async {
-          disk = cleaned;
-          return '$path.bak';
-        },
-      );
-      final providers = ModelProviders.memory();
+        final guard = ClaudeSettingsGuard(
+          readFile: () async => (path: '/u/.claude/settings.json', text: disk),
+          writeWithBackup: (path, cleaned) async {
+            disk = cleaned;
+            return '$path.bak';
+          },
+        );
+        final providers = ModelProviders.memory();
 
-      await tester.pumpWidget(
-        wrap(
-          ModelsSettingsPage(
-            providers: providers,
-            claudeSettingsGuard: guard,
+        await tester.pumpWidget(
+          wrap(
+            ChannelsSettingsPage(
+              providers: providers,
+              claudeSettingsGuard: guard,
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.text('查看并恢复'), findsOneWidget);
-      await tester.tap(find.text('查看并恢复'));
-      await tester.pumpAndSettle();
-      expect(find.text('恢复默认'), findsOneWidget);
-      await tester.tap(find.text('恢复默认'));
-      await tester.pumpAndSettle();
+        expect(find.text('查看并恢复'), findsOneWidget);
+        await tester.tap(find.text('查看并恢复'));
+        await tester.pumpAndSettle();
+        expect(find.text('恢复默认'), findsOneWidget);
+        await tester.tap(find.text('恢复默认'));
+        await tester.pumpAndSettle();
 
-      expect(find.text('查看并恢复'), findsNothing);
-    });
+        expect(find.text('查看并恢复'), findsNothing);
+      },
+    );
   });
 }

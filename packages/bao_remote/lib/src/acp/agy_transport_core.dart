@@ -287,7 +287,7 @@ class AgyTransportCore {
     if (await runtime.version() == null) {
       throw const ClaudeUnavailable(
         'Antigravity is not installed',
-        detail: 'Install it in Settings → Models → Antigravity.',
+        detail: 'Install it in Settings → Channels → Antigravity.',
       );
     }
     final base = options.baseEnvironment ?? await ClaudeEnvironment.of();
@@ -733,7 +733,7 @@ class AgyTransportCore {
       }
     } on AgyUnavailable catch (unavailable) {
       error = unavailable.signIn
-          ? 'Sign in to Antigravity in Settings → Models → Antigravity.'
+          ? 'Sign in to Antigravity in Settings → Channels → Antigravity.'
           : '$unavailable';
     } on AcpError catch (failure) {
       error = turn.stalled

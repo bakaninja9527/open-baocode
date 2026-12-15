@@ -6694,17 +6694,11 @@ abstract class AppLocalizations {
   /// **'Who the commits and pull requests an agent writes credit. Applies to agents started after a change; Claude Code only for now.'**
   String get generalSettingsCommitAttributionDescription;
 
-  /// Settings → General → Claude Code row: what runs Claude Code sessions, Open-BaoCode's built-in core (written in Dart) or the Claude Code CLI.
+  /// Settings → Engines → Claude Code row: what runs Claude Code sessions, Open-BaoCode's built-in core (written in Dart) or the Claude Code CLI.
   ///
   /// In en, this message translates to:
   /// **'Core'**
   String get generalSettingsClaudeCore;
-
-  /// No description provided for @generalSettingsClaudeCoreDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'Claude Code CLI: Anthropic\'s own program, with this machine\'s sign-in and setup; pick it to use a Claude subscription. Built-in: comes with Open-BaoCode, and uses only the models added in Settings → Models. By default, the CLI where this machine has Claude Code, else the built-in core; the CLI, picked where there is none, is downloaded for you. Changes apply to new sessions.'**
-  String get generalSettingsClaudeCoreDescription;
 
   /// Claude Code core choice: Open-BaoCode's own agent core, written in Dart and run inside the app.
   ///
@@ -11228,7 +11222,7 @@ abstract class AppLocalizations {
   /// No description provided for @modelsBuiltinName.
   ///
   /// In en, this message translates to:
-  /// **'Claude Code (this machine\'s setup)'**
+  /// **'Claude Code'**
   String get modelsBuiltinName;
 
   /// No description provided for @modelsBuiltinDefault.
@@ -11240,7 +11234,7 @@ abstract class AppLocalizations {
   /// No description provided for @modelsBuiltinBadge.
   ///
   /// In en, this message translates to:
-  /// **'Built-in'**
+  /// **'Local'**
   String get modelsBuiltinBadge;
 
   /// No description provided for @modelsBuiltinDescription.
@@ -11360,7 +11354,7 @@ abstract class AppLocalizations {
   /// No description provided for @modelsImportInvalidDetail.
   ///
   /// In en, this message translates to:
-  /// **'It needs a base URL (http or https) and a protocol Open-BaoCode knows. Ask the site for a new link, or add the upstream by hand in Settings → Models.'**
+  /// **'Check the server URL and protocol, or add the provider in Settings → Channels.'**
   String get modelsImportInvalidDetail;
 
   /// No description provided for @modelsAddProvider.
@@ -12950,7 +12944,7 @@ abstract class AppLocalizations {
   /// No description provided for @modelsAuxiliaryBuiltin.
   ///
   /// In en, this message translates to:
-  /// **'Claude Code Haiku (this machine\'s setup)'**
+  /// **'Claude Code Haiku'**
   String get modelsAuxiliaryBuiltin;
 
   /// No description provided for @settingsSectionUpdates.
@@ -15968,19 +15962,19 @@ abstract class AppLocalizations {
   /// No description provided for @settingsSectionBuiltinCore.
   ///
   /// In en, this message translates to:
-  /// **'Built-in Core'**
+  /// **'Engines'**
   String get settingsSectionBuiltinCore;
 
   /// No description provided for @settingsBuiltinCoreKeywords.
   ///
   /// In en, this message translates to:
-  /// **'builtin core system prompt instructions agent'**
+  /// **'builtin core codex claude code agy system prompt instructions agent global rules path'**
   String get settingsBuiltinCoreKeywords;
 
   /// No description provided for @builtinCoreSettingsTitle.
   ///
   /// In en, this message translates to:
-  /// **'Built-in Core'**
+  /// **'Engines'**
   String get builtinCoreSettingsTitle;
 
   /// No description provided for @builtinCoreSettingsDescription.
@@ -18339,77 +18333,23 @@ abstract class AppLocalizations {
   /// **'Pick a Model to Start'**
   String get modelWelcomeTitle;
 
-  /// No description provided for @modelWelcomeLead.
-  ///
-  /// In en, this message translates to:
-  /// **'Open-BaoCode runs your agents on a model of your choosing. Add an upstream, a service with an API key, and its models are ready to use.'**
-  String get modelWelcomeLead;
-
-  /// No description provided for @modelWelcomeAnyTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Any upstream'**
-  String get modelWelcomeAnyTitle;
-
-  /// No description provided for @modelWelcomeAny.
-  ///
-  /// In en, this message translates to:
-  /// **'Anthropic\'s API, OpenAI\'s Chat Completions or Responses, or a service that speaks one of them, such as OpenRouter or DeepSeek.'**
-  String get modelWelcomeAny;
-
-  /// No description provided for @modelWelcomeKeysTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Your keys stay with you'**
-  String get modelWelcomeKeysTitle;
-
-  /// No description provided for @modelWelcomeKeys.
-  ///
-  /// In en, this message translates to:
-  /// **'Keys are kept in the system keychain, and requests go from this computer straight to the upstream.'**
-  String get modelWelcomeKeys;
-
-  /// No description provided for @modelWelcomeSwitchTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Switch any time'**
-  String get modelWelcomeSwitchTitle;
-
-  /// No description provided for @modelWelcomeSwitch.
-  ///
-  /// In en, this message translates to:
-  /// **'Add more upstreams whenever you like, and pick the model for each conversation under its input.'**
-  String get modelWelcomeSwitch;
-
-  /// No description provided for @modelWelcomeStepTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Add your first upstream'**
-  String get modelWelcomeStepTitle;
-
   /// No description provided for @modelWelcomeStep.
   ///
   /// In en, this message translates to:
-  /// **'Its address and key, then the models to use. Some services can also add theirs in one click from Settings → Models.'**
+  /// **'Enter a channel URL and select its models. API keys are stored in the system keychain.'**
   String get modelWelcomeStep;
 
   /// No description provided for @modelWelcomeReadyTitle.
   ///
   /// In en, this message translates to:
-  /// **'Ready to go'**
+  /// **'Default model'**
   String get modelWelcomeReadyTitle;
 
   /// No description provided for @modelWelcomeReady.
   ///
   /// In en, this message translates to:
-  /// **'New conversations start on {model}. Pick another under the input any time.'**
+  /// **'New conversations will use {model}.'**
   String modelWelcomeReady(String model);
-
-  /// No description provided for @modelWelcomeLater.
-  ///
-  /// In en, this message translates to:
-  /// **'You can also add one later in Settings → Models.'**
-  String get modelWelcomeLater;
 
   /// No description provided for @modelWelcomeSkip.
   ///
@@ -18426,7 +18366,7 @@ abstract class AppLocalizations {
   /// No description provided for @healthNoModel.
   ///
   /// In en, this message translates to:
-  /// **'Pick a model to start: add an upstream and its models are ready to use.'**
+  /// **'Add a channel in Settings to select a model.'**
   String get healthNoModel;
 
   /// No description provided for @modelSetUp.
@@ -18696,7 +18636,7 @@ abstract class AppLocalizations {
   /// No description provided for @sshServerCoreBuiltinHint.
   ///
   /// In en, this message translates to:
-  /// **'Open-BaoCode\'s own core: it runs on the upstreams of Settings → Models.'**
+  /// **'Uses the providers in Settings → Channels.'**
   String get sshServerCoreBuiltinHint;
 
   /// No description provided for @sshServerCoreCliHint.
@@ -22650,7 +22590,7 @@ abstract class AppLocalizations {
   /// No description provided for @rulePathHint.
   ///
   /// In en, this message translates to:
-  /// **'Enter an absolute path or a path starting with ~/'**
+  /// **'Absolute path or ~/…'**
   String get rulePathHint;
 
   /// No description provided for @ruleReady.
@@ -22686,13 +22626,13 @@ abstract class AppLocalizations {
   /// No description provided for @ruleAuto.
   ///
   /// In en, this message translates to:
-  /// **'Detect global rules'**
+  /// **'Detect rule files'**
   String get ruleAuto;
 
   /// No description provided for @ruleAutoHelp.
   ///
   /// In en, this message translates to:
-  /// **'Find local Codex, Claude Code and Antigravity rules. Manual paths take precedence. Matching models receive the contents.'**
+  /// **'The selected channel can read the contents of active rules.'**
   String get ruleAutoHelp;
 
   /// No description provided for @promptView.
@@ -24726,13 +24666,13 @@ abstract class AppLocalizations {
   /// No description provided for @claudeSettingsGuardSourceNote.
   ///
   /// In en, this message translates to:
-  /// **'Likely written by {source}. Manage upstreams in Open-BaoCode\'s Settings → Models instead of modifying Claude Code\'s configuration file.'**
+  /// **'Likely written by {source}. Manage upstreams in Open-BaoCode\'s Settings → Channels instead of modifying Claude Code\'s configuration file.'**
   String claudeSettingsGuardSourceNote(String source);
 
   /// No description provided for @claudeSettingsGuardGuidance.
   ///
   /// In en, this message translates to:
-  /// **'Avoid modifying Claude Code\'s configuration file directly. Add and switch custom upstreams in Open-BaoCode\'s Settings → Models instead.'**
+  /// **'Avoid modifying Claude Code\'s configuration file directly. Add and switch custom upstreams in Open-BaoCode\'s Settings → Channels instead.'**
   String get claudeSettingsGuardGuidance;
 
   /// No description provided for @claudeSettingsGuardBackupNote.
@@ -24855,41 +24795,23 @@ abstract class AppLocalizations {
   /// **'Retry (may repeat actions)'**
   String get queueRetryWarning;
 
-  /// No description provided for @engineRulesTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Agent engines and global rules'**
-  String get engineRulesTitle;
-
   /// No description provided for @engineMatch.
   ///
   /// In en, this message translates to:
   /// **'Choose an engine automatically'**
   String get engineMatch;
 
-  /// No description provided for @engineMatchHelp.
-  ///
-  /// In en, this message translates to:
-  /// **'For local chats, choose Codex for ChatGPT and GPT on Responses when installed. Claude Code or the built-in engine handles other compatible models. Antigravity CLI accounts use agy. Manual choices take priority.'**
-  String get engineMatchHelp;
-
   /// No description provided for @engineCli.
   ///
   /// In en, this message translates to:
-  /// **'Codex CLI executable'**
+  /// **'Codex CLI path'**
   String get engineCli;
 
   /// No description provided for @engineCliMissing.
   ///
   /// In en, this message translates to:
-  /// **'Codex CLI not found. Install it or set an absolute path. Automatic selection keeps the existing engine.'**
+  /// **'Codex CLI unavailable. Install it or select its executable.'**
   String get engineCliMissing;
-
-  /// No description provided for @engineCliHelp.
-  ///
-  /// In en, this message translates to:
-  /// **'Leave blank to search PATH and common installation folders.'**
-  String get engineCliHelp;
 
   /// No description provided for @engineAuto.
   ///
@@ -24897,28 +24819,16 @@ abstract class AppLocalizations {
   /// **'Automatic'**
   String get engineAuto;
 
-  /// No description provided for @engineModel.
-  ///
-  /// In en, this message translates to:
-  /// **'Model engine'**
-  String get engineModel;
-
-  /// No description provided for @engineProvider.
-  ///
-  /// In en, this message translates to:
-  /// **'Default engine for this upstream'**
-  String get engineProvider;
-
   /// No description provided for @engineSession.
   ///
   /// In en, this message translates to:
-  /// **'Conversation engine'**
+  /// **'Engine'**
   String get engineSession;
 
   /// No description provided for @engineProfile.
   ///
   /// In en, this message translates to:
-  /// **'Global rules for this conversation'**
+  /// **'Global rules'**
   String get engineProfile;
 
   /// No description provided for @engineNoRules.
@@ -24930,14 +24840,8 @@ abstract class AppLocalizations {
   /// No description provided for @engineNext.
   ///
   /// In en, this message translates to:
-  /// **'Changes apply to the next message. The selected model receives the chosen rule file. Engine switches carry over a bounded history.'**
+  /// **'Switching engines shares recent conversation history with the new engine.'**
   String get engineNext;
-
-  /// No description provided for @engineBusy.
-  ///
-  /// In en, this message translates to:
-  /// **'Wait for this turn and its background tasks to finish before switching.'**
-  String get engineBusy;
 
   /// No description provided for @aboutLicense.
   ///
@@ -24966,7 +24870,7 @@ abstract class AppLocalizations {
   /// No description provided for @channelSharedHelp.
   ///
   /// In en, this message translates to:
-  /// **'Shared chats may send their full history to any enabled channel of the same model. Use restricted mode for private work.'**
+  /// **'Shared mode can send history to any compatible channel in the group.'**
   String get channelSharedHelp;
 
   /// No description provided for @channelAutomatic.
@@ -24978,14 +24882,8 @@ abstract class AppLocalizations {
   /// No description provided for @channelAutomaticHelp.
   ///
   /// In en, this message translates to:
-  /// **'Recognizes common vendor prefixes and dated snapshots. Verify every group below before use. Manual aliases still work when off.'**
+  /// **'May send history to other channels with matching IDs. Review groups before use.'**
   String get channelAutomaticHelp;
-
-  /// No description provided for @channelProviderHelp.
-  ///
-  /// In en, this message translates to:
-  /// **'Set defaults for this destination, then override them for individual models.'**
-  String get channelProviderHelp;
 
   /// No description provided for @channelGroupEmpty.
   ///
@@ -24996,25 +24894,25 @@ abstract class AppLocalizations {
   /// No description provided for @channelMapHelp.
   ///
   /// In en, this message translates to:
-  /// **'Give equivalent models the same name in each provider. Leave blank to follow automatic grouping.'**
+  /// **'Use the same name on equivalent channels.'**
   String get channelMapHelp;
 
   /// No description provided for @channelTrustHelp.
   ///
   /// In en, this message translates to:
-  /// **'Allow private conversations on this provider, including its model-specific endpoints. Verify all addresses first.'**
+  /// **'Allow private content on all endpoints of this channel.'**
   String get channelTrustHelp;
 
   /// No description provided for @channelTrustChanged.
   ///
   /// In en, this message translates to:
-  /// **'Destination changed. Verify all endpoints and enable trust again.'**
+  /// **'Address changed. Verify the endpoints to trust again.'**
   String get channelTrustChanged;
 
   /// No description provided for @channelTrusted.
   ///
   /// In en, this message translates to:
-  /// **'Trusted for restricted mode'**
+  /// **'Trusted channel'**
   String get channelTrusted;
 
   /// No description provided for @channelPreset.
@@ -25026,7 +24924,7 @@ abstract class AppLocalizations {
   /// No description provided for @channelPresetHelp.
   ///
   /// In en, this message translates to:
-  /// **'Skip the local extension here. Project and engine instructions remain. Verify that your server preset matches the local template.'**
+  /// **'Skip local extensions. Keep project and engine instructions.'**
   String get channelPresetHelp;
 
   /// No description provided for @channelRaw.
@@ -25044,7 +24942,7 @@ abstract class AppLocalizations {
   /// No description provided for @channelOrderHelp.
   ///
   /// In en, this message translates to:
-  /// **'Lower priority numbers go first, then lower relative cost, then provider order. A blank cost sorts last. ✓ marks trusted channels.'**
+  /// **'Lower numbers first, then lower cost. A blank cost sorts last.'**
   String get channelOrderHelp;
 
   /// No description provided for @channelPriority.
@@ -25101,12 +24999,6 @@ abstract class AppLocalizations {
   /// **'Model prompt handling'**
   String get channelModelPreset;
 
-  /// No description provided for @channelTemplate.
-  ///
-  /// In en, this message translates to:
-  /// **'Shared rule file for this model'**
-  String get channelTemplate;
-
   /// No description provided for @channelAuto.
   ///
   /// In en, this message translates to:
@@ -25122,7 +25014,7 @@ abstract class AppLocalizations {
   /// No description provided for @channelLock.
   ///
   /// In en, this message translates to:
-  /// **'Pin one channel'**
+  /// **'Channel'**
   String get channelLock;
 
   /// No description provided for @channelPrivate.
@@ -25140,7 +25032,7 @@ abstract class AppLocalizations {
   /// No description provided for @channelPrivateHelp.
   ///
   /// In en, this message translates to:
-  /// **'Only trusted channels can receive requests. If none is available, requests stop. Project restrictions apply to every chat.'**
+  /// **'Trusted channels only. Stops if none are available.'**
   String get channelPrivateHelp;
 
   /// No description provided for @channelBlocked.
@@ -25182,13 +25074,13 @@ abstract class AppLocalizations {
   /// No description provided for @channelCodexHelp.
   ///
   /// In en, this message translates to:
-  /// **'The native Codex engine uses Responses-compatible channels only.'**
+  /// **'Codex requires Responses.'**
   String get channelCodexHelp;
 
   /// No description provided for @channelBusy.
   ///
   /// In en, this message translates to:
-  /// **'Wait for the current turn and queue to finish before changing routing.'**
+  /// **'Wait for the current turn and queue to finish before switching.'**
   String get channelBusy;
 
   /// No description provided for @channelRoute.
@@ -25218,8 +25110,68 @@ abstract class AppLocalizations {
   /// No description provided for @channelMixedHelp.
   ///
   /// In en, this message translates to:
-  /// **'This pool spans several APIs. Auto uses a compatible engine for failover. Select Codex manually to use Responses channels only.'**
+  /// **'Only channels compatible with the engine are listed.'**
   String get channelMixedHelp;
+
+  /// No description provided for @settingsChannels.
+  ///
+  /// In en, this message translates to:
+  /// **'Channels'**
+  String get settingsChannels;
+
+  /// No description provided for @channelKeywords.
+  ///
+  /// In en, this message translates to:
+  /// **'provider account upstream quota credits priority cost trust pool failover'**
+  String get channelKeywords;
+
+  /// No description provided for @modelKeywords.
+  ///
+  /// In en, this message translates to:
+  /// **'default model rules engine agent'**
+  String get modelKeywords;
+
+  /// No description provided for @modelColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'Model'**
+  String get modelColumn;
+
+  /// No description provided for @engineColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'Engine'**
+  String get engineColumn;
+
+  /// No description provided for @rulesColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'Global rules'**
+  String get rulesColumn;
+
+  /// No description provided for @ruleFollow.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow engine'**
+  String get ruleFollow;
+
+  /// No description provided for @engineClaudePath.
+  ///
+  /// In en, this message translates to:
+  /// **'Claude Code CLI path'**
+  String get engineClaudePath;
+
+  /// No description provided for @engineFallback.
+  ///
+  /// In en, this message translates to:
+  /// **'Default for compatible models'**
+  String get engineFallback;
+
+  /// No description provided for @ruleModelDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Model default'**
+  String get ruleModelDefault;
 }
 
 class _AppLocalizationsDelegate

@@ -3962,10 +3962,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get generalSettingsClaudeCore => 'Core';
 
   @override
-  String get generalSettingsClaudeCoreDescription =>
-      'Claude Code CLI: Anthropic\'s own program, with this machine\'s sign-in and setup; pick it to use a Claude subscription. Built-in: comes with Open-BaoCode, and uses only the models added in Settings → Models. By default, the CLI where this machine has Claude Code, else the built-in core; the CLI, picked where there is none, is downloaded for you. Changes apply to new sessions.';
-
-  @override
   String get generalSettingsClaudeCoreBuiltin => 'Built-in';
 
   @override
@@ -6924,13 +6920,13 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get modelsBuiltinName => 'Claude Code (this machine\'s setup)';
+  String get modelsBuiltinName => 'Claude Code';
 
   @override
   String get modelsBuiltinDefault => 'Claude Code default';
 
   @override
-  String get modelsBuiltinBadge => 'Built-in';
+  String get modelsBuiltinBadge => 'Local';
 
   @override
   String get modelsBuiltinDescription =>
@@ -7002,7 +6998,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get modelsImportInvalidDetail =>
-      'It needs a base URL (http or https) and a protocol Open-BaoCode knows. Ask the site for a new link, or add the upstream by hand in Settings → Models.';
+      'Check the server URL and protocol, or add the provider in Settings → Channels.';
 
   @override
   String get modelsAddProvider => 'Add Upstream';
@@ -7990,8 +7986,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get modelsAuxiliaryAuto => 'Automatic';
 
   @override
-  String get modelsAuxiliaryBuiltin =>
-      'Claude Code Haiku (this machine\'s setup)';
+  String get modelsAuxiliaryBuiltin => 'Claude Code Haiku';
 
   @override
   String get settingsSectionUpdates => 'Updates';
@@ -9891,14 +9886,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSectionStash => 'Stash';
 
   @override
-  String get settingsSectionBuiltinCore => 'Built-in Core';
+  String get settingsSectionBuiltinCore => 'Engines';
 
   @override
   String get settingsBuiltinCoreKeywords =>
-      'builtin core system prompt instructions agent';
+      'builtin core codex claude code agy system prompt instructions agent global rules path';
 
   @override
-  String get builtinCoreSettingsTitle => 'Built-in Core';
+  String get builtinCoreSettingsTitle => 'Engines';
 
   @override
   String get builtinCoreSettingsDescription =>
@@ -11277,48 +11272,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get modelWelcomeTitle => 'Pick a Model to Start';
 
   @override
-  String get modelWelcomeLead =>
-      'Open-BaoCode runs your agents on a model of your choosing. Add an upstream, a service with an API key, and its models are ready to use.';
-
-  @override
-  String get modelWelcomeAnyTitle => 'Any upstream';
-
-  @override
-  String get modelWelcomeAny =>
-      'Anthropic\'s API, OpenAI\'s Chat Completions or Responses, or a service that speaks one of them, such as OpenRouter or DeepSeek.';
-
-  @override
-  String get modelWelcomeKeysTitle => 'Your keys stay with you';
-
-  @override
-  String get modelWelcomeKeys =>
-      'Keys are kept in the system keychain, and requests go from this computer straight to the upstream.';
-
-  @override
-  String get modelWelcomeSwitchTitle => 'Switch any time';
-
-  @override
-  String get modelWelcomeSwitch =>
-      'Add more upstreams whenever you like, and pick the model for each conversation under its input.';
-
-  @override
-  String get modelWelcomeStepTitle => 'Add your first upstream';
-
-  @override
   String get modelWelcomeStep =>
-      'Its address and key, then the models to use. Some services can also add theirs in one click from Settings → Models.';
+      'Enter a channel URL and select its models. API keys are stored in the system keychain.';
 
   @override
-  String get modelWelcomeReadyTitle => 'Ready to go';
+  String get modelWelcomeReadyTitle => 'Default model';
 
   @override
   String modelWelcomeReady(String model) {
-    return 'New conversations start on $model. Pick another under the input any time.';
+    return 'New conversations will use $model.';
   }
-
-  @override
-  String get modelWelcomeLater =>
-      'You can also add one later in Settings → Models.';
 
   @override
   String get modelWelcomeSkip => 'Later';
@@ -11327,8 +11290,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get modelWelcomeStart => 'Start Chatting';
 
   @override
-  String get healthNoModel =>
-      'Pick a model to start: add an upstream and its models are ready to use.';
+  String get healthNoModel => 'Add a channel in Settings to select a model.';
 
   @override
   String get modelSetUp => 'Set Up a Model';
@@ -11484,7 +11446,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sshServerCoreBuiltinHint =>
-      'Open-BaoCode\'s own core: it runs on the upstreams of Settings → Models.';
+      'Uses the providers in Settings → Channels.';
 
   @override
   String get sshServerCoreCliHint =>
@@ -13895,8 +13857,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ruleClear => 'Clear path';
 
   @override
-  String get rulePathHint =>
-      'Enter an absolute path or a path starting with ~/';
+  String get rulePathHint => 'Absolute path or ~/…';
 
   @override
   String get ruleReady => 'Ready. Reads the original file.';
@@ -13916,11 +13877,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'Cannot read the file. Check permissions and UTF-8 encoding.';
 
   @override
-  String get ruleAuto => 'Detect global rules';
+  String get ruleAuto => 'Detect rule files';
 
   @override
   String get ruleAutoHelp =>
-      'Find local Codex, Claude Code and Antigravity rules. Manual paths take precedence. Matching models receive the contents.';
+      'The selected channel can read the contents of active rules.';
 
   @override
   String get promptView => 'Current prompt and rules';
@@ -15260,12 +15221,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String claudeSettingsGuardSourceNote(String source) {
-    return 'Likely written by $source. Manage upstreams in Open-BaoCode\'s Settings → Models instead of modifying Claude Code\'s configuration file.';
+    return 'Likely written by $source. Manage upstreams in Open-BaoCode\'s Settings → Channels instead of modifying Claude Code\'s configuration file.';
   }
 
   @override
   String get claudeSettingsGuardGuidance =>
-      'Avoid modifying Claude Code\'s configuration file directly. Add and switch custom upstreams in Open-BaoCode\'s Settings → Models instead.';
+      'Avoid modifying Claude Code\'s configuration file directly. Add and switch custom upstreams in Open-BaoCode\'s Settings → Channels instead.';
 
   @override
   String get claudeSettingsGuardBackupNote =>
@@ -15350,51 +15311,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get queueRetryWarning => 'Retry (may repeat actions)';
 
   @override
-  String get engineRulesTitle => 'Agent engines and global rules';
-
-  @override
   String get engineMatch => 'Choose an engine automatically';
 
   @override
-  String get engineMatchHelp =>
-      'For local chats, choose Codex for ChatGPT and GPT on Responses when installed. Claude Code or the built-in engine handles other compatible models. Antigravity CLI accounts use agy. Manual choices take priority.';
-
-  @override
-  String get engineCli => 'Codex CLI executable';
+  String get engineCli => 'Codex CLI path';
 
   @override
   String get engineCliMissing =>
-      'Codex CLI not found. Install it or set an absolute path. Automatic selection keeps the existing engine.';
-
-  @override
-  String get engineCliHelp =>
-      'Leave blank to search PATH and common installation folders.';
+      'Codex CLI unavailable. Install it or select its executable.';
 
   @override
   String get engineAuto => 'Automatic';
 
   @override
-  String get engineModel => 'Model engine';
+  String get engineSession => 'Engine';
 
   @override
-  String get engineProvider => 'Default engine for this upstream';
-
-  @override
-  String get engineSession => 'Conversation engine';
-
-  @override
-  String get engineProfile => 'Global rules for this conversation';
+  String get engineProfile => 'Global rules';
 
   @override
   String get engineNoRules => 'Project rules only';
 
   @override
   String get engineNext =>
-      'Changes apply to the next message. The selected model receives the chosen rule file. Engine switches carry over a bounded history.';
-
-  @override
-  String get engineBusy =>
-      'Wait for this turn and its background tasks to finish before switching.';
+      'Switching engines shares recent conversation history with the new engine.';
 
   @override
   String get aboutLicense => 'License and notices';
@@ -15410,43 +15350,38 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get channelSharedHelp =>
-      'Shared chats may send their full history to any enabled channel of the same model. Use restricted mode for private work.';
+      'Shared mode can send history to any compatible channel in the group.';
 
   @override
   String get channelAutomatic => 'Group matching model IDs';
 
   @override
   String get channelAutomaticHelp =>
-      'Recognizes common vendor prefixes and dated snapshots. Verify every group below before use. Manual aliases still work when off.';
-
-  @override
-  String get channelProviderHelp =>
-      'Set defaults for this destination, then override them for individual models.';
+      'May send history to other channels with matching IDs. Review groups before use.';
 
   @override
   String get channelGroupEmpty => 'No models share a channel pool yet';
 
   @override
-  String get channelMapHelp =>
-      'Give equivalent models the same name in each provider. Leave blank to follow automatic grouping.';
+  String get channelMapHelp => 'Use the same name on equivalent channels.';
 
   @override
   String get channelTrustHelp =>
-      'Allow private conversations on this provider, including its model-specific endpoints. Verify all addresses first.';
+      'Allow private content on all endpoints of this channel.';
 
   @override
   String get channelTrustChanged =>
-      'Destination changed. Verify all endpoints and enable trust again.';
+      'Address changed. Verify the endpoints to trust again.';
 
   @override
-  String get channelTrusted => 'Trusted for restricted mode';
+  String get channelTrusted => 'Trusted channel';
 
   @override
   String get channelPreset => 'Server preset';
 
   @override
   String get channelPresetHelp =>
-      'Skip the local extension here. Project and engine instructions remain. Verify that your server preset matches the local template.';
+      'Skip local extensions. Keep project and engine instructions.';
 
   @override
   String get channelRaw => 'Raw pass-through';
@@ -15456,7 +15391,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get channelOrderHelp =>
-      'Lower priority numbers go first, then lower relative cost, then provider order. A blank cost sorts last. ✓ marks trusted channels.';
+      'Lower numbers first, then lower cost. A blank cost sorts last.';
 
   @override
   String get channelPriority => 'Channel priority';
@@ -15487,16 +15422,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get channelModelPreset => 'Model prompt handling';
 
   @override
-  String get channelTemplate => 'Shared rule file for this model';
-
-  @override
   String get channelAuto => 'Automatic failover';
 
   @override
   String get channelActual => 'Last responding channel';
 
   @override
-  String get channelLock => 'Pin one channel';
+  String get channelLock => 'Channel';
 
   @override
   String get channelPrivate => 'Restrict this conversation';
@@ -15506,7 +15438,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get channelPrivateHelp =>
-      'Only trusted channels can receive requests. If none is available, requests stop. Project restrictions apply to every chat.';
+      'Trusted channels only. Stops if none are available.';
 
   @override
   String get channelBlocked => 'No trusted channel available';
@@ -15528,12 +15460,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get channelAutomaticShort => 'Shared';
 
   @override
-  String get channelCodexHelp =>
-      'The native Codex engine uses Responses-compatible channels only.';
+  String get channelCodexHelp => 'Codex requires Responses.';
 
   @override
   String get channelBusy =>
-      'Wait for the current turn and queue to finish before changing routing.';
+      'Wait for the current turn and queue to finish before switching.';
 
   @override
   String get channelRoute => 'Channel';
@@ -15550,5 +15481,36 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get channelMixedHelp =>
-      'This pool spans several APIs. Auto uses a compatible engine for failover. Select Codex manually to use Responses channels only.';
+      'Only channels compatible with the engine are listed.';
+
+  @override
+  String get settingsChannels => 'Channels';
+
+  @override
+  String get channelKeywords =>
+      'provider account upstream quota credits priority cost trust pool failover';
+
+  @override
+  String get modelKeywords => 'default model rules engine agent';
+
+  @override
+  String get modelColumn => 'Model';
+
+  @override
+  String get engineColumn => 'Engine';
+
+  @override
+  String get rulesColumn => 'Global rules';
+
+  @override
+  String get ruleFollow => 'Follow engine';
+
+  @override
+  String get engineClaudePath => 'Claude Code CLI path';
+
+  @override
+  String get engineFallback => 'Default for compatible models';
+
+  @override
+  String get ruleModelDefault => 'Model default';
 }

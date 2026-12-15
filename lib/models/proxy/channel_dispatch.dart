@@ -1,7 +1,8 @@
 part of 'model_proxy.dart';
 
 class _ChannelFailure implements Exception {
-  const _ChannelFailure(this.status, this.message);
+  const _ChannelFailure(this.status, this.message, {this.retryable = false});
+  final bool retryable;
   final int status;
   final String message;
   @override
@@ -17,7 +18,7 @@ bool _temporary(int status, String reason) {
   }
   if (status != 400 && status != 403 && status != 409) return false;
   return RegExp(
-    r'insufficient[_ ]quota|quota[_ ](exceeded|exhausted)|out of quota|resource_exhausted|rate[_ ]limit[_ ]exceeded|usage_limit_reached|余额不足|额度(已)?用尽',
+    r'insufficient[ _-](?:quota|balance|credits?)|credit[ _-]balance[ _-](?:is[ _-])?too[ _-]low|quota[ _-](?:exceeded|exhausted)|out of (?:quota|credits?)|resource[ _-]exhausted|rate[ _-]limit[ _-](?:exceeded|error)|usage_limit_reached|余额不足|额度(?:已)?用尽',
     caseSensitive: false,
   ).hasMatch(reason);
 }
@@ -28,13 +29,13 @@ class _ChannelAttempt {
     this.ref,
     this.channel,
     this.native,
-    this.countTokens,
+    this.background,
   );
   final ChannelScope scope;
   final String ref;
   final ModelChannel channel;
   final bool native;
-  final bool countTokens;
+  final bool background;
   bool committed = false;
   int? failedStatus;
   Duration? retryAfter;
@@ -53,14 +54,14 @@ class _ChannelAttempt {
   void accept() {
     if (committed) return;
     committed = true;
-    if (!countTokens && scope.isMain(ref) && !scope.closed) {
+    if (!background && scope.isMain(ref) && !scope.closed) {
       scope.onSelected?.call(channel);
     }
   }
 
-  Never fail(int status, String reason) {
+  Never fail(int status, String reason, {bool retryable = false}) {
     failedStatus = status;
-    throw _ChannelFailure(status, reason);
+    throw _ChannelFailure(status, reason, retryable: retryable);
   }
 
   /// Wait for a real response before committing downstream headers. A gateway
@@ -234,16 +235,17 @@ extension ChannelDispatch on ModelProxy {
     HttpResponse response,
     Future<void> Function(ModelChannel channel) forward, {
     bool native = false,
-    bool countTokens = false,
+    bool background = false,
   }) async {
     final slot = ModelProxy._slot!;
     final candidates = scope.candidates(ref, responsesOnly: native);
     final now = DateTime.now();
-    _backoff.removeWhere((key, until) => !now.isBefore(until));
+    final cooldown = _cooldowns[scope] ??= <String, DateTime>{};
+    cooldown.removeWhere((key, until) => !now.isBefore(until));
     // A manual selection is allowed to probe a previously limited channel.
     final eligible = [
       for (final c in candidates)
-        if (scope.pin != null || !_backoff.containsKey(c.ref)) c,
+        if (scope.pin != null || !cooldown.containsKey(c.ref)) c,
     ];
     var status = 429;
     var message = 'All eligible channels are cooling down. Please retry later.';
@@ -255,12 +257,12 @@ extension ChannelDispatch on ModelProxy {
     }
     for (final channel in eligible) {
       if (slot.left || scope.closed) break;
-      final attempt = _ChannelAttempt(scope, ref, channel, native, countTokens);
+      final attempt = _ChannelAttempt(scope, ref, channel, native, background);
       if (!attempt.valid) continue;
       slot.attempt = attempt;
       try {
         await forward(channel);
-        if (attempt.committed) _backoff.remove(channel.ref);
+        if (!background && attempt.committed) cooldown.remove(channel.ref);
         return;
       } on Object catch (error) {
         if (attempt.committed || slot.left || scope.closed) rethrow;
@@ -276,9 +278,12 @@ extension ChannelDispatch on ModelProxy {
           rethrow;
         }
         response.headers.removeAll('x-should-retry');
-        if (!_temporary(status, message)) break;
-        if (!countTokens) {
-          _backoff[channel.ref] = DateTime.now().add(
+        if (!(error is _ChannelFailure && error.retryable) &&
+            !_temporary(status, message)) {
+          break;
+        }
+        if (!background) {
+          cooldown[channel.ref] = DateTime.now().add(
             attempt.retryAfter ?? Duration(seconds: status == 429 ? 30 : 5),
           );
         }
@@ -333,11 +338,20 @@ Future<String> _failureBody(HttpClientResponse answer) async {
   final attempt = ModelProxy._slot?.attempt;
   if (attempt == null) return utf8.decodeStream(answer);
   final bytes = BytesBuilder(copy: false);
-  await for (final chunk in ModelProxy._whileClient(
-    answer,
-  ).timeout(attempt.scope.firstResponseTimeout)) {
-    bytes.add(chunk);
-    if (bytes.length >= 65536) break;
+  final input = StreamIterator(ModelProxy._whileClient(answer));
+  final elapsed = Stopwatch()..start();
+  try {
+    // A per-chunk timeout alone never expires on a trickling error body.
+    while (bytes.length < 65536) {
+      final wait = attempt.scope.firstResponseTimeout - elapsed.elapsed;
+      if (wait <= Duration.zero) {
+        throw TimeoutException('Incomplete error response');
+      }
+      if (!await input.moveNext().timeout(wait)) break;
+      bytes.add(input.current);
+    }
+  } finally {
+    await input.cancel();
   }
   return utf8.decode(bytes.takeBytes(), allowMalformed: true);
 }
@@ -351,5 +365,5 @@ void _retryableAnswer(int status, Object? body) {
     return;
   }
   final message = body is String ? body : jsonEncode(body);
-  attempt.fail(status, upstreamErrorMessage(status, message));
+  attempt.fail(status, upstreamErrorMessage(status, message), retryable: true);
 }

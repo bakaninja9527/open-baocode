@@ -62,8 +62,12 @@ class _PromptInspectorDialogState extends State<PromptInspectorDialog> {
           ? '${l.engineAuto} · ${route.effectiveEngine.label}'
           : e.label;
       String rules(String profile) => switch (profile) {
-        'auto' => l.engineAuto,
+        'auto' => l.ruleModelDefault,
         'none' => l.engineNoRules,
+        'GPT' => ModelEngine.codex.label,
+        'Claude' => ModelEngine.claude.label,
+        'Gemini' => ModelEngine.agy.label,
+        'builtin' => ModelEngine.builtin.label,
         _ => profile,
       };
       void pick({ModelEngine? engine, String? profile}) {
@@ -83,51 +87,53 @@ class _PromptInspectorDialogState extends State<PromptInspectorDialog> {
                 spacing: 20,
                 runSpacing: 8,
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(l.engineSession, style: style),
-                      const SizedBox(height: 4),
-                      SettingsDropdown(
-                        current: label(route.engineChoice),
-                        semanticLabel: l.engineSession,
-                        entries: () => [
-                          for (final e in route.availableEngines)
-                            IdeMenuAction(
-                              label(e),
-                              checked: route.engineChoice == e,
-                              onSelected: () => pick(engine: e),
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(l.engineProfile, style: style),
-                      const SizedBox(height: 4),
-                      SettingsDropdown(
-                        current: rules(route.rulesChoice),
-                        semanticLabel: l.engineProfile,
-                        entries: () => [
-                          for (final p in SelectsEngine.profiles)
-                            IdeMenuAction(
-                              rules(p),
-                              checked: route.rulesChoice == p,
-                              onSelected: () => pick(profile: p),
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
+                  if (route.availableEngines.length > 2)
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(l.engineSession, style: style),
+                        const SizedBox(height: 4),
+                        SettingsDropdown(
+                          current: label(route.engineChoice),
+                          semanticLabel: l.engineSession,
+                          entries: () => [
+                            for (final e in route.availableEngines)
+                              IdeMenuAction(
+                                label(e),
+                                checked: route.engineChoice == e,
+                                onSelected: () => pick(engine: e),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  if (route.channels.extensionEnabled)
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(l.engineProfile, style: style),
+                        const SizedBox(height: 4),
+                        SettingsDropdown(
+                          current: rules(route.rulesChoice),
+                          semanticLabel: l.engineProfile,
+                          entries: () => [
+                            for (final p in SelectsEngine.profiles)
+                              IdeMenuAction(
+                                rules(p),
+                                checked: route.rulesChoice == p,
+                                onSelected: () => pick(profile: p),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
                 ],
               ),
-            const SizedBox(height: 8),
-            Text(
-              route.canSelectEngine ? l.engineNext : l.engineBusy,
-              style: style,
-            ),
+            if (route.canSelectEngine && route.availableEngines.length > 2)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(l.engineNext, style: style),
+              ),
             if (route.codexUnavailable) Text(l.engineCliMissing, style: style),
             ChannelControls(
               channels: route.channels,

@@ -103,7 +103,7 @@ void main() {
           isA<ClaudeUnavailable>().having(
             (error) => error.message,
             'message',
-            allOf(contains('Settings → Models'), contains('CLI')),
+            allOf(contains('Settings → Channels'), contains('CLI')),
           ),
         ),
       );

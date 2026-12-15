@@ -162,7 +162,10 @@ class _ChannelControlsState extends State<ChannelControls> {
                       ),
                       for (final channel in channels)
                         IdeMenuAction(
-                          '${channel.trusted ? '✓ ' : ''}${name(channel)}',
+                          name(channel),
+                          icon: channel.trusted
+                              ? const Icon(Icons.shield_outlined, size: 14)
+                              : null,
                           checked: pin == channel.ref,
                           onSelected: () =>
                               _save(() => c.setChannel(channel.ref)),
@@ -179,7 +182,6 @@ class _ChannelControlsState extends State<ChannelControls> {
           label: l.channelExtension,
           enabled: editable,
           value: c.extensionEnabled,
-          description: l.channelPresetHelp,
           onChanged: (v) => _save(() => c.setExtension(v)),
         ),
         if (last != null)

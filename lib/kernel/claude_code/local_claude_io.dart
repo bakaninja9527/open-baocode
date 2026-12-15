@@ -45,7 +45,7 @@ abstract final class LocalClaude {
           ? '$home${path.substring(1)}'
           : path,
       undo:
-          'Correct it in Settings → General → Claude Code, or clear it to '
+          'Correct it in Settings → Engines → Claude Code, or clear it to '
           'run the installed one.',
     );
   }

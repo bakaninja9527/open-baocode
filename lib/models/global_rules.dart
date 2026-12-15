@@ -133,24 +133,6 @@ class GlobalRules {
     };
   }
 
-  static String select(
-    Map<String, String> paths,
-    ModelProvider? provider,
-    ProviderModel? model, {
-    String? builtin,
-  }) {
-    if (paths.isEmpty || kIsWeb) return '';
-    final name = model?.id ?? builtin ?? 'default';
-    final group = family(
-      name,
-      model == null ? null : provider?.protocolOf(model),
-    );
-    return paths[modelRef(provider?.id ?? 'builtin', name)] ??
-        paths['provider:${provider?.id ?? 'builtin'}'] ??
-        paths[group] ??
-        '';
-  }
-
   static String stamp(String path) {
     if (path.isEmpty) return '';
     final resolved = expand(path);
@@ -193,10 +175,17 @@ class GlobalRules {
     }
   }
 
-  static List<String> get excludes {
-    final env = Platform.environment;
+  static List<String> get excludes => excludesFor(Platform.environment);
+
+  // The desktop launched by Finder and the user's login shell can have
+  // different homes and CLI config directories. Exclude the files that the
+  // actual process can see, without touching the files on disk.
+  static List<String> excludesFor(Map<String, String> env) {
+    final home = AppPaths.home(env);
     final dirs = <String>{
-      p.dirname(expand(claude)),
+      if (p.isAbsolute(home)) p.join(home, '.claude'),
+      for (final path in candidates('Claude', env: env))
+        if (p.isAbsolute(path)) p.dirname(path),
       for (final key in ['CLAUDE_CONFIG_DIR', 'BAOCODE_CLAUDE_DATA_PATH'])
         if (env[key] case final String dir when p.isAbsolute(dir)) dir,
     };

@@ -106,7 +106,15 @@ class DartCoreTransport implements ClaudeCodeTransport, LocalPromptTransport {
       // Only the app's servers then, as the CLI's --strict-mcp-config.
       strictMcpConfig: launch.tools != null && !launch.userServers,
       systemPrompt: launch.ownPrompt ? instructions ?? '' : null,
-      coreSystemPrompt: customPrompt?.coreOverride,
+      coreSystemPrompt: switch (launch.channelScope) {
+        final scope? when customPrompt?.coreOverride != null =>
+          scope.prepareCore(
+            defaultCoreSystemPrompt(),
+            customPrompt?.coreOverride,
+          ),
+        null => customPrompt?.coreOverride,
+        _ => null,
+      },
       appendSystemPrompt: launch.ownPrompt ? null : appendedParts.join('\n\n'),
       environment: environment,
       // The machine's own certificates, as the app's requests trust them:

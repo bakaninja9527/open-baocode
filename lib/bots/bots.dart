@@ -1423,7 +1423,13 @@ class Bots extends ChangeNotifier implements ClaudeSdkGate, SessionToolsBots {
     final gone = {..._statuses.keys};
     final events = <BotEvent>[];
     for (final thread in workspace.threads) {
-      if (thread.archived || isBotThread(thread)) continue;
+      // Bot timelines, event journals and phone alerts belong to the
+      // shared pool. Never write even a private project's title there.
+      if (thread.archived ||
+          isBotThread(thread) ||
+          workspace.isRestricted(thread)) {
+        continue;
+      }
       if (!workspace.listsInSidebar(thread)) continue;
       gone.remove(thread);
       final now = thread.status;
@@ -1696,7 +1702,9 @@ class Bots extends ChangeNotifier implements ClaudeSdkGate, SessionToolsBots {
     final events = <BotEvent>[];
     DateTime? next;
     for (final MapEntry(key: thread, value: since) in _runningSince.entries) {
-      if (_toldRunning.contains(thread)) continue;
+      if (_toldRunning.contains(thread) || workspace.isRestricted(thread)) {
+        continue;
+      }
       final due = since.add(longRun);
       if (!due.isAfter(now)) {
         _toldRunning.add(thread);
@@ -1820,7 +1828,13 @@ class Bots extends ChangeNotifier implements ClaudeSdkGate, SessionToolsBots {
         busy = true;
         continue;
       }
-      final events = pacer?.take(now) ?? const <BotEvent>[];
+      // An event can sit in the pacing queue while its session is locked.
+      final events = [
+        for (final event in pacer?.take(now) ?? const <BotEvent>[])
+          if (SessionTools.threadOf(workspace, event.chat) case final source?
+              when !workspace.isRestricted(source))
+            event,
+      ];
       final due = [
         for (final later in waiting)
           if (!later.at.isAfter(now)) later,

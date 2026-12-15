@@ -35,26 +35,29 @@ void main() {
   File file(String name, String text) => File('${dir.path}/$name')
     ..createSync(recursive: true)
     ..writeAsStringSync(text);
-  test('model > provider > family, clearing restores inheritance', () async {
-    String selected(int i) =>
-        GlobalRules.select(store.globalRules, gateway, gateway.models[i]);
-    expect(selected(0), isEmpty);
-    await store.setGlobalRule('GPT', '~/a.md');
-    await store.setGlobalRule('Claude', '~/b.md');
-    await store.setGlobalRule('Gemini', '~/c.md');
-    expect(
-      [selected(0), selected(1), selected(2)],
-      ['~/a.md', '~/b.md', '~/c.md'],
-    );
+  test('per-model overrides take precedence over old provider defaults, then inherit the actual engine', () async {
+    await store.setAutoRules(false);
+    const gpt = '@mix/gpt-5';
+    const other = '@mix/gemini-4';
+    String path(String ref) => store.profilePath(store.planFor(ref).profile);
+    expect(path(gpt), isEmpty);
+    await store.setGlobalRule('GPT', '~/gpt.md');
+    await store.setGlobalRule('Claude', '~/cli.md');
+    await store.setGlobalRule('builtin', '~/built-in.md');
+    await store.setGlobalRule('Gemini', '~/gemini.md');
+    // This provider only speaks Chat Completions. Its GPT alias cannot run
+    // on native Codex, so its files follow the actual fallback engine.
+    final inherited = path(gpt);
+    expect(inherited, anyOf('~/cli.md', '~/built-in.md'));
+    expect(path(other), inherited);
     await store.setGlobalRule('provider:mix', '~/provider.md');
-    await store.setGlobalRule('@mix/gpt-5', '~/specific.md');
-    expect(selected(0), '~/specific.md');
-    expect(selected(1), '~/provider.md');
-    await store.setGlobalRule('@mix/gpt-5', '');
-    expect(selected(0), '~/provider.md');
+    await store.setGlobalRule(gpt, '~/specific.md');
+    expect(path(gpt), '~/specific.md');
+    expect(path(other), '~/provider.md');
+    await store.setGlobalRule(gpt, '');
+    expect(path(gpt), '~/provider.md');
     await store.setGlobalRule('provider:mix', '');
-    expect(selected(0), '~/a.md');
-    expect(GlobalRules.select(store.globalRules, null, null), '~/b.md');
+    expect(path(gpt), inherited);
   });
   test(
     'read original on demand, append project text, handle missing and empty',
@@ -104,6 +107,10 @@ void main() {
       final b = file('b.md', 'SECOND_MARKER');
       await store.setGlobalRule('GPT', a.path);
       await store.setGlobalRule('Gemini', b.path);
+      // These models use the same agent. Explicitly opt into distinct
+      // profiles instead of the engine's default for this override test.
+      await store.setModelChoice('@mix/gpt-5', rules: 'GPT');
+      await store.setModelChoice('@mix/gemini-4', rules: 'Gemini');
       final h = fixture.start(store, {'model': '@mix/gpt-5'});
       addTearDown(h.kernel.dispose);
       Future<void> turn(int i) async {

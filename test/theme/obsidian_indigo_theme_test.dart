@@ -34,7 +34,7 @@ import 'package:baocode/l10n/app_localizations_zh.dart';
 import 'package:baocode/models/model_providers.dart';
 import 'package:baocode/settings/pages/appearance_page.dart';
 import 'package:baocode/settings/pages/model_dialogs.dart';
-import 'package:baocode/settings/pages/models_page.dart';
+import 'package:baocode/settings/pages/channels_page.dart';
 import 'package:baocode/settings/pages/settings_dropdown.dart';
 import 'package:baocode/settings/pages/settings_widgets.dart';
 import 'package:baocode/settings/settings_dialog.dart';
@@ -497,7 +497,7 @@ void main() {
   );
 
   testWidgets(
-    'SettingsDialog switches sections and ModelsSettingsPage adds providers '
+    'SettingsDialog switches sections and ChannelsSettingsPage adds providers '
     'cleanly under Obsidian Indigo',
     (tester) async {
       final previous = WorkbenchThemeService.instance;
@@ -525,7 +525,7 @@ void main() {
                 themes: themes,
                 changes: themes,
               ),
-              SettingsSection.models => ModelsSettingsPage(
+              SettingsSection.channels => ChannelsSettingsPage(
                 providers: providers,
               ),
               _ => Center(child: Text(section.name)),
@@ -535,10 +535,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Switch to Models section via the optical nav item.
-      await tester.tap(find.text('模型'));
+      // Switch to Channels via the optical navigation item.
+      await tester.tap(find.text('渠道'));
       await tester.pumpAndSettle();
-      expect(find.byType(ModelsSettingsPage), findsOneWidget);
+      expect(find.byType(ChannelsSettingsPage), findsOneWidget);
 
       // Click Add Provider button and verify provider detail page opens.
       final l10n = AppLocalizationsZh();

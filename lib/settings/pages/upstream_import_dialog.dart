@@ -15,7 +15,7 @@ import '../../models/upstream_import.dart';
 import '../../theme/codicons.dart';
 import '../../theme/workbench_theme.dart' show themeColors;
 import 'model_dialogs.dart';
-import 'models_page.dart';
+import 'channels_page.dart';
 
 /// Asks whether to add the upstream a site handed over ([UpstreamImport]):
 /// the host, editable name, destination endpoint, protocol
@@ -244,7 +244,9 @@ class _ImportDialogState extends State<_ImportDialog> {
               ),
               field(
                 l10n.modelsImportProtocol,
-                text(ModelsSettingsPage.protocolName(context, import.protocol)),
+                text(
+                  ChannelsSettingsPage.protocolName(context, import.protocol),
+                ),
               ),
               field(l10n.modelsImportUrl, text(import.baseUrl)),
               field(

@@ -159,7 +159,7 @@ void main() {
   });
 
   testWidgets(
-    'Built-in Core menu item is always shown and searchable regardless of active core',
+    'Engines menu item is always shown and searchable regardless of active core',
     (tester) async {
       tester.view.physicalSize = const Size(1000, 700);
       tester.view.devicePixelRatio = 1;
@@ -176,13 +176,13 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Built-in Core'), findsOneWidget);
+      expect(find.text('Engines'), findsOneWidget);
 
       await tester.enterText(find.byType(TextField), 'prompt');
       await tester.pump();
-      expect(find.text('Built-in Core'), findsOneWidget);
+      expect(find.text('Engines'), findsOneWidget);
 
-      await tester.tap(find.text('Built-in Core'));
+      await tester.tap(find.text('Engines'));
       await tester.pumpAndSettle();
       expect(find.text('page builtinCore'), findsOneWidget);
     },

@@ -6,7 +6,7 @@ import 'package:baocode/models/model_providers.dart';
 import 'package:baocode/models/secret_store.dart';
 import 'package:baocode/models/upstream.dart';
 import 'package:baocode/models/upstream_import.dart';
-import 'package:baocode/settings/pages/models_page.dart';
+import 'package:baocode/settings/pages/channels_page.dart';
 import 'package:baocode/settings/pages/upstream_import_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -50,7 +50,7 @@ void main() {
                   context,
                   UpstreamImport.parse(link)!,
                   providers: providers,
-                    list: (provider, key) async {
+                  list: (provider, key) async {
                     listedWith.add(key);
                     if (unlisted) throw const HttpException('404');
                     return const [
@@ -123,7 +123,10 @@ void main() {
       );
       await tester.tap(find.text('go'));
       await tester.pumpAndSettle();
-      expect(find.text('Import an upstream from api.alpha.example.com'), findsOneWidget);
+      expect(
+        find.text('Import an upstream from api.alpha.example.com'),
+        findsOneWidget,
+      );
       expect(find.text('Officially listed'), findsNothing);
       expect(find.text('https://api.alpha.example.com'), findsOneWidget);
       expect(find.text('sk-alp…7890'), findsOneWidget);
@@ -293,7 +296,7 @@ void main() {
     });
   });
 
-  testWidgets('an upstream imported opens on Settings → Models', (
+  testWidgets('an upstream imported opens on Settings → Channels', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1000, 1400);
@@ -306,16 +309,10 @@ void main() {
         baseUrl: 'https://gw.example.com',
       ),
     );
-    ModelsSettingsPage.reveal.value = 'gw';
-    await tester.pumpWidget(
-      _app(
-        ModelsSettingsPage(
-          providers: providers,
-        ),
-      ),
-    );
+    ChannelsSettingsPage.reveal.value = 'gw';
+    await tester.pumpWidget(_app(ChannelsSettingsPage(providers: providers)));
     await tester.pump();
     expect(find.text('Connection'), findsOneWidget);
-    expect(ModelsSettingsPage.reveal.value, isNull);
+    expect(ChannelsSettingsPage.reveal.value, isNull);
   });
 }

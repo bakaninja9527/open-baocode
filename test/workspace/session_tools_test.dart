@@ -369,6 +369,82 @@ void main() {
     },
   );
 
+  test('delegated and main logical models share file overrides, preset skips only that attempt', () async {
+    final overrides = HttpOverrides.current;
+    HttpOverrides.global = null;
+    addTearDown(() async {
+      await stopModelProxy();
+      HttpOverrides.global = overrides;
+    });
+    final server = await withNative();
+    final providers = ModelProviders.current;
+    const ref = '@relay/gpt-6.3-astra';
+    const backup = '@other/gpt-6.3-astra-20261201';
+    await providers.save(
+      const ModelProvider(
+        id: 'other',
+        name: 'Other',
+        protocol: ProviderProtocol.openaiResponses,
+        baseUrl: 'https://other.invalid',
+        models: [ProviderModel(id: 'gpt-6.3-astra-20261201')],
+      ),
+    );
+    await providers.setGroupAutomatically(true);
+    await providers.setChannelRule(
+      'provider:other',
+      const ChannelRule(preset: true),
+    );
+    final file = File(p.join(app, 'custom.md'))
+      ..writeAsStringSync('CHILD_CUSTOM');
+    final plan = providers.planFor(ref);
+    await providers.setModelChoice(plan.key, rules: file.path);
+    final boss = await lead(permission: 'default');
+    server.onTurn = (s) {
+      s.text('review sent');
+      s.complete();
+    };
+    final answer = await call('session_new', {
+      'text': 'review the changes',
+      'model': ref,
+    }, from: boss.id);
+    expect(answer, startsWith('Started:'));
+    final child = started(answer);
+    await until(() => fromAgents(boss).isNotEmpty);
+    final launch = launches.firstWhere((l) => l.codex != null);
+    expect(child.session.routing!.effectiveEngine, ModelEngine.codex);
+    expect(launch.instructions ?? '', isNot(contains('CHILD_CUSTOM')));
+    final scope = launch.channelScope!;
+    final channels = scope.candidates(ref, responsesOnly: true);
+    expect(channels.map((c) => c.ref), [ref, backup]);
+    String instructions(int i) =>
+        scope.body(
+              {'instructions': 'PROJECT'},
+              channels[i],
+              responses: true,
+            )['instructions']!
+            as String;
+    expect(
+      instructions(0),
+      allOf(
+        contains('CHILD_CUSTOM'),
+        contains('PROJECT'),
+        isNot(contains('GPT_ONLY')),
+      ),
+    );
+    expect(instructions(1), 'PROJECT');
+    expect(instructions(0), contains('CHILD_CUSTOM'));
+    expect(providers.planFor(backup).profile, file.path);
+    expect(boss.session.routing!.effectiveEngine, ModelEngine.claude);
+    child.session.channels!.setChannel(backup);
+    final refused = await call('session_send', {
+      'session': child.id,
+      'model': '@relay/claude-opus',
+      'text': 'switch the channel',
+    }, from: boss.id);
+    expect(refused, contains('pinned'));
+    expect(child.session.channels!.pinnedChannel, backup);
+  });
+
   for (final fail in [false, true]) {
     test(
       'Claude coordinator receives native Codex child report (failure=$fail)',

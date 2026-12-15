@@ -121,6 +121,12 @@ extension NativeResponses on ModelProxy {
     // Custom app-server providers may omit the chosen tier or fall back
     // to a built-in effort. The user's explicit model settings still apply.
     final body = requestBody;
+    // app-server can generate a different key after a restart. The
+    // authenticated conversation id controls cache and account affinity.
+    if (provider.protocol == ProviderProtocol.codex ||
+        body.containsKey('prompt_cache_key')) {
+      body['prompt_cache_key'] = promptCacheKeyOf(session);
+    }
     body.remove('service_tier');
     if (target.fast) body['service_tier'] = 'priority';
     if (target.effort case final effort?) {
@@ -166,6 +172,7 @@ extension NativeResponses on ModelProxy {
           session,
           session,
           meter,
+          native: true,
         );
         if (stream == null) return;
         lines = stream;
@@ -203,6 +210,7 @@ extension NativeResponses on ModelProxy {
           final message = upstreamErrorMessage(upstream.statusCode, detail);
           meter?.fail(message);
           _onError?.call(provider.id, message);
+          _retryableAnswer(upstream.statusCode, detail);
           return await ModelProxy._fail(response, upstream.statusCode, message);
         }
         _onError?.call(provider.id, null);

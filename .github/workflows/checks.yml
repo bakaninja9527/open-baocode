@@ -36,6 +36,12 @@ jobs:
           export OPEN_BAOCODE_CODEX_SMOKE="$RUNNER_TEMP/codex/node_modules/.bin/codex"
           "$OPEN_BAOCODE_CODEX_SMOKE" --version
           flutter test --no-pub test/kernel/native_codex_{cli,session}_test.dart test/models/engine_route_test.dart
+      - name: Test simultaneous workspace windows and child agents against local fixture channels
+        run: |
+          npm install --prefix "$RUNNER_TEMP/claude" --ignore-scripts --no-audit --no-fund @anthropic-ai/claude-code-linux-x64@2.1.331
+          export OPEN_BAOCODE_CLAUDE_SMOKE="$RUNNER_TEMP/claude/node_modules/@anthropic-ai/claude-code-linux-x64/claude"
+          test -x "$OPEN_BAOCODE_CLAUDE_SMOKE"
+          flutter test --no-pub test/kernel/parallel_sessions_test.dart
       - name: Run core regression tests
         run: |
           flutter test --no-pub \
@@ -50,14 +56,17 @@ jobs:
             test/kernel/{agy_context,claude_core_setting}_test.dart test/kernel_test.dart \
             test/link/chat_codec_test.dart test/workspace/session_tools_test.dart \
             test/usage/{agy_usage_meter,claude_usage_meter,usage_calls_list,usage_prices,usage_pricing_rules}_test.dart \
-            test/models/{channel_routing,channel_session}_test.dart test/workspace/channel_preferences_test.dart \
+            test/models/{channel_routing,channel_session,model_plan}_test.dart test/workspace/channel_preferences_test.dart \
+            test/kernel/channel_core_test.dart test/bots/bots_test.dart \
             test/models/proxy/model_proxy_test.dart \
             test/models/proxy/translate/responses_{request,response}_test.dart
       - name: Check settings, model switching, desktop integration and translations
         run: |
           flutter test --no-pub \
             test/kernel/agy_transport_test.dart test/chat/{retry_turn,limit_reset_panel,kernel_switch_shot}_test.dart \
-            test/settings/models_page_test.dart test/l10n_test.dart test/window/{code_args,app_windows}_test.dart \
+            test/settings/{models_page,model_plan_page,builtin_core_page}_test.dart test/l10n_test.dart test/window/{code_args,app_windows}_test.dart \
+            test/theme/{code_font,ui_zoom}_test.dart test/chat/chat_width_test.dart test/keybindings/keybindings_page_test.dart \
+            test/models/model_welcome_test.dart test/workspace/window_zoom_test.dart \
             test/models/{kernel_models,models,upstream_import}_test.dart \
             test/bash_exe/bao_bash_test.dart test/link/{link_host,virtual_display_manager}_test.dart test/settings/mobile_page_test.dart \
             test/platform/child_process_registry_test.dart \

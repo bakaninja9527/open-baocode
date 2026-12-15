@@ -4,9 +4,9 @@ Open-BaoCode can start the [Codex app-server](https://developers.openai.com/code
 
 ## Set up
 
-1. Install the [Codex CLI](https://developers.openai.com/codex/cli/) separately. The integration tests exercise `@openai/codex@0.174.0`. In Settings → Models → Agent engines and global rules, check the detected executable. An explicit path can point to `codex.exe`, an npm `codex.cmd` or a macOS/Linux executable.
-2. Configure the upstream in Open-BaoCode. Sign in to ChatGPT here or configure a compatible Responses provider. The native process connects through a temporary loopback connection limited to one provider and model. It uses the app's account selection, extra-credit preference, quota cooldowns and usage ledger. The app does not import a Codex login or copy global rule files.
-3. Review automatic rule detection before sending a message. Selected model providers receive the relevant instructions. The app uses a separate Codex state directory. It reads the chosen global rules from their original paths and leaves discovery of project `AGENTS.md` files to Codex. Personal CLI plugins and settings are not automatically synchronized.
+1. Install the [Codex CLI](https://developers.openai.com/codex/cli/) separately. The integration tests exercise `@openai/codex@0.174.0`. In Settings → Engines, check the detected executable. An explicit path can point to `codex.exe`, an npm `codex.cmd` or a macOS/Linux executable.
+2. Open Settings → Channels. Sign in to ChatGPT here or configure a compatible Responses provider. The native process connects through a temporary loopback connection limited to the selected logical model and its compatible destinations. It uses the app's account selection, extra-credit preference, quota cooldowns and usage ledger. The app does not import a Codex login or copy global rule files.
+3. Review automatic rule detection before sending a message. Selected model providers receive the relevant instructions. Each app-server process uses a private runtime directory, removed when it exits. It reads the chosen global rules from their original paths and leaves discovery of project `AGENTS.md` files to Codex. Personal CLI plugins and settings are not automatically synchronized.
 4. Use the document button in the conversation header to view local instructions or change the engine and rule profile for that conversation. Switch when idle. Changes apply on the next message. The prompt view cannot reveal extra instructions managed by a CLI or provider.
 
 ## Routing
@@ -18,20 +18,30 @@ Open-BaoCode can start the [Codex app-server](https://developers.openai.com/code
 | Antigravity CLI account | Use the official agy ACP transport. Legacy Antigravity API configurations retain their original engine. |
 | Remote SSH and restricted bot sessions | Keep the existing remote or bot engine. Local personal rules are not forwarded to a remote project. |
 
-An explicit conversation choice precedes the model override and the provider default. Incompatible engines are omitted. Model and provider overrides are set at the bottom of each provider's settings. Global rule detection has its own switch. A profile can use a model-specific path, the upstream path, a family path or automatic discovery. Project-only mode skips the desktop's global rules. Context handoff uses a bounded excerpt of visible history. Reopening a released process starts a fresh native thread with this history. Private reasoning, temporary access tokens and CLI-internal state are not handed to another agent.
+Choose an engine in Settings → Models. Its rule file comes from Settings → Engines unless you select a different file in the model row. Choose **Follow engine** to clear that override. Previous per-model and provider overrides remain available on upgrade. If several old entries match one grouped model, check its row and choose a single value for the group. Conversation settings take precedence. Project-only mode skips the model's global file.
+
+Only channels compatible with that engine participate in [failover](channel-routing.md). An endpoint marked as supplying a preset skips the local extension for that attempt. The next raw attempt restores the file. The project and required tool instructions remain in force. Context handoff between engines uses a bounded excerpt of visible history. A released Codex process starts a fresh thread with this history. Internal reasoning and CLI state are not handed to another agent.
 
 ## Delegate a task
 
 Enable session tools in the desktop settings. Ask the main agent to delegate a specific task, for example, “Use a Claude Code child to review the changes and report failures. Keep the implementation in the current Codex session.” Each child appears as a conversation, with its own model, engine, rule controls and approvals. The parent can receive the finished answer, an error or a request for user input.
 
-`session_models` lists compatible engine names. `session_new` and `session_send` accept a model id, optional `engine` (`auto`, `codex`, `claude`, `builtin`, `agy`) and `rules` (`auto`, `GPT`, `Claude`, `Gemini`, `none`). The tools check profile changes through the desktop approval path and accept no arbitrary file paths. When handing off across engines, use these workspace tools. Model-native child processes outside the workspace have their own lifecycles. Inspect interrupted work before retrying it. Some actions may already have completed.
+`session_models` lists compatible engine names. `session_new` and `session_send` accept a model id, optional `engine` (`auto`, `codex`, `claude`, `builtin`, `agy`) and `rules` (`auto`, `GPT`, `Claude`, `Gemini`, `builtin`, `none`). The tools check profile changes through the desktop approval path and accept no arbitrary file paths. When handing off across engines, use these workspace tools. Model-native child processes outside the workspace have their own lifecycles. Inspect interrupted work before retrying it. Some actions may already have completed.
 
 ## Verify locally
 
 Run `flutter pub get`. Set `OPEN_BAOCODE_CODEX_SMOKE` to the absolute path of the Codex executable and run the following command from the repository root.
 
 ```sh
-flutter test --no-pub test/kernel/native_codex_cli_test.dart test/kernel/native_codex_session_test.dart test/workspace/session_tools_test.dart test/models/engine_route_test.dart
+flutter test --no-pub test/kernel/native_codex_cli_test.dart test/kernel/native_codex_session_test.dart test/workspace/session_tools_test.dart test/models/engine_route_test.dart test/models/model_plan_test.dart
 ```
 
 The CLI test creates an isolated temporary home, project instructions and a local Responses server. The server asks for a synthetic child result and checks the follow-up request. It needs no account or paid model calls. The workspace tests exercise handoffs and failures with deterministic transport fixtures.
+
+Set `OPEN_BAOCODE_CLAUDE_SMOKE` to an absolute Claude Code CLI path to exercise the concurrent CLI test. The CI version is 2.1.331.
+
+```sh
+flutter test --no-pub test/kernel/{parallel_sessions,channel_core}_test.dart test/models/{channel_routing,channel_session,codex}_test.dart
+```
+
+These tests use synthetic settings, rules, accounts and loopback HTTP servers. They cover two agent windows in one project, model changes, independent worker reports, retries, private routing, preset handling, and coexisting account selections. They do not measure live provider billing.

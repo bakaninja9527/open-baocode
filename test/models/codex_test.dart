@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:baocode/models/channel_routing.dart';
 import 'package:baocode/models/codex/codex_accounts_io.dart';
 import 'package:baocode/models/codex/codex_api.dart';
 import 'package:baocode/models/codex/codex_balancer.dart';
@@ -1867,6 +1868,110 @@ void main() {
           client.close(force: true);
         }
       }
+
+      test('two native windows keep independent accounts and prompts while requests overlap', () async {
+        await providers.save(
+          provider().copyWith(balance: AccountBalance.roundRobin),
+        );
+        const path = '/backend-api/codex/responses';
+        final simultaneous = Completer<void>();
+        openai.delayedReply = (url, headers, body) async {
+          if (url == '/oauth/token') {
+            return tokens('access-${form(body)['refresh_token']}');
+          }
+          if (!simultaneous.isCompleted) {
+            if (openai.to(path).length >= 2) simultaneous.complete();
+            await simultaneous.future.timeout(const Duration(seconds: 5));
+          }
+          return (200, const {'content-type': 'text/event-stream'}, _stream);
+        };
+        final scopes = {
+          for (final name in ['left', 'right'])
+            name: ChannelScope(
+              origin: '@cx/gpt-5',
+              catalog: () => providers.channels,
+              restricted: () => false,
+              template: 'rules-$name',
+            ),
+        };
+        final endpoints = {
+          for (final key in scopes.keys)
+            key: await proxy.openCodexEndpoint(
+              (
+                providerId: 'cx',
+                modelId: 'gpt-5',
+                effort: 'high',
+                fast: key == 'left',
+              ),
+              key,
+              scope: scopes[key],
+            ),
+        };
+        addTearDown(() {
+          for (final scope in scopes.values) {
+            scope.close();
+          }
+        });
+        Future<int> send(String name) async {
+          final client = HttpClient()..findProxy = (_) => 'DIRECT';
+          try {
+            final e = endpoints[name]!;
+            final req = await client.postUrl(
+              Uri.parse('${e.baseUrl}/responses'),
+            );
+            req.headers
+              ..contentType = ContentType.json
+              ..set('authorization', 'Bearer ${e.token}');
+            req.write(
+              jsonEncode({
+                'model': 'gpt-5',
+                'stream': true,
+                'input': 'private-$name',
+                'prompt_cache_key': 'same-client-value',
+                'metadata': {
+                  'user_id': jsonEncode({'session_id': 'same-metadata'}),
+                },
+              }),
+            );
+            final answer = await req.close();
+            await answer.drain<void>();
+            return answer.statusCode;
+          } finally {
+            client.close(force: true);
+          }
+        }
+
+        for (final order in [
+          ['left', 'right'],
+          ['right', 'left'],
+        ]) {
+          expect(await Future.wait(order.map(send)), [200, 200]);
+        }
+        scopes['left']!.close();
+        expect(await send('left'), 401);
+        expect(await send('right'), 200);
+        expect(openai.to(path), hasLength(5));
+        final owners = <String, String>{};
+        for (final call in openai.to(path)) {
+          final body = jsonDecode(call.body) as Map;
+          final name = body['input'] == 'private-left' ? 'left' : 'right';
+          final workspace = call.headers['chatgpt-account-id']!;
+          expect(workspace, owners.putIfAbsent(name, () => workspace));
+          expect(
+            call.headers['authorization'],
+            'Bearer access-refresh-${workspace.split('-').last}',
+          );
+          expect(call.headers['session-id'], promptCacheKeyOf(name));
+          expect(body['prompt_cache_key'], promptCacheKeyOf(name));
+          expect(body['instructions'], 'rules-$name');
+          expect(body['service_tier'], name == 'left' ? 'priority' : null);
+        }
+        expect(owners.values.toSet(), {'ws-a', 'ws-b'});
+        expect(
+          accounts.accountFor(provider(), session: 'right')!.accountId,
+          owners['right'],
+        );
+      });
 
       test('native Responses honors the opt-in and a real 429 even with a funded plan', () async {
         const path = '/backend-api/codex/responses';

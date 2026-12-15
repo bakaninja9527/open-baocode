@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:baocode/chat/panels/current_prompt.dart';
 import 'package:baocode/models/global_rules.dart';
+import 'package:baocode/models/engine_route.dart';
 import 'package:baocode/models/model_providers.dart';
 import 'package:baocode/models/model_provider.dart';
 
@@ -51,24 +52,28 @@ void main() {
     },
   );
   test('auto discovery is optional and manual file always wins', () async {
-    final s = ModelProviders.memory();
-    addTearDown(s.dispose);
     const gw = ModelProvider(
       id: 'p',
       name: 'test',
       protocol: ProviderProtocol.codex,
+      accounts: [ProviderAccount(id: 'one')],
+      models: [ProviderModel(id: 'gpt-test')],
     );
-    const model = ProviderModel(id: 'gpt-test');
+    final s = ModelProviders.memory(providers: const [gw]);
+    addTearDown(s.dispose);
+    String file() => s.profilePath(
+      s.planFor('@p/gpt-test', engine: ModelEngine.codex).profile,
+    );
     expect(s.autoRules, isTrue);
     await s.setAutoRules(false);
-    expect(s.ruleFor(gw, model), isEmpty);
+    expect(file(), isEmpty);
     await s.setGlobalRule('GPT', '~/a.md');
     await s.setAutoRules(true);
-    expect(s.ruleFor(gw, model), '~/a.md');
+    expect(file(), '~/a.md');
     await s.setGlobalRule('provider:p', '~/b.md');
-    expect(s.ruleFor(gw, model), '~/b.md');
+    expect(file(), '~/b.md');
     await s.setGlobalRule('@p/gpt-test', '~/c.md');
-    expect(s.ruleFor(gw, model), '~/c.md');
+    expect(file(), '~/c.md');
     if (Platform.isWindows) {
       expect(
         GlobalRules.expand(r'%USERPROFILE%\.codex\AGENTS.md'),

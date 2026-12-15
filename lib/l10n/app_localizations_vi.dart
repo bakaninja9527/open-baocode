@@ -4001,10 +4001,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get generalSettingsClaudeCore => 'Bộ lõi';
 
   @override
-  String get generalSettingsClaudeCoreDescription =>
-      'Claude Code CLI: Chương trình riêng của Anthropic, với thao tác đăng nhập và thiết lập của máy này; chọn nó để sử dụng đăng ký Claude. Tích hợp sẵn: đi kèm với Open-BaoCode và chỉ sử dụng các kiểu máy được thêm vào Cài đặt → Kiểu máy. Theo mặc định, CLI nơi máy này có Claude Code, nếu không thì có lõi tích hợp sẵn; CLI, được chọn ở nơi không có, sẽ được tải xuống cho bạn. Những thay đổi áp dụng cho các phiên mới.';
-
-  @override
   String get generalSettingsClaudeCoreBuiltin => 'Tích hợp sẵn';
 
   @override
@@ -6965,13 +6961,13 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get modelsBuiltinName => 'Claude Code (cấu hình trên máy này)';
+  String get modelsBuiltinName => 'Claude Code';
 
   @override
   String get modelsBuiltinDefault => 'Mặc định của Claude Code';
 
   @override
-  String get modelsBuiltinBadge => 'Tích hợp sẵn';
+  String get modelsBuiltinBadge => 'Cục bộ';
 
   @override
   String get modelsBuiltinDescription =>
@@ -7043,7 +7039,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get modelsImportInvalidDetail =>
-      'Liên kết cần có URL gốc (HTTP hoặc HTTPS) và giao thức mà Open-BaoCode hỗ trợ. Hãy yêu cầu dịch vụ cung cấp liên kết mới hoặc tự thêm nguồn mô hình trong Cài đặt → Mô hình.';
+      'Kiểm tra URL máy chủ và giao thức hoặc thêm nhà cung cấp trong Cài đặt → Kênh.';
 
   @override
   String get modelsAddProvider => 'Thêm nguồn mô hình';
@@ -8033,8 +8029,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get modelsAuxiliaryAuto => 'Tự động';
 
   @override
-  String get modelsAuxiliaryBuiltin =>
-      'Claude Code Haiku (thiết lập của máy này)';
+  String get modelsAuxiliaryBuiltin => 'Claude Code Haiku';
 
   @override
   String get settingsSectionUpdates => 'Cập nhật';
@@ -9943,14 +9938,14 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsSectionStash => 'Stash';
 
   @override
-  String get settingsSectionBuiltinCore => 'Bộ lõi tích hợp';
+  String get settingsSectionBuiltinCore => 'Lõi';
 
   @override
   String get settingsBuiltinCoreKeywords =>
-      'Tác nhân hướng dẫn nhắc nhở hệ thống lõi tích hợp';
+      'lõi codex claude code agy chỉ dẫn quy tắc tệp';
 
   @override
-  String get builtinCoreSettingsTitle => 'Lõi tích hợp';
+  String get builtinCoreSettingsTitle => 'Lõi';
 
   @override
   String get builtinCoreSettingsDescription =>
@@ -11337,48 +11332,16 @@ class AppLocalizationsVi extends AppLocalizations {
   String get modelWelcomeTitle => 'Chọn một mô hình để bắt đầu';
 
   @override
-  String get modelWelcomeLead =>
-      'Open-BaoCode điều hành các agent của bạn theo mô hình bạn chọn. Thêm một dịch vụ ngược dòng, một dịch vụ có khóa API và các mô hình của nó đã sẵn sàng để sử dụng.';
-
-  @override
-  String get modelWelcomeAnyTitle => 'Bất kỳ thượng nguồn nào';
-
-  @override
-  String get modelWelcomeAny =>
-      'API của Anthropic, Hoàn thành hoặc Phản hồi trò chuyện của OpenAI hoặc dịch vụ nói một trong số chúng, chẳng hạn như OpenRouter hoặc DeepSeek.';
-
-  @override
-  String get modelWelcomeKeysTitle => 'Chìa khóa của bạn luôn ở bên bạn';
-
-  @override
-  String get modelWelcomeKeys =>
-      'Các khóa được lưu trong chuỗi khóa hệ thống và các yêu cầu sẽ đi thẳng từ máy tính này lên thượng nguồn.';
-
-  @override
-  String get modelWelcomeSwitchTitle => 'Chuyển đổi bất cứ lúc nào';
-
-  @override
-  String get modelWelcomeSwitch =>
-      'Thêm nhiều nội dung ngược dòng hơn bất cứ khi nào bạn muốn và chọn mô hình cho mỗi cuộc hội thoại dưới đầu vào của nó.';
-
-  @override
-  String get modelWelcomeStepTitle => 'Thêm thượng nguồn đầu tiên của bạn';
-
-  @override
   String get modelWelcomeStep =>
-      'Địa chỉ và khóa của nó, sau đó là mẫu máy sẽ sử dụng. Một số dịch vụ cũng có thể thêm dịch vụ của chúng chỉ bằng một cú nhấp chuột từ Cài đặt → Kiểu máy.';
+      'Nhập địa chỉ kênh và chọn mô hình. Khóa API được lưu trong chuỗi khóa hệ thống.';
 
   @override
-  String get modelWelcomeReadyTitle => 'Sẵn sàng để đi';
+  String get modelWelcomeReadyTitle => 'Mô hình mặc định';
 
   @override
   String modelWelcomeReady(String model) {
-    return 'Cuộc trò chuyện mới bắt đầu trên $model. Chọn một cái khác dưới đầu vào bất cứ lúc nào.';
+    return 'Cuộc trò chuyện mới sẽ dùng $model.';
   }
-
-  @override
-  String get modelWelcomeLater =>
-      'Bạn cũng có thể thêm một cái sau trong Cài đặt → Kiểu máy.';
 
   @override
   String get modelWelcomeSkip => 'Sau đó';
@@ -11387,8 +11350,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get modelWelcomeStart => 'Bắt đầu trò chuyện';
 
   @override
-  String get healthNoModel =>
-      'Chọn một mô hình để bắt đầu: thêm một mô hình ngược dòng và các mô hình của nó đã sẵn sàng để sử dụng.';
+  String get healthNoModel => 'Thêm kênh trong Cài đặt để chọn mô hình.';
 
   @override
   String get modelSetUp => 'Thiết lập một mô hình';
@@ -11544,7 +11506,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get sshServerCoreBuiltinHint =>
-      'Cốt lõi riêng của Open-BaoCode: nó chạy trên thượng nguồn của Cài đặt → Mô hình.';
+      'Dùng các nhà cung cấp trong Cài đặt → Kênh.';
 
   @override
   String get sshServerCoreCliHint =>
@@ -13966,8 +13928,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get ruleClear => 'Xóa đường dẫn';
 
   @override
-  String get rulePathHint =>
-      'Nhập đường dẫn tuyệt đối hoặc đường dẫn bắt đầu bằng ~/';
+  String get rulePathHint => 'Đường dẫn tuyệt đối hoặc ~/…';
 
   @override
   String get ruleReady => 'Sẵn sàng đọc trực tiếp từ tệp gốc.';
@@ -13987,11 +13948,11 @@ class AppLocalizationsVi extends AppLocalizations {
       'Không đọc được tệp. Hãy kiểm tra quyền và mã hóa UTF-8.';
 
   @override
-  String get ruleAuto => 'Tự phát hiện quy tắc chung';
+  String get ruleAuto => 'Tự tìm tệp quy tắc';
 
   @override
   String get ruleAutoHelp =>
-      'Tìm quy tắc của Codex, Claude Code và Antigravity trên máy. Ưu tiên đường dẫn đặt thủ công. Mô hình tương ứng sẽ nhận nội dung tệp.';
+      'Nội dung quy tắc đang dùng sẽ được gửi tới kênh đã chọn.';
 
   @override
   String get promptView => 'Lời nhắc và quy tắc hiện tại';
@@ -15332,12 +15293,12 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String claudeSettingsGuardSourceNote(String source) {
-    return 'Có thể do $source ghi. Hãy quản lý nguồn kết nối trong Cài đặt → Mô hình của Open-BaoCode thay vì sửa tệp cấu hình Claude Code.';
+    return 'Có thể do $source ghi. Hãy quản lý nguồn kết nối trong Cài đặt → Kênh của Open-BaoCode thay vì sửa tệp cấu hình Claude Code.';
   }
 
   @override
   String get claudeSettingsGuardGuidance =>
-      'Tránh sửa trực tiếp tệp cấu hình Claude Code. Hãy thêm và chuyển nguồn kết nối tùy chỉnh trong Cài đặt → Mô hình của Open-BaoCode.';
+      'Tránh sửa trực tiếp tệp cấu hình Claude Code. Hãy thêm và chuyển nguồn kết nối tùy chỉnh trong Cài đặt → Kênh của Open-BaoCode.';
 
   @override
   String get claudeSettingsGuardBackupNote =>
@@ -15423,51 +15384,30 @@ class AppLocalizationsVi extends AppLocalizations {
   String get queueRetryWarning => 'Thử lại (có thể lặp lại thao tác)';
 
   @override
-  String get engineRulesTitle => 'Bộ máy tác nhân và quy tắc chung';
-
-  @override
   String get engineMatch => 'Tự chọn bộ máy';
 
   @override
-  String get engineMatchHelp =>
-      'Ưu tiên Codex đã cài cho ChatGPT và GPT qua Responses. Các mô hình tương thích khác dùng Claude Code hoặc bộ máy tích hợp. Tài khoản Antigravity CLI dùng agy. Ưu tiên lựa chọn thủ công.';
-
-  @override
-  String get engineCli => 'Tệp thực thi Codex CLI';
+  String get engineCli => 'Đường dẫn Codex';
 
   @override
   String get engineCliMissing =>
-      'Không tìm thấy Codex CLI. Hãy cài đặt hoặc nhập đường dẫn tuyệt đối. Chế độ tự động giữ bộ máy hiện tại.';
-
-  @override
-  String get engineCliHelp =>
-      'Để trống để tìm trong PATH và các thư mục cài đặt phổ biến.';
+      'Không tìm thấy Codex CLI. Cài đặt hoặc chọn tệp thực thi.';
 
   @override
   String get engineAuto => 'Tự động';
 
   @override
-  String get engineModel => 'Bộ máy của mô hình';
+  String get engineSession => 'Lõi';
 
   @override
-  String get engineProvider => 'Bộ máy mặc định của nhà cung cấp';
-
-  @override
-  String get engineSession => 'Bộ máy cuộc trò chuyện';
-
-  @override
-  String get engineProfile => 'Quy tắc chung của cuộc trò chuyện';
+  String get engineProfile => 'Quy tắc chung';
 
   @override
   String get engineNoRules => 'Chỉ quy tắc dự án';
 
   @override
   String get engineNext =>
-      'Thay đổi có hiệu lực từ tin tiếp theo. Mô hình sẽ nhận nội dung quy tắc đã chọn. Lịch sử chuyển giữa các bộ máy có giới hạn.';
-
-  @override
-  String get engineBusy =>
-      'Chờ lượt hiện tại và các tác vụ nền hoàn tất trước khi chuyển.';
+      'Khi đổi bộ máy, lịch sử gần đây sẽ được chuyển cho bộ máy mới.';
 
   @override
   String get aboutLicense => 'Giấy phép và thông báo';
@@ -15483,43 +15423,38 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get channelSharedHelp =>
-      'Cuộc trò chuyện chung có thể gửi toàn bộ lịch sử tới bất kỳ kênh nào của cùng mô hình. Dùng chế độ hạn chế cho mã riêng tư.';
+      'Chế độ chung có thể gửi lịch sử tới mọi kênh tương thích trong nhóm.';
 
   @override
   String get channelAutomatic => 'Tự động nhóm mã mô hình';
 
   @override
   String get channelAutomaticHelp =>
-      'Nhận dạng tiền tố nhà cung cấp và hậu tố ngày. Kiểm tra các nhóm bên dưới trước khi dùng. Khi tắt vẫn đặt tên chung thủ công được.';
-
-  @override
-  String get channelProviderHelp =>
-      'Đặt mặc định cho kênh rồi tùy chỉnh theo từng mô hình.';
+      'Lịch sử có thể được gửi sang kênh cùng nhóm. Kiểm tra nhóm trước khi dùng.';
 
   @override
   String get channelGroupEmpty => 'Chưa có mô hình nào dùng chung nhóm kênh';
 
   @override
-  String get channelMapHelp =>
-      'Đặt cùng tên cho các mô hình tương đương ở từng nhà cung cấp. Để trống để dùng quy tắc tự động.';
+  String get channelMapHelp => 'Đặt cùng tên cho các kênh của cùng mô hình.';
 
   @override
   String get channelTrustHelp =>
-      'Cho phép cuộc trò chuyện riêng tư dùng kênh này, kể cả điểm cuối riêng của từng mô hình. Hãy xác minh mọi địa chỉ.';
+      'Cho phép mọi điểm cuối của kênh nhận nội dung riêng tư.';
 
   @override
   String get channelTrustChanged =>
-      'Đích đã thay đổi. Xác minh các điểm cuối rồi bật lại tin cậy.';
+      'Địa chỉ đã thay đổi. Kiểm tra trước khi tin cậy lại.';
 
   @override
-  String get channelTrusted => 'Kênh tin cậy cho chế độ hạn chế';
+  String get channelTrusted => 'Kênh tin cậy';
 
   @override
   String get channelPreset => 'Máy chủ đã cài chỉ dẫn';
 
   @override
   String get channelPresetHelp =>
-      'Bỏ qua mẫu bổ sung cục bộ. Giữ chỉ dẫn dự án và lõi. Hãy xác nhận mẫu trên máy chủ khớp mẫu cục bộ.';
+      'Bỏ qua mẫu cục bộ. Giữ quy tắc dự án và lõi.';
 
   @override
   String get channelRaw => 'Chuyển tiếp nguyên bản';
@@ -15529,7 +15464,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get channelOrderHelp =>
-      'Ưu tiên số nhỏ trước, sau đó chi phí thấp rồi thứ tự kênh. Chi phí trống xếp cuối. ✓ là kênh tin cậy.';
+      'Số nhỏ trước rồi tới chi phí thấp. Chi phí trống xếp cuối.';
 
   @override
   String get channelPriority => 'Ưu tiên kênh';
@@ -15560,26 +15495,23 @@ class AppLocalizationsVi extends AppLocalizations {
   String get channelModelPreset => 'Chỉ dẫn của mô hình';
 
   @override
-  String get channelTemplate => 'Tệp quy tắc chung cho mô hình';
-
-  @override
   String get channelAuto => 'Tự động chuyển kênh';
 
   @override
   String get channelActual => 'Kênh phản hồi gần nhất';
 
   @override
-  String get channelLock => 'Ghim một kênh';
+  String get channelLock => 'Kênh';
 
   @override
-  String get channelPrivate => 'Hạn chế cuộc trò chuyện này';
+  String get channelPrivate => 'Hạn chế cuộc trò chuyện';
 
   @override
-  String get channelProject => 'Hạn chế toàn bộ dự án';
+  String get channelProject => 'Hạn chế toàn dự án';
 
   @override
   String get channelPrivateHelp =>
-      'Chỉ gửi tới kênh tin cậy. Nếu không có kênh phù hợp, dừng gửi. Hạn chế dự án áp dụng cho mọi cuộc trò chuyện.';
+      'Chỉ dùng kênh tin cậy. Dừng khi không có kênh.';
 
   @override
   String get channelBlocked => 'Không có kênh tin cậy';
@@ -15600,12 +15532,11 @@ class AppLocalizationsVi extends AppLocalizations {
   String get channelAutomaticShort => 'Dùng chung';
 
   @override
-  String get channelCodexHelp =>
-      'Lõi Codex gốc chỉ chuyển tới kênh tương thích Responses.';
+  String get channelCodexHelp => 'Codex yêu cầu Responses.';
 
   @override
   String get channelBusy =>
-      'Chờ lượt hiện tại và hàng đợi hoàn tất trước khi đổi kênh.';
+      'Chờ lượt này và hàng đợi hoàn tất trước khi chuyển.';
 
   @override
   String get channelRoute => 'Kênh';
@@ -15621,6 +15552,36 @@ class AppLocalizationsVi extends AppLocalizations {
   String get channelUnavailable => 'Không có kênh tương thích';
 
   @override
-  String get channelMixedHelp =>
-      'Nhóm dùng nhiều giao thức. Tự động chọn lõi hỗ trợ chuyển kênh. Chọn Codex thủ công để chỉ dùng các kênh Responses.';
+  String get channelMixedHelp => 'Chỉ hiện kênh tương thích với lõi.';
+
+  @override
+  String get settingsChannels => 'Kênh';
+
+  @override
+  String get channelKeywords =>
+      'nhà cung cấp tài khoản hạn mức chi phí tin cậy';
+
+  @override
+  String get modelKeywords => 'mô hình mặc định quy tắc lõi';
+
+  @override
+  String get modelColumn => 'Mô hình';
+
+  @override
+  String get engineColumn => 'Lõi';
+
+  @override
+  String get rulesColumn => 'Quy tắc chung';
+
+  @override
+  String get ruleFollow => 'Theo lõi';
+
+  @override
+  String get engineClaudePath => 'Đường dẫn Claude Code';
+
+  @override
+  String get engineFallback => 'Lõi mặc định cho mô hình tương thích';
+
+  @override
+  String get ruleModelDefault => 'Theo mô hình';
 }

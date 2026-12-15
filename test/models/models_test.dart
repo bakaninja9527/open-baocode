@@ -14,7 +14,7 @@ import 'package:baocode/models/model_runtime.dart';
 import 'package:baocode/models/secret_store.dart';
 import 'package:baocode/models/secret_store_io.dart';
 import 'package:baocode/models/upstream.dart';
-import 'package:baocode/settings/pages/models_page.dart'
+import 'package:baocode/settings/pages/channels_page.dart'
     show formatEnvironment, formatHeaders, parseEnvironment, parseHeaders;
 import 'package:flutter_test/flutter_test.dart';
 

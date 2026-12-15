@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../../bash_exe/bao_bash.dart';
@@ -17,8 +16,6 @@ import '../../ide/ide_button.dart';
 import '../../ide/ide_input.dart';
 import '../../ide/ide_menu.dart';
 import '../../ide/ide_notifications.dart' show IdeSeverity;
-import '../../kernel/claude_code/claude_core_setting.dart';
-import '../../kernel/claude_code/claude_path_setting.dart';
 import '../../kernel/commit_attribution.dart';
 import '../../kernel/prompt_suggestions.dart';
 import '../../chat/auto_keep_changes_setting.dart';
@@ -56,20 +53,10 @@ import 'settings_widgets.dart';
 /// Explorer's context menu. A choice is written at once; the default is not
 /// written.
 class GeneralSettingsPage extends StatelessWidget {
-  const GeneralSettingsPage({
-    super.key,
-    this.settings,
-    this.tips,
-    this.claudeStatus,
-    this.bash,
-  });
+  const GeneralSettingsPage({super.key, this.settings, this.tips, this.bash});
 
   /// settings.json; none under test, where choices are not kept.
   final UserSettings? settings;
-
-  /// The Claude Code that runs now ([localClaudeStatus]); none under
-  /// test and on the web, where the path is not shown.
-  final Future<LocalClaudeStatus?> Function()? claudeStatus;
 
   /// BaoCode Bash, where it is offered (Windows); none under test.
   final BaoBash? bash;
@@ -519,39 +506,6 @@ class GeneralSettingsPage extends StatelessWidget {
                 ),
               ],
             ),
-            if (claudeStatus case final claudeStatus? when !kIsWeb)
-              SettingsGroup(
-                title: 'Claude Code',
-                children: [
-                  SettingsCard(
-                    children: [
-                      _choiceRow(
-                        context,
-                        key: ClaudeCore.settingKey,
-                        label: l10n.generalSettingsClaudeCore,
-                        description: l10n.generalSettingsClaudeCoreDescription,
-                        values: {
-                          ClaudeCore.cli.name:
-                              l10n.generalSettingsClaudeCoreCli,
-                          ClaudeCore.builtin.name:
-                              l10n.generalSettingsClaudeCoreBuiltin,
-                        },
-                        fallback: ClaudeCore.fallback.name,
-                      ),
-                      _ClaudePathSetting(
-                        path: ClaudePathSetting.parse(
-                          settings?[ClaudePathSetting.settingKey],
-                        ),
-                        status: claudeStatus,
-                        onChanged: (path) => _write(
-                          ClaudePathSetting.settingKey,
-                          path.isEmpty ? null : path,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
             if (bash case final bash?)
               SettingsGroup(
                 title: l10n.generalSettingsCommandLine,
@@ -914,86 +868,6 @@ class _ContextMenuSettingState extends State<_ContextMenuSetting> {
               onPressed: () => unawaited(openSystemSettings()),
             ),
         ],
-      ),
-    );
-  }
-}
-
-/// The Claude Code to run: the path set (none for the newest found), and
-/// under it the one that runs now, read again as the path changes.
-class _ClaudePathSetting extends StatefulWidget {
-  const _ClaudePathSetting({
-    required this.path,
-    required this.status,
-    required this.onChanged,
-  });
-
-  final String? path;
-  final Future<LocalClaudeStatus?> Function() status;
-  final ValueChanged<String> onChanged;
-
-  @override
-  State<_ClaudePathSetting> createState() => _ClaudePathSettingState();
-}
-
-class _ClaudePathSettingState extends State<_ClaudePathSetting> {
-  late Future<LocalClaudeStatus?> _status = widget.status();
-
-  @override
-  void didUpdateWidget(_ClaudePathSetting old) {
-    super.didUpdateWidget(old);
-    if (old.path != widget.path) _status = widget.status();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    return SettingsRow(
-      label: l10n.claudePathSetting,
-      description: l10n.claudePathSettingDescription,
-      below: [
-        FutureBuilder(
-          future: _status,
-          builder: (context, snapshot) {
-            final (text, failed) = switch (snapshot.data) {
-              _ when snapshot.connectionState != ConnectionState.done => (
-                l10n.claudePathChecking,
-                false,
-              ),
-              LocalClaudeFound(:final version?, downloaded: true) => (
-                l10n.claudePathInUseDownloaded(version),
-                false,
-              ),
-              LocalClaudeFound(:final path, :final version?) => (
-                l10n.claudePathInUse(path, version),
-                false,
-              ),
-              LocalClaudeFound(:final path) => (
-                l10n.claudePathInUseUnknown(path),
-                false,
-              ),
-              LocalClaudeMissing() => (l10n.claudePathMissing, false),
-              LocalClaudeFailed(:final message) => (message, true),
-              null => ('', false),
-            };
-            if (text.isEmpty) return const SizedBox.shrink();
-            return SelectableText(
-              text,
-              style: failed
-                  ? SettingsText.path.copyWith(
-                      color: themeColors['errorForeground'],
-                    )
-                  : SettingsText.path,
-            );
-          },
-        ),
-      ],
-      trailing: SettingsTextField(
-        value: widget.path ?? '',
-        hint: l10n.claudePathSettingHint,
-        semanticLabel: 'Claude Code ${l10n.claudePathSetting}',
-        width: 260,
-        onSubmitted: widget.onChanged,
       ),
     );
   }

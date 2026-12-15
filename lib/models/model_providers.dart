@@ -10,6 +10,8 @@ import 'global_rules.dart';
 import 'model_provider.dart';
 import 'secret_store.dart';
 
+part 'model_plan.dart';
+
 /// The upstreams Settings → Models keeps, read from settings.json and
 /// written back to it; their keys in the keychain ([SecretStore]).
 ///
@@ -63,6 +65,13 @@ class ModelProviders extends ChangeNotifier {
   /// The app's; main() points it at settings.json.
   static ModelProviders current = ModelProviders.memory();
 
+  // A conversation asks for the same plan repeatedly as tokens arrive.
+  // Cache the decisions only, never a rule file's contents or a scope.
+  final _plans =
+      <
+        (String?, String?, ModelEngine, String, bool, ClaudeCore, bool),
+        ModelPlan
+      >{};
   ChannelCatalog? _channelCache;
   ChannelCatalog get channels =>
       _channelCache ??= ChannelCatalog(providers, _read(ChannelCatalog.key));
@@ -151,34 +160,8 @@ class ModelProviders extends ChangeNotifier {
     );
   }
 
-  ModelEngine engineFor(ModelProvider provider, ProviderModel model) {
-    final selected = engines;
-    return selected[modelRef(provider.id, model.id)] ??
-        selected['provider:${provider.id}'] ??
-        ModelEngine.auto;
-  }
-
   bool get autoRules => _read(GlobalRules.autoKey) != false;
   Future<void> setAutoRules(bool value) => _write(GlobalRules.autoKey, value);
-  String ruleFor(
-    ModelProvider? provider,
-    ProviderModel? model, {
-    String? builtin,
-  }) {
-    final explicit = GlobalRules.select(
-      globalRules,
-      provider,
-      model,
-      builtin: builtin,
-    );
-    if (explicit.isNotEmpty || !autoRules) return explicit;
-    final family = GlobalRules.family(
-      model?.id ?? builtin ?? 'default',
-      model == null ? null : provider?.protocolOf(model),
-    );
-    return GlobalRules.automatic(family);
-  }
-
   Map<String, String> get globalRules => switch (_read(GlobalRules.key)) {
     final Map map => {
       for (final e in map.entries)
@@ -222,6 +205,7 @@ class ModelProviders extends ChangeNotifier {
   bool? _orderedOverride;
 
   void _changed() {
+    _plans.clear();
     _channelCache = null;
     _cache = null;
     notifyListeners();
@@ -432,6 +416,7 @@ class ModelProviders extends ChangeNotifier {
         Iterable<int>.generate(current.length)
             .every((i) => ordered[i].id == current[i].id);
     if (unchanged) return;
+    _plans.clear();
     _channelCache = null;
     _cache = ordered;
     _orderedOverride = true;
@@ -530,6 +515,7 @@ class ModelProviders extends ChangeNotifier {
   }
 
   Future<void> _writeProviders(List<ModelProvider> list) async {
+    _plans.clear();
     _channelCache = null;
     _cache = list;
     notifyListeners();

@@ -1,5 +1,4 @@
 import 'channel_routing.dart';
-import 'model_provider.dart';
 
 /// Engines that can run a conversation locally. Protocols describe the
 /// upstream connection, not the agent that owns the tool loop.
@@ -8,31 +7,21 @@ enum ModelEngine {
   builtin('Open-BaoCode'),
   claude('Claude Code'),
   codex('Codex'),
-  agy('Antigravity (agy)');
+  agy('Antigravity');
 
   const ModelEngine(this.label);
   final String label;
 
+  String get profile => switch (this) {
+    codex => 'GPT',
+    claude => 'Claude',
+    agy => 'Gemini',
+    builtin => 'builtin',
+    auto => 'auto',
+  };
+
   static ModelEngine? parse(String? value) =>
       values.where((engine) => engine.name == value).firstOrNull;
-
-  static List<ModelEngine> compatible(
-    ProviderProtocol? protocol, {
-    bool builtinOnly = false,
-    bool restricted = false,
-  }) => [
-    auto,
-    if (protocol == ProviderProtocol.agy)
-      agy
-    else ...[
-      if (protocol != null) builtin,
-      if (!builtinOnly && protocol != ProviderProtocol.antigravity) claude,
-      if (!restricted &&
-          (protocol == ProviderProtocol.codex ||
-              protocol == ProviderProtocol.openaiResponses))
-        codex,
-    ],
-  ];
 }
 
 /// A per-conversation choice, independent of the defaults for new chats.
@@ -40,7 +29,14 @@ enum ModelEngine {
 abstract interface class SelectsEngine {
   static const engineKey = 'conversationEngine';
   static const rulesKey = 'conversationRules';
-  static const profiles = ['auto', 'GPT', 'Claude', 'Gemini', 'none'];
+  static const profiles = [
+    'auto',
+    'GPT',
+    'Claude',
+    'Gemini',
+    'builtin',
+    'none',
+  ];
 
   SelectsChannels get channels;
   ModelEngine get engineChoice;
