@@ -1366,6 +1366,7 @@ class ClaudeCodeKernel
     unawaited(_subscription?.cancel());
     _subscription = null;
     _control?.failAll('Claude Code stopped');
+    _pendingModelChange = null;
     _control = null;
     if (_transport case final transport?) {
       // A process that will not end is not waited on for ever.
@@ -1392,6 +1393,24 @@ class ClaudeCodeKernel
         turnId == null || _turn == turnId || _queued.contains(turnId);
     _writes = _writes
         .then((_) async {
+          if (turnId != null) {
+            // A fast Send can arrive before set_model is acknowledged.
+            // Only this conversation waits, and only for its model change.
+            while (pending() && _pendingModelChange != null) {
+              await _pendingModelChange;
+            }
+            if (pending() && _running && _modelRefused) {
+              if (_queued.remove(turnId)) {
+                // The old model is still working. Keep the unsent text
+                // visible for retry instead of delivering it to that model.
+                _held.remove(turnId);
+                _park(turnId);
+                _release();
+                return;
+              }
+              _applyWindow();
+            }
+          }
           if (pending()) await _ensureStarted();
         })
         .then((_) {
@@ -4572,7 +4591,7 @@ class ClaudeCodeKernel
     emitInfoChanged();
     if (!_running) return;
     final control = _control!;
-    _changes = _changes.then((_) async {
+    final applying = _changes.then((_) async {
       for (final (subtype, fields) in requests) {
         try {
           await control.request(subtype, fields);
@@ -4589,6 +4608,12 @@ class ClaudeCodeKernel
           }
         }
       }
+    });
+    if (requests.any((entry) => entry.$1 == 'set_model')) {
+      _pendingModelChange = applying;
+    }
+    _changes = applying.then((_) async {
+      if (identical(_pendingModelChange, applying)) _pendingModelChange = null;
       if (!identical(control, _control)) return;
       _refreshApplied();
       await _refreshContext(completed: _onAgy);
@@ -4596,6 +4621,7 @@ class ClaudeCodeKernel
   }
 
   Future<void> _changes = Future.value();
+  Future<void>? _pendingModelChange;
 
   /// The CLI refused the model last picked (`set_model`): it is on the one
   /// before until started again.

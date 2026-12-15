@@ -118,6 +118,20 @@ start(
   );
 }
 
+class _DelayedModel extends FakeCli {
+  _DelayedModel(bool refuse) : super(refused: refuse ? {'set_model'} : {});
+  final ack = Completer<void>();
+
+  @override
+  void write(Map<String, Object?> message) {
+    if (message['request'] case {'subtype': 'set_model'}) {
+      unawaited(ack.future.then((_) => super.write(message)));
+    } else {
+      super.write(message);
+    }
+  }
+}
+
 void main() {
   late ModelProviders providers;
 
@@ -227,38 +241,44 @@ void main() {
     kernel.dispose();
   });
 
-  test('on Open-BaoCode\'s own core, the machine\'s Claude Code is not offered: '
-      'a model of none (one of its own, picked on the CLI) is the first '
-      'upstream\'s', () async {
-    ClaudeCore.current = () => ClaudeCore.builtin;
-    final (:kernel, :launches, clis: _, :environments) = start(providers, {
-      'model': 'opus',
-    });
-    kernel.prepare();
-    await pumpEventQueue();
-    expect(kernel.model.options.map((o) => o.group?.id).toSet(), {
-      'gw',
-      'other',
-    });
-    expect(kernel.model.selected, '@gw/gpt-5');
-    // Started on it, as on any upstream: its environment over the user's.
-    expect(launches.single.env, isNotNull);
-    expect(environments.single.$1, 'gw');
-    kernel.model.select('@other/m');
-    expect(kernel.model.selected, '@other/m');
-    kernel.dispose();
-  });
+  test(
+    'on Open-BaoCode\'s own core, the machine\'s Claude Code is not offered: '
+    'a model of none (one of its own, picked on the CLI) is the first '
+    'upstream\'s',
+    () async {
+      ClaudeCore.current = () => ClaudeCore.builtin;
+      final (:kernel, :launches, clis: _, :environments) = start(providers, {
+        'model': 'opus',
+      });
+      kernel.prepare();
+      await pumpEventQueue();
+      expect(kernel.model.options.map((o) => o.group?.id).toSet(), {
+        'gw',
+        'other',
+      });
+      expect(kernel.model.selected, '@gw/gpt-5');
+      // Started on it, as on any upstream: its environment over the user's.
+      expect(launches.single.env, isNotNull);
+      expect(environments.single.$1, 'gw');
+      kernel.model.select('@other/m');
+      expect(kernel.model.selected, '@other/m');
+      kernel.dispose();
+    },
+  );
 
-  test('on Open-BaoCode\'s own core with no upstream, nothing is picked', () async {
-    ClaudeCore.current = () => ClaudeCore.builtin;
-    final (:kernel, launches: _, clis: _, environments: _) = start(
-      ModelProviders.memory(),
-      const {'model': 'opus'},
-    );
-    expect(kernel.model.options, isEmpty);
-    expect(kernel.model.selected, isNull);
-    kernel.dispose();
-  });
+  test(
+    'on Open-BaoCode\'s own core with no upstream, nothing is picked',
+    () async {
+      ClaudeCore.current = () => ClaudeCore.builtin;
+      final (:kernel, launches: _, clis: _, environments: _) = start(
+        ModelProviders.memory(),
+        const {'model': 'opus'},
+      );
+      expect(kernel.model.options, isEmpty);
+      expect(kernel.model.selected, isNull);
+      kernel.dispose();
+    },
+  );
 
   test('Claude Code with no models known yet (not logged in, or on a '
       'provider since the app started) still offers its "Default"; each '
@@ -502,10 +522,49 @@ void main() {
     kernel.dispose();
   });
 
+  for (final refuse in [true, false]) {
+    test(
+      'immediate send waits for model acknowledgement (refused=$refuse)',
+      () async {
+        await providers.save(_twins);
+        final delayed = _DelayedModel(refuse);
+        final replacement = FakeCli();
+        final launches = <ClaudeLaunch>[];
+        final kernel = ClaudeCodeKernel(
+          MockKernels.claudeCode,
+          const KernelContext(cwd: '/p', settings: {'model': '@tw/a'}),
+          providers: providers,
+          providerEnvironment: (_, _) async => {
+            'ANTHROPIC_BASE_URL': 'http://127.0.0.1:1',
+          },
+          start: (launch) async {
+            launches.add(launch);
+            return launches.length == 1 ? delayed : replacement;
+          },
+        );
+        addTearDown(kernel.dispose);
+        kernel.prepare();
+        await pumpEventQueue();
+        kernel.model.select('@tw/b');
+        kernel.send(const KernelTurn(id: 'immediate', text: 'private for b'));
+        await pumpEventQueue();
+        expect(delayed.users, isEmpty);
+        expect(replacement.users, isEmpty);
+        delayed.ack.complete();
+        await pumpEventQueue();
+        expect(delayed.users.length, refuse ? 0 : 1);
+        expect(replacement.users.length, refuse ? 1 : 0);
+        expect(launches.length, refuse ? 2 : 1);
+        if (refuse) expect(launches.last.model, startsWith('b'));
+      },
+    );
+  }
+
   test('a model the CLI refuses stays the one before only until the next '
       'message, which starts it again on the one picked', () async {
+    await providers.save(_twins);
     final (:kernel, :launches, :clis, environments: _) = start(
-      ModelProviders.memory(providers: [_twins]),
+      providers,
       {'model': '@tw/a'},
       refused: {'set_model'},
     );
@@ -527,10 +586,10 @@ void main() {
   });
 
   test('a model the CLI takes is not started again for', () async {
-    final (:kernel, :launches, :clis, environments: _) = start(
-      ModelProviders.memory(providers: [_twins]),
-      {'model': '@tw/a'},
-    );
+    await providers.save(_twins);
+    final (:kernel, :launches, :clis, environments: _) = start(providers, {
+      'model': '@tw/a',
+    });
     kernel.prepare();
     await pumpEventQueue();
     kernel.model.select('@tw/b');
