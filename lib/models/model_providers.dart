@@ -568,6 +568,8 @@ class ModelProviders extends ChangeNotifier {
       await _write(ChannelCatalog.key, next.enabled ? next.toJson() : null);
     }
     _errors.remove(id);
+    _keys.remove(id);
+    _credentialVersions[id] = credentialVersion(id) + 1;
     try {
       await secrets.delete(ModelProvider.keyRefFor(id));
       for (final account in accounts) {
@@ -611,6 +613,11 @@ class ModelProviders extends ChangeNotifier {
 
   final Map<String, Future<String?>> _keys = {};
 
+  // Approval scopes need to notice a replacement without loading, logging
+  // or persisting the account secret. Unrelated channels remain independent.
+  final _credentialVersions = <String, int>{};
+  int credentialVersion(String id) => _credentialVersions[id] ?? 0;
+
   /// Provider [id]'s key, from the keychain (read once: the requests that
   /// arrive while the read is under way wait for that same read).
   Future<String?> key(String id) {
@@ -644,6 +651,7 @@ class ModelProviders extends ChangeNotifier {
       await secrets.write(ModelProvider.keyRefFor(id), trimmed);
       _keys[id] = Future.value(trimmed);
     }
+    _credentialVersions[id] = credentialVersion(id) + 1;
     notifyListeners();
   }
 

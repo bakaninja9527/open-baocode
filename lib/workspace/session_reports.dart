@@ -313,6 +313,7 @@ class _Reports {
   // Only ready, never-sent reports can be delivered again. Avoid starting
   // dormant parents or remote processes just because the app was opened.
   void _restore() {
+    if (workspace.delegations.records.isEmpty) return;
     final listed = {
       for (final thread in workspace.threads)
         if (thread.id case final String id) id: thread,

@@ -217,6 +217,112 @@ void main() {
     expect(await old.stale(), ['a.txt']);
   });
 
+  test(
+    'a background script and a second window both flag overlapping versions',
+    () async {
+      final other = open('other');
+      file('a.txt').writeAsStringSync('original');
+      const script = ChangeOrigin('u1', tool: 'shell', agent: 'A');
+      await review.beforeCommand(script, 'python format.py a.txt');
+      review.command(script, 'python format.py a.txt', 'background');
+      await edit('u2', 'writer B', owner: other);
+      file('a.txt').writeAsStringSync('manual correction');
+      file('a.txt').writeAsStringSync('formatter A');
+      review.command(script.withTask('bg1'), '', 'succeeded');
+      final a = (await review.freeze(['u1'])).files.single;
+      final b = (await other.freeze(['u2'])).files.single;
+      expect(a.conflict, isTrue);
+      expect(b.conflict, isTrue);
+      expect(a.sources.single.task, 'bg1');
+      expect(a.sources.single.agent, 'A');
+      expect(a.before, 'original');
+      expect(b.after, 'writer B');
+      expect(a.after, 'formatter A');
+      // The other agent's old content cannot become this one's next baseline.
+      await edit('u3', 'verified B', owner: other);
+      final later = (await other.freeze(['u3'])).files.single;
+      expect(later.before, 'formatter A');
+      expect(later.gap, isTrue);
+      expect(later.conflict, isFalse);
+    },
+  );
+
+  test('overlapping shells are uncertain, completed and abandoned ones release paths', () async {
+    final other = open('other');
+    file('a.txt').writeAsStringSync('original');
+    const a = ChangeOrigin('one', tool: 't');
+    const b = ChangeOrigin('two', tool: 't');
+    await review.beforeCommand(a, 'build.py a.txt');
+    await other.beforeCommand(b, 'format a.txt');
+    file('a.txt').writeAsStringSync('other');
+    other.command(b, '', 'failed');
+    final second = (await other.freeze(['two'])).files.single;
+    file('a.txt').writeAsStringSync('ours');
+    review.command(a, '', 'succeeded');
+    final first = (await review.freeze(['one'])).files.single;
+    expect(first.conflict, isTrue);
+    expect(second.conflict, isTrue);
+    expect(second.flags, contains('incomplete'));
+    await edit('three', 'next');
+    expect((await review.freeze(['three'])).files.single.conflict, isFalse);
+    await other.beforeCommand(
+      const ChangeOrigin('four', tool: 'run'),
+      'format a.txt',
+    );
+    other.abandon('connection closed');
+    await edit('five', 'last');
+    expect((await review.freeze(['five'])).files.single.conflict, isFalse);
+  });
+
+  test('a file filter cannot silently substitute an older turn for the latest edit', () async {
+    await edit('old', 'older request', path: 'a.txt');
+    await edit('recent', 'latest request', path: 'b.txt');
+    final selected = await review.freeze(
+      ['old', 'recent', 'question'],
+      paths: {'a.txt'},
+    );
+    expect(selected.turns, ['recent']);
+    expect(selected.files, isEmpty);
+    expect(selected.warnings, contains('noEvidence'));
+    expect(selected.warnings, isNot(contains('noNetChange')));
+    final explicit = await review.freeze(
+      ['old'],
+      latest: false,
+      paths: {'a.txt'},
+    );
+    expect(explicit.files.single.after, 'older request');
+    final multi = await review.freeze(
+      ['old', 'recent'],
+      latest: false,
+      paths: {'a.txt'},
+    );
+    expect(multi.files.single.after, 'older request');
+    expect(multi.turns, ['old']);
+  });
+
+  test(
+    'an explicit read of the Git tree cannot mark a live writer as conflicting',
+    () async {
+      final git = Process.runSync('git', [
+        'init',
+        '-q',
+      ], workingDirectory: root);
+      expect(git.exitCode, 0);
+      file('a.txt').writeAsStringSync('user text');
+      const cmd = ChangeOrigin('one', tool: 'run');
+      await review.beforeCommand(cmd, 'format a.txt');
+      final diff = await open('view-only').freezeUncommitted();
+      expect(diff.files.single.after, 'user text');
+      expect(diff.files.single.conflict, isFalse);
+      file('a.txt').writeAsStringSync('formatted');
+      review.command(cmd, '', 'succeeded');
+      final after = await review.freeze(['one']);
+      expect(after.files.single.conflict, isFalse);
+      expect(after.files.single.before, 'user text');
+      expect(after.files.single.after, 'formatted');
+    },
+  );
+
   test('cumulative Codex evidence replaces, an empty update does not erase verified file events', () async {
     const src = ChangeOrigin(
       'u',

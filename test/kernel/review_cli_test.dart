@@ -1,6 +1,7 @@
 @TestOn('vm')
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -11,6 +12,7 @@ import 'package:baocode/chat/review/review_store_io.dart';
 import 'package:baocode/kernel/agent_kernel.dart';
 import 'package:baocode/kernel/claude_code/claude_code_kernel.dart';
 import 'package:baocode/kernel/claude_code/claude_code_transport.dart';
+import 'package:baocode/kernel/claude_code/claude_sdk_tools.dart';
 import 'package:baocode/kernel/kernel_types.dart';
 import 'package:baocode/models/channel_routing.dart';
 import 'package:baocode/models/engine_route.dart';
@@ -313,6 +315,7 @@ void main() {
               final selection = preview as ReviewSelection;
               expect(selection.selected, {'timeout.txt'});
               expect(selection.request, contains(_need));
+              expect(selection.request, contains('独立检查改动和兼容性'));
               approved = true;
             } else {
               expect(
@@ -338,6 +341,112 @@ void main() {
       expect(file.readAsStringSync(), '90\n', reason: diagnostics());
       final snap = await session.freezeChanges();
       expect(snap.files.single.diff, contains('-60\n+90'));
+      // Exercise denials at the real SDK entry point before the native
+      // turn. No worker or receipt may be created while permission is stale.
+      Future<void> reject(
+        String reason, {
+        Map<String, Object?> spec = const {},
+        Map<String, Object?> options = const {},
+        ClaudeSdkAsk? ask,
+        Future<void>? cancelled,
+      }) async {
+        final before = workspace.threads.length;
+        final response = await ClaudeSdkTools.handle(
+          {
+            'jsonrpc': '2.0',
+            'id': 'check',
+            'method': 'tools/call',
+            'params': {
+              'name': 'session_new',
+              'arguments': {
+                'text': 'Only inspect the last edit.',
+                'engine': 'claude',
+                'handoff': {'type': 'review', ...spec},
+                ...options,
+              },
+            },
+          },
+          ClaudeSdkCall(
+            cwd: cwd.path,
+            sessionId: parent.id,
+            restricted: true,
+            ask: ask,
+            cancelled: cancelled,
+          ),
+        );
+        final result = response['result'] as Map;
+        expect(result['isError'], isTrue, reason: '$result');
+        expect((result['content'] as List).single['text'], contains(reason));
+        expect(workspace.threads, hasLength(before));
+        expect(workspace.delegations.records, isEmpty);
+        expect(launches.where((l) => l.frozenReview), isEmpty);
+      }
+
+      await reject('read-only', spec: {'readOnly': false});
+      await reject('native Claude Code', options: {'engine': 'omp'});
+      await reject(
+        'No compatible Claude',
+        options: {'model': '@native/$_codex'},
+      );
+      await reject('without a new worktree', options: {'worktree': 'discard'});
+      await reject(
+        'relative',
+        spec: {
+          'files': ['../other.txt'],
+        },
+      );
+      await reject(
+        'No reviewable',
+        spec: {
+          'files': ['untouched.txt'],
+        },
+      );
+      await reject('Choose last_edit_turn', spec: {'scope': 'random'});
+      await reject('not approved', ask: (_) async => ApprovalDecision.deny);
+      final cancellation = Completer<void>();
+      await reject(
+        'cancelled',
+        cancelled: cancellation.future,
+        ask: (_) async {
+          cancellation.complete();
+          return ApprovalDecision.allowOnce;
+        },
+      );
+      const changed = 'changed. No file was sent';
+      await reject(
+        changed,
+        ask: (_) async {
+          await providers.setChannelRule(
+            'provider:private',
+            const ChannelRule(),
+          );
+          return ApprovalDecision.allowOnce;
+        },
+      );
+      await providers.setChannelRule(
+        'provider:private',
+        ChannelRule(
+          priority: 100,
+          trust: ChannelRule.fingerprint(providers.provider('private')!),
+        ),
+      );
+      await reject(
+        changed,
+        ask: (_) async {
+          await providers.setGlobalRule('Claude', fixtures.keys.first.path);
+          return ApprovalDecision.allowOnce;
+        },
+      );
+      await providers.setGlobalRule('Claude', fixtures.keys.elementAt(1).path);
+      await reject(
+        changed,
+        ask: (_) async {
+          await providers.setKey('private', 'replacement-fixture');
+          return ApprovalDecision.allowOnce;
+        },
+      );
+      await providers.setKey('private', 'fixture-private');
+      expect(hits, isNot(contains('private')));
       session.send(const ComposerMessage(text: _ask));
       await until(
         () =>

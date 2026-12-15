@@ -219,6 +219,22 @@ class ChangeJournal {
     return journalLocalPath(_owner.root, path);
   }
 
+  // A command may still be running when another window finishes an edit.
+  // Mark both observations while their periods overlap, even if the command
+  // result arrives on a later turn. Never turn an observation into ownership.
+  void _observe(JournalEdit edit, {required bool live}) {
+    if (_owner._remote || _owner._disposed || _owner._failure != null) return;
+    final key = _lock(edit.path);
+    final active = _writers[key];
+    if (active != null && active.isNotEmpty) {
+      edit.flags.add('conflict');
+      for (final other in active) {
+        other.flags.add('conflict');
+      }
+    }
+    if (live) (_writers[key] ??= {}).add(edit);
+  }
+
   void _release(JournalEdit edit) {
     final key = _lock(edit.path);
     final active = _writers[key]?..remove(edit);
@@ -228,6 +244,9 @@ class ChangeJournal {
   }
 
   void _close() {
+    for (final id in _scripts.keys.toList()) {
+      _releaseCommand(id);
+    }
     for (final e in _writing.values.expand((l) => l).toList()) {
       _release(e);
     }
@@ -236,7 +255,10 @@ class ChangeJournal {
   bool _forget(Set<String> turns) {
     final n = _order.length;
     _order.removeAll(turns);
-    _scripts.removeWhere((k, _) => turns.contains(k.$1));
+    for (final id
+        in _scripts.keys.where((k) => turns.contains(k.$1)).toList()) {
+      _releaseCommand(id);
+    }
     for (final turn in turns) {
       _notices.remove(turn);
     }
@@ -278,17 +300,11 @@ class ChangeJournal {
             edit.flags.contains('unknownBefore'))) {
       edit.flags.add('gap');
     }
-    final active = _writers[_lock(key)];
-    if (active != null && active.isNotEmpty) {
-      edit.flags.add('conflict');
-      for (final other in active) {
-        other.flags.add('conflict');
-      }
+    // Reading Git or restoring old snapshots isn't a live writer.
+    if (!flags.contains('legacy') && !flags.contains('unattributed')) {
+      _observe(edit, live: live);
     }
-    if (live) {
-      (_writing[key] ??= []).add(edit);
-      (_writers[_lock(key)] ??= {}).add(edit);
-    }
+    if (live) (_writing[key] ??= []).add(edit);
     _records.add(edit);
     while (_records.length > 4000) {
       final stale = _records.removeAt(0);
@@ -337,8 +353,17 @@ class ChangeJournal {
             _paths.equals(e.path, key),
       );
 
-  final _scripts =
-      <(String, String), ({int serial, Map<String, ReviewBlob?> before})>{};
+  // Provisional observations do not appear in the journal or undo list.
+  // Only a real change from the captured version becomes a journal edit.
+  final _scripts = <(String, String), List<JournalEdit>>{};
+
+  void _releaseCommand((String, String) id) {
+    final pending = _scripts.remove(id);
+    if (pending == null) return;
+    for (final edit in pending) {
+      _release(edit);
+    }
+  }
 
   /// Use a bounded set of explicitly named, small source files and the
   /// files already touched this turn. A command can also change any other
@@ -360,46 +385,62 @@ class ChangeJournal {
         candidates.add(_owner._key(match[1]!));
       }
     }
-    final serial = _serial;
-    final files = <String, ReviewBlob?>{};
+    final id = (source.turn, tool);
+    _releaseCommand(id);
+    if (_scripts.length >= 48) {
+      final first = _scripts.keys.first;
+      _releaseCommand(first);
+      _warn(first.$1, 'partial');
+    }
+    final files = _scripts[id] = [];
     final clock = Stopwatch()..start();
     for (final path in candidates.take(12)) {
       if (clock.elapsedMilliseconds > 800) break;
       if (!await _eligible(path) || !await journalSmallFile(path)) continue;
       try {
-        files[path] = await _store.take(path);
+        final blob = await _store.take(path);
+        if (_owner._disposed || _owner._failure != null) return;
+        final observation = JournalEdit._(source, path, blob, _serial, {});
+        files.add(observation);
+        _observe(observation, live: true);
       } on Exception {
         _warn(source.turn, 'partial');
       }
     }
-    if (_scripts.length >= 48) _scripts.remove(_scripts.keys.first);
-    _scripts[(source.turn, tool)] = (serial: serial, before: files);
   }
 
   Future<void> _afterCommand(ChangeOrigin source, String status) async {
-    final start = _scripts.remove((source.turn, source.tool));
-    if (start == null) return;
-    for (final entry in start.before.entries) {
-      final path = entry.key;
-      if (!await _eligible(path) || !await journalSmallFile(path)) {
-        _warn(source.turn, 'partial');
-        continue;
+    final tool = source.tool;
+    if (tool == null) return;
+    final id = (source.turn, tool);
+    final pending = _scripts[id];
+    if (pending == null) return;
+    try {
+      for (final observation in pending) {
+        final path = observation.path;
+        if (!await _eligible(path) || !await journalSmallFile(path)) {
+          _warn(source.turn, 'partial');
+          continue;
+        }
+        final now = await _store.take(path);
+        _release(observation);
+        if (observation.before == now) continue;
+        final intervening = (_last(path)?.serial ?? 0) > observation.serial;
+        final record = _begin(
+          source,
+          path,
+          observation.before,
+          live: false,
+          flags: {
+            'shell',
+            if (status != 'succeeded') 'incomplete',
+            if (intervening || observation.conflict) 'conflict',
+          },
+        );
+        _finish(record, now);
       }
-      final now = await _store.take(path);
-      if (entry.value == now) continue;
-      final intervening = (_last(path)?.serial ?? 0) > start.serial;
-      final record = _begin(
-        source,
-        path,
-        entry.value,
-        live: false,
-        flags: {
-          'shell',
-          if (status != 'succeeded') 'incomplete',
-          if (intervening) 'conflict',
-        },
-      );
-      _finish(record, now);
+    } finally {
+      _releaseCommand(id);
     }
   }
 
@@ -473,6 +514,11 @@ class ChangeJournal {
       if (e.before != null) yield e.before!;
       if (e.after != null) yield e.after!;
     }
+    for (final files in _scripts.values) {
+      for (final observation in files) {
+        if (observation.before != null) yield observation.before!;
+      }
+    }
     for (final diff in _native.values) {
       if (diff.blob != null) yield diff.blob!;
     }
@@ -533,10 +579,13 @@ class ChangeJournal {
     final warnings = <String>{};
     final selected = <String>{};
     final requested = paths?.map(_owner._key).toSet();
+    // "Last edit" describes a user turn. A file filter may narrow its
+    // contents, never walk further back to an unrelated request.
     final wanted = _records
         .where(
           (e) =>
-              (requested == null ||
+              (latest ||
+                  requested == null ||
                   requested.contains(e.path) ||
                   requested.contains(e.movedFrom)) &&
               (e.changed || e.finished == null || e.conflict),
@@ -677,8 +726,9 @@ class ChangeJournal {
       }
       if (from != null) versions[from] = (name: _relative(from), blob: null);
     }
-    if (wanted.isEmpty) warnings.add('noEvidence');
-    if (files.isEmpty && wanted.isNotEmpty && !warnings.contains('excluded')) {
+    if (!selected.any(wanted.contains) || chains.isEmpty) {
+      warnings.add('noEvidence');
+    } else if (files.isEmpty && !warnings.contains('excluded')) {
       warnings.add('noNetChange');
     }
     final commands = _commands.values.where(

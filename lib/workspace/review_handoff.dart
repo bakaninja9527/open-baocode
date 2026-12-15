@@ -8,6 +8,7 @@ class _ReviewHandoff {
     this.snapshot,
     this.restricted,
     this.request,
+    this.task,
     this.target,
     this.id,
     this.staleAtStart,
@@ -18,6 +19,7 @@ class _ReviewHandoff {
   final FrozenChanges snapshot;
   final bool restricted;
   final String request;
+  final String task;
   final String target;
   final bool Function() _approved;
   bool authorized() => !expired && _approved();
@@ -183,10 +185,29 @@ class _ReviewHandoff {
     final request = original(snap);
     final stale = await snap.stale();
     final l = workspace.l10n();
-    String routing() => jsonEncode([
-      for (final c in compatible(target))
-        [c.ref, c.provider.launchFingerprint, c.preset, c.trusted],
-    ]);
+    final task = _limit(_redact((input['text'] as String).trim()), 1200);
+    final profile = input['rules'] as String? ?? 'auto';
+    String routing() {
+      final plan = providers.planFor(
+        target,
+        engine: ModelEngine.claude,
+        rules: profile,
+      );
+      return jsonEncode([
+        plan.engine.name,
+        plan.profile,
+        providers.profilePath(plan.profile),
+        for (final c in compatible(target))
+          [
+            c.ref,
+            c.provider.launchFingerprint,
+            providers.credentialVersion(c.provider.id),
+            c.preset,
+            c.trusted,
+          ],
+      ]);
+    }
+
     final planned = routing();
     final channels = compatible(target)
         .map((e) => e.provider.name)
@@ -204,7 +225,8 @@ class _ReviewHandoff {
     final selection = ReviewSelection(
       scope,
       [
-        if (spec['scope'] != 'uncommitted') _limit(request, 420),
+        if (spec['scope'] != 'uncommitted') request,
+        if (task != request) task,
         if (problems.isNotEmpty) l.turnDiffPartial,
         if (stale.isNotEmpty) '${l.turnDiffStale} · ${stale.join(', ')}',
       ].join('\n'),
@@ -228,7 +250,9 @@ class _ReviewHandoff {
         !identical(SessionTools._callerOf(workspace, call), parent) ||
         parent.archived ||
         planned != routing()) {
-      throw StateError('Review channel or privacy changed. No file was sent.');
+      throw StateError(
+        'Review channel, account, rules or privacy changed. No file was sent.',
+      );
     }
     final accepted = snap.only(selection.selected);
     return _ReviewHandoff(
@@ -236,6 +260,7 @@ class _ReviewHandoff {
       accepted,
       restricted,
       original(accepted),
+      task,
       target,
       ChatSession.newTurnId(),
       [
@@ -253,12 +278,12 @@ class _ReviewHandoff {
     );
   }
 
-  String firstMessage(String task) {
+  String firstMessage() {
     final files = snapshot.files;
     return [
       'Independently review the assigned changes. Return findings to the parent, ordered by severity, with file, line, evidence and any uncertainty. Do not fix files.',
       'Original request:\n$request',
-      'Review request:\n${_limit(_redact(task), 1200)}',
+      'Review request:\n$task',
       'Read the frozen diff of each segment with session_changes(snapshot: "${snapshot.id}", segment: 0, view: "diff"). '
           'Use the supplied next offset to finish a long diff. Do not use the working tree or HEAD.',
       'Read the before or after view only for necessary context. No cross-session delegation.',

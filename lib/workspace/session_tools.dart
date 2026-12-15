@@ -692,7 +692,7 @@ abstract final class SessionTools {
             workspace,
             call,
             thread,
-            transfer?.firstMessage(text) ??
+            transfer?.firstMessage() ??
                 switch (worktree) {
                   (:final path, :final branch) =>
                     'Work in $path (branch $branch, a worktree made for this '

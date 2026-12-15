@@ -450,6 +450,7 @@ class ChangeReview extends ChangeNotifier {
   void abandon(String reason) {
     if (_failure != null) return;
     _failure = reason;
+    journal._close();
     _changes = const [];
     if (!_disposed) notifyListeners();
   }
