@@ -1,5 +1,5 @@
 // What the welcome demo's agent does (export_test.dart records it): the
-// showcase's rate limiter (tool/showcase/code.dart), told in plain words,
+// demo's rate limiter (tool/welcome_demo/code.dart), told in plain words,
 // with what the app draws best: the web searched, a table, a formula, a
 // diagram and code; subagents at work beside a background task, each
 // step of theirs under its card; edits, the tests run, and a picture made
@@ -8,9 +8,9 @@
 import 'dart:convert';
 import 'dart:io';
 
-import '../showcase/code.dart';
-import '../showcase/show_transport.dart';
-import '../showcase/story.dart';
+import 'code.dart';
+import 'show_transport.dart';
+import 'story.dart';
 
 String t(String en, String zh) => Story.t(en, zh);
 

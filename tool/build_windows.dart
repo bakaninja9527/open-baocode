@@ -19,11 +19,6 @@
 //   dart run tool/build_windows.dart --patched-engine
 //                                                  put in tool/engine's
 //                                                  flutter_windows.dll (x64)
-//   dart run tool/build_windows.dart --channel      the channel build
-//                                                  (BAOCODE_CHANNEL;
-//                                                  lib/channel/), its
-//                                                  installer named
-//                                                  -setup-channel.exe
 //   dart run tool/build_windows.dart --arch arm64   say which processor
 //                                                  flutter builds for: this
 //                                                  machine's (flutter builds
@@ -54,6 +49,8 @@
 // release.
 import 'dart:ffi' show Abi;
 import 'dart:io';
+
+import 'bundle_licenses.dart';
 
 import 'package:crypto/crypto.dart';
 
@@ -145,7 +142,6 @@ Future<void> main(List<String> arguments) async {
             !arguments[releaseAt + 1].startsWith('--')
       ? arguments[releaseAt + 1]
       : 'latest';
-  final channel = arguments.contains('--channel');
   final archAt = arguments.indexOf('--arch');
   final arch = archAt >= 0 && archAt + 1 < arguments.length
       ? arguments[archAt + 1]
@@ -168,17 +164,15 @@ Future<void> main(List<String> arguments) async {
   final version = _readVersion(File('${root.path}\\pubspec.yaml'));
 
   if (!skipBuild) {
-    _step(
-      'Building the Release bundle for $arch'
-      '${channel ? ' (the channel build)' : ''}',
-    );
+    _step('Building the Release bundle for $arch');
     final symbols = Directory('${root.path}\\$_symbolsRelative')
       ..createSync(recursive: true);
     await _run('flutter', [
       'build',
       'windows',
       '--release',
-      if (channel) '--dart-define=BAOCODE_CHANNEL=true',
+      if (Platform.environment['GITHUB_SHA'] case final sha?)
+        '--dart-define=OPEN_BAOCODE_COMMIT=${sha.substring(0, 10)}',
       // Not --split-debug-info, which would also leave the app's stack
       // traces (errors.log) unnamed, as offsets.
       '--extra-gen-snapshot-options=--save-debugging-info='
@@ -253,6 +247,7 @@ Future<void> main(List<String> arguments) async {
     bundleBash(Directory('${root.path}/build/community-bash'), bundle);
   }
 
+  bundleLicenses(root, bundle);
   _step('Compiling the installer');
   final iscc = _findIscc();
   installers.createSync(recursive: true);
@@ -261,7 +256,6 @@ Future<void> main(List<String> arguments) async {
     '/DAppVersion=${version.full}',
     '/DOutDir=${installers.path}',
     '/DArch=$arch',
-    if (channel) '/DEdition=-channel',
     '${root.path}\\tool\\baocode.iss',
   ], root.path);
 
@@ -283,7 +277,7 @@ Future<void> main(List<String> arguments) async {
   _step('Done');
   final installer = File(
     '${installers.path}\\Open-BaoCode-${version.marketing}-setup'
-    '${arch == 'x64' ? '' : '-$arch'}${channel ? '-channel' : ''}.exe',
+    '${arch == 'x64' ? '' : '-$arch'}.exe',
   );
   for (final file in [installer, ...servers]) {
     if (!file.existsSync()) continue;

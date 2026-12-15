@@ -7,7 +7,6 @@ import 'package:baocode/ide/ide_hover.dart';
 import 'package:baocode/ide/ide_button.dart';
 import 'package:baocode/ide/ide_back_button.dart';
 import 'package:baocode/ide/ide_spinning.dart';
-import 'package:baocode/models/featured_upstreams.dart';
 import 'package:baocode/theme/codicons.dart';
 import 'package:baocode/kernel/claude_code/claude_core_setting.dart';
 import 'package:baocode/kernel/claude_code/claude_haiku.dart';
@@ -182,7 +181,6 @@ void main() {
     CodexService? codex,
     ModelTester testModel = testModelThroughClaudeCode,
     Workspace? workspace,
-    Future<List<FeaturedUpstream>>? featured,
     MagpieFollow? magpie,
     ClaudeResetsService? claudeResets,
   }) async {
@@ -198,7 +196,6 @@ void main() {
             testModel: testModel,
             codex: codex,
             workspace: workspace,
-            featured: featured,
             magpie: magpie,
             claudeResets: claudeResets,
           ),
@@ -337,7 +334,7 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('on BaoCode\'s own core there is no built-in provider: '
+  testWidgets('on Open-BaoCode\'s own core there is no built-in provider: '
       'neither listed nor offered as the default', (tester) async {
     ClaudeCore.current = () => ClaudeCore.builtin;
     // Picked on the CLI: Claude Code's own default, and its Haiku.
@@ -1984,7 +1981,7 @@ void main() {
       expect(find.text('Connection'), findsOneWidget);
     }, variant: TargetPlatformVariant({TargetPlatform.macOS}));
 
-    testWidgets('user order overrides featured site and magpie placement', (
+    testWidgets('user order applies to local and remote providers', (
       tester,
     ) async {
       await providers.save(Magpie.provider('magpie'));
@@ -2002,14 +1999,6 @@ void main() {
           baseUrl: 'https://plain.example.com',
         ),
       );
-      final featured = [
-        FeaturedUpstream(
-          id: 'beta',
-          name: 'Beta Relay',
-          url: Uri.parse('https://beta.example.com'),
-          hosts: const ['api.beta.example.com'],
-        ),
-      ];
       final magpie = MagpieFollow(
         providers: providers,
         probe: () async =>
@@ -2017,7 +2006,7 @@ void main() {
         list: (_, _) async => const [],
         claudeSettings: () async => null,
       );
-      await pump(tester, featured: Future.value(featured), magpie: magpie);
+      await pump(tester, magpie: magpie);
       await tester.pump();
       expect(top(tester, 'magpie'), lessThan(top(tester, 'Beta')));
       expect(top(tester, 'Beta'), lessThan(top(tester, 'Plain')));

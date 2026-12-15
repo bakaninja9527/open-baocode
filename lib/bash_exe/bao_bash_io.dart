@@ -212,7 +212,7 @@ class IoBaoBashHost implements BaoBashHost {
       try {
         await entry.delete(recursive: true);
       } on FileSystemException catch (error) {
-        debugPrint('BaoCode Bash: ${entry.path} stays: ${error.message}');
+        debugPrint('Open-BaoCode Bash: ${entry.path} stays: ${error.message}');
       }
     }
   }

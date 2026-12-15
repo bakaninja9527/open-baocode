@@ -77,7 +77,7 @@ class BrandLogo extends StatelessWidget {
   }
 }
 
-/// BaoCode's own mark, without the app icon's tile
+/// The Open-BaoCode mark without the desktop icon background.
 /// (`assets/branding/logo.svg`): [size] wide, in [color] (the icons' around
 /// it when null), as a codicon is drawn.
 class BaoCodeLogo extends StatelessWidget {
@@ -96,7 +96,6 @@ class BaoCodeLogo extends StatelessWidget {
       child: Center(
         child: SvgPicture.asset(
           asset,
-          // 56 by 42: as wide as the square, a little in from its sides.
           width: size * .875,
           colorFilter: color == null
               ? null

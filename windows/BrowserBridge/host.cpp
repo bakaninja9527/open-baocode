@@ -37,7 +37,7 @@
 
 static SRWLOCK out_lock = SRWLOCK_INIT;
 static SRWLOCK socket_lock = SRWLOCK_INIT;
-static SOCKET bao = INVALID_SOCKET;  // The socket to BaoCode, while connected.
+static SOCKET bao = INVALID_SOCKET;  // The socket to Open-BaoCode, while connected.
 static const char* origin = "";
 static HANDLE input;
 static HANDLE output;

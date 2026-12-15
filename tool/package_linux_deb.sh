@@ -6,22 +6,10 @@
 # executable (lib/remote/remote_binaries.dart); the app downloads the
 # builds they name.
 #
-#   sh tool/package_linux_deb.sh            the standard build
-#   sh tool/package_linux_deb.sh --channel  the channel build (built with
-#                                           BAOCODE_CHANNEL=true in the
-#                                           environment and as a dart-define):
-#                                           its files end in -channel, and it
-#                                           depends on WebKitGTK, for its
-#                                           login window
+#   sh tool/package_linux_deb.sh
 set -eu
 
-edition=
-webkit=
-case "${1:-}" in
-  --channel) edition=-channel; webkit=", libwebkit2gtk-4.1-0" ;;
-  "") ;;
-  *) echo "Unknown argument: $1" >&2; exit 1 ;;
-esac
+[ "$#" -eq 0 ] || { echo "No arguments expected" >&2; exit 1; }
 
 root=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
 version=$(sed -n 's/^version:[[:space:]]*//p' "$root/pubspec.yaml")
@@ -43,6 +31,8 @@ if [ -f "$root/build/remote/servers.json" ]; then
   mkdir -p "$bundle/remote"
   cp "$root/build/remote/VERSION" "$root/build/remote/servers.json" "$bundle/remote/"
 fi
+
+dart run "$root/tool/bundle_licenses.dart" "$bundle"
 
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
@@ -95,7 +85,7 @@ Version: ${marketing}
 Section: devel
 Priority: optional
 Architecture: ${package_arch}
-Depends: libc6 (>= ${glibc}), libgtk-3-0, libblkid1, liblzma5, libegl1, libgles2${webkit}
+Depends: libc6 (>= ${glibc}), libgtk-3-0, libblkid1, liblzma5, libegl1, libgles2
 Maintainer: Open-BaoCode <bakaninja9527@users.noreply.github.com>
 Homepage: https://github.com/bakaninja9527/open-baocode
 Description: Open-BaoCode desktop for Linux
@@ -104,7 +94,7 @@ EOF
 
 out="$root/build/installers"
 mkdir -p "$out"
-name="Open-BaoCode-${marketing}-linux-${package_arch}${edition}"
+name="Open-BaoCode-${marketing}-linux-${package_arch}"
 dpkg-deb --build --root-owner-group "$stage" "$out/$name.deb"
 tar -C "$bundle" -czf "$out/$name.tar.gz" .
 echo "Wrote $out/$name.deb"

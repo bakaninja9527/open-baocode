@@ -316,7 +316,6 @@ void main() {
         wrap(
           ModelsSettingsPage(
             providers: providers,
-            featured: Future.value(const []),
             claudeSettingsGuard: guard,
           ),
         ),

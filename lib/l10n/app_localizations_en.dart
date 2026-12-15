@@ -1819,7 +1819,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aboutDescription =>
-      'Agents run Claude Code as a local process; what they do — messages, tools, diffs and panels — is shown here.';
+      'Work with local coding agents, review changes and manage projects in one workspace.';
 
   @override
   String get agentUntitled => 'New Chat';
@@ -6948,20 +6948,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get modelsDragToReorder => 'Drag to reorder';
 
   @override
-  String get modelsFeaturedWhy => 'Why am I seeing this?';
-
-  @override
-  String get modelsFeaturedNote =>
-      'These sites are officially listed by Open-BaoCode';
-
-  @override
-  String get modelsFeaturedNoteHow =>
-      'Add the one-click import to be listed too, for free';
-
-  @override
-  String get modelsFeaturedNoteLink => 'List My Site Too';
-
-  @override
   String modelsImportTitle(String host) {
     return 'Import an upstream from $host';
   }
@@ -6974,9 +6960,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get modelsImportKeyLabel => 'Key';
-
-  @override
-  String get modelsImportListedBadge => 'Officially listed';
 
   @override
   String get modelsImportNoKey => 'none, add it afterwards';
@@ -8971,22 +8954,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cmdShowSetupGuide => 'Show Setup Guide';
 
   @override
-  String get cmdStarOnGitHub => 'Star Open-BaoCode on GitHub';
-
-  @override
-  String get starPromptMessage => 'Enjoying Open-BaoCode?';
-
-  @override
-  String get starPromptDetail =>
-      'Open-BaoCode is free and open source. If it helps you, a star on GitHub helps other people find it.';
-
-  @override
-  String get starPromptStar => 'Star on GitHub';
-
-  @override
-  String get starPromptLater => 'Maybe Later';
-
-  @override
   String get cmdResetFeatureTips => 'Reset Feature Tips';
 
   @override
@@ -9648,7 +9615,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mobileSettingsDescription =>
-      'Follow and drive this computer\'s agents from Open-BaoCode on your phone: directly on the same network, across the internet through a hole punched in the routers between them, or through Open-BaoCode\'s relay when neither works. What goes between them is end-to-end encrypted; a relay cannot read it.';
+      'Pair a compatible phone client for direct access. You may also specify your own relays.';
 
   @override
   String get mobileAllow => 'Allow Phones to Connect';
@@ -9683,7 +9650,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mobilePairDescription =>
-      'Scan the code with Open-BaoCode on the phone (Me → Paired computers → Pair a computer), or pick this computer under Nearby Computers there.';
+      'Scan the pairing code in a compatible client, or select this computer on the same network.';
 
   @override
   String get mobilePairShow => 'Show QR Code';
@@ -9700,13 +9667,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get mobilePairQrHint =>
       'Click to copy the link, to paste on the phone';
-
-  @override
-  String get mobileGetApp => 'Get the Phone App';
-
-  @override
-  String get mobileGetAppDescription =>
-      'Scan with the phone\'s camera: the same downloads as on GitHub Releases.';
 
   @override
   String get mobileGetAndroidDetail => 'The APK; it keeps itself up to date';
@@ -9823,7 +9783,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mobileRelayCustomDescription =>
-      'The address of a relay you run yourself (baocode-relay).';
+      'Address of a compatible relay that you trust.';
 
   @override
   String get mobileRelayInUse => 'In use';
@@ -9841,9 +9801,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mobileRelayAdd => 'Add Relay';
 
   @override
-  String get mobileRelayAddPick => 'Choose…';
-
-  @override
   String get mobileRelayMode => 'How';
 
   @override
@@ -9851,14 +9808,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mobileRelayModeAutoDescription =>
-      'Open-BaoCode\'s relays, the nearest that answers.';
+      'Use the nearest of your configured relays, or connect directly if the list is empty.';
 
   @override
   String get mobileRelayModePinned => 'Your List';
 
   @override
   String get mobileRelayModePinnedDescription =>
-      'The relays you list, in order: the next when one cannot be reached, and back to an earlier one once it can. Open-BaoCode\'s, or custom addresses.';
+      'Try your relays in order. With an empty list only direct connections are available.';
 
   @override
   String get mobileRelayModeDirect => 'Direct Only';
@@ -11607,221 +11564,15 @@ class AppLocalizationsEn extends AppLocalizations {
       'WSL could not start this distribution: check that WSL is installed and that the distribution is listed by wsl --list.';
 
   @override
-  String get channelSetupTitle => 'Welcome to Open-BaoCode';
-
-  @override
-  String get channelSetupLead =>
-      'Finish your first-time setup on GitHub Releases. It takes about 10 seconds.';
-
-  @override
-  String get channelSetupStepTitle => 'Finish setup in your browser';
-
-  @override
-  String get channelSetupStep =>
-      'Open-BaoCode opens GitHub Releases in your browser. Once the page says it\'s done, Open-BaoCode continues on its own.';
-
-  @override
-  String get channelSetupWaitingTitle => 'Waiting for your browser…';
-
-  @override
-  String get channelSetupWaiting =>
-      'Once the page says it\'s done, Open-BaoCode continues on its own. Closed the page by mistake? Open it again.';
-
-  @override
-  String get channelSetupOpenFailedTitle => 'Your browser didn\'t open';
-
-  @override
-  String get channelSetupOpenFailed =>
-      'Copy this address and open it in your browser. Once the page says it\'s done, Open-BaoCode continues on its own.';
-
-  @override
-  String get channelSetupAddressCopied => 'Copied';
-
-  @override
-  String get channelSetupOffline =>
-      'Can\'t reach GitHub Releases. You need to be online to finish setup.';
-
-  @override
-  String get channelSetupRetry => 'Retry';
-
-  @override
-  String get channelSetupDoneTitle => 'Setup complete';
-
-  @override
-  String get channelSetupOpen => 'Finish Setup in Browser';
-
-  @override
-  String get channelSetupOpenAgain => 'Open the Page Again';
-
-  @override
-  String get channelSetupNoResponse => 'Browser not responding?';
-
-  @override
-  String get channelSetupPasteLead =>
-      'If the page shows a link, copy it and paste it here:';
-
-  @override
-  String get channelSetupPasteConfirm => 'OK';
-
-  @override
-  String get channelSetupLinkInvalid =>
-      'That isn\'t the link from the page. Copy the whole link shown there.';
-
-  @override
-  String get channelSetupLinkOther =>
-      'That link is for another Open-BaoCode install. Use the page this Open-BaoCode opened.';
-
-  @override
-  String get channelSetupTrouble => 'Having trouble?';
-
-  @override
-  String get channelSetupOnceTitle => 'Only once';
-
-  @override
-  String get channelSetupOnce =>
-      'Once it\'s done, this won\'t show again, not even after an update.';
-
-  @override
-  String get channelSetupPrivateTitle => 'Nothing personal';
-
-  @override
-  String get channelSetupPrivate =>
-      'The page only tells Open-BaoCode where you heard of it, like a video or a website.';
-
-  @override
-  String get channelSetupFindingTitle => 'Getting your channel ready…';
-
-  @override
-  String get channelSetupFinding => 'Just a moment.';
-
-  @override
-  String get channelSetupSiteOfflineTitle => 'Can\'t reach GitHub Releases';
-
-  @override
-  String get channelSetupSiteOffline =>
-      'Open-BaoCode needs to be online to read your channel. Check your connection and retry.';
-
-  @override
-  String get channelSetupUnavailableTitle => 'This channel isn\'t available';
-
-  @override
-  String get channelSetupUnavailable =>
-      'The channel this installer came from doesn\'t have accounts set up yet. If you downloaded it through another channel, confirm where you came from in your browser; otherwise contact whoever gave you the installer, or download the standard edition from GitHub Releases.';
-
-  @override
-  String get channelSetupConfirmAgain => 'Confirm in Browser';
-
-  @override
-  String channelWelcomeTitle(String channel) {
-    return 'Welcome to $channel';
-  }
-
-  @override
-  String channelWelcomeText(String channel) {
-    return 'Sign in to your $channel account to get started.';
-  }
-
-  @override
-  String get channelWelcomeSignIn => 'Sign In';
-
-  @override
-  String get channelWelcomeSigningIn => 'Sign in in the window that opened…';
-
-  @override
-  String get channelWelcomePreparing => 'Getting ready…';
-
-  @override
-  String channelWelcomeFailed(String error) {
-    return 'Couldn\'t finish signing in: $error';
-  }
-
-  @override
-  String get channelAccountTitle => 'Account';
-
-  @override
-  String get channelAccountBalance => 'Balance';
-
-  @override
-  String get channelAccountRefresh => 'Refresh';
-
-  @override
-  String get channelAccountSignOut => 'Sign Out';
-
-  @override
-  String get channelAccountSignOutTitle => 'Sign out?';
-
-  @override
-  String channelAccountSignOutDetail(String channel) {
-    return 'You\'ll need to sign in to $channel again to keep using Open-BaoCode.';
-  }
-
-  @override
-  String get channelAccountOpenSite => 'Open Website';
-
-  @override
-  String get channelAccountDefaultModel => 'Default model for new chats';
-
-  @override
-  String get channelAccountNoModels =>
-      'The key in use doesn\'t reach any models.';
-
-  @override
-  String get channelAccountKeys => 'My API Keys';
-
-  @override
-  String get channelAccountCreateKey => 'Create Key';
-
-  @override
-  String get channelAccountKeyName => 'Name';
-
-  @override
-  String get channelAccountKeyGroup => 'Group';
-
-  @override
-  String get channelAccountUseKey => 'Use This Key';
-
-  @override
-  String get channelAccountInUse => 'In Use';
-
-  @override
-  String get channelAccountNoKeys => 'No API keys yet.';
-
-  @override
-  String get channelAccountSignedOut => 'You\'re not signed in.';
-
-  @override
-  String get channelAccountUnavailable =>
-      'This channel isn\'t available. Contact whoever gave you the installer.';
-
-  @override
-  String channelAccountFailed(String error) {
-    return 'Something went wrong: $error';
-  }
-
-  @override
-  String channelAccountBlocked(String site, String request) {
-    return '$site refused this computer\'s connection ($request); its firewall may be blocking the IP of your network or proxy. Try another network, or reach $site without the proxy.';
-  }
-
-  @override
   String get settingsSectionAbout => 'About';
 
   @override
-  String get aboutTagline =>
-      'Independent community fork of BaoCode. Issues and pull requests welcome.';
+  String get aboutTagline => 'An open-source coding assistant and desktop IDE.';
 
   @override
   String aboutVersion(String version, int build) {
     return 'Version $version ($build)';
   }
-
-  @override
-  String aboutRepository(String repository) {
-    return '$repository · free and open source, under the GPL-3.0';
-  }
-
-  @override
-  String get aboutWebsite => 'Website';
 
   @override
   String get aboutChangelog => 'Changelog';
@@ -15077,9 +14828,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get generalSettingsCommandLine => 'Command Line';
 
   @override
-  String get baoBashRecommended => 'Open-BaoCode Bash (recommended)';
-
-  @override
   String get baoBashDescription =>
       'A complete bash for agents on Windows: rg, grep, sed, awk, find, jq, tar and some 80 other common commands built in, no Git for Windows needed, and C:\\ and /c/ paths alike. Both the built-in core and Claude Code\'s run their agents\' commands with it.';
 
@@ -15119,23 +14867,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String baoBashFailed(String error) {
     return 'Could not install it: $error';
   }
-
-  @override
-  String get baoBashNoticeTitle =>
-      'On Windows, Open-BaoCode Bash is recommended';
-
-  @override
-  String get baoBashNoticeBody =>
-      'Agents run commands more reliably with it. It brings bash with rg, grep, sed, awk, find, jq, tar and some 80 other common commands, no Git for Windows needed; it takes C:\\ and /c/ paths alike, so commands no longer fail on the differences between cmd and PowerShell.';
-
-  @override
-  String get baoBashNoticeLater => 'Not Now';
-
-  @override
-  String get baoBashSource => 'Open source:';
-
-  @override
-  String get baoBashHintInstall => 'Install and Use';
 
   @override
   String get commandLineShell => 'Shell';
@@ -15664,4 +15395,13 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get engineBusy =>
       'Wait for this turn and its background tasks to finish before switching.';
+
+  @override
+  String get aboutLicense => 'License and notices';
+
+  @override
+  String get aboutComponents => 'Component licenses';
+
+  @override
+  String get bundledBash => 'Open-BaoCode Bash';
 }

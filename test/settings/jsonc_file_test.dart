@@ -227,7 +227,7 @@ void main() {
       expect(argv.read(), 'zh-cn');
 
       File(argv.path).writeAsStringSync(
-        '// BaoCode reads this first.\n{\n  "locale": "en", // English\n}\n',
+        '// Open-BaoCode reads this first.\n{\n  "locale": "en", // English\n}\n',
       );
       final next = ArgvSettings(argv.path)..loadSync();
       addTearDown(next.dispose);
@@ -235,7 +235,7 @@ void main() {
       await next.write(null);
       expect(
         File(argv.path).readAsStringSync(),
-        '// BaoCode reads this first.\n{\n}\n',
+        '// Open-BaoCode reads this first.\n{\n}\n',
       );
       expect(next.locale, isNull);
     });

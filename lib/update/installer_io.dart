@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
-import '../channel/channel_setup.dart' show ChannelSetup;
 import 'update_io.dart';
 import 'update_signature.dart';
 import 'update_manifest.dart';
@@ -57,28 +56,16 @@ PlatformUpdates? platformUpdates({required String updatesDirectory}) {
   } else {
     return null;
   }
-  final edition = editionUpdatePlatform(
-    platform,
-    channel: ChannelSetup.channelBuild,
-  );
   return PlatformUpdates(
-    platform: edition,
+    platform: platform,
     manifestUrl: manifestUrl,
     backend: IoUpdateBackend(
       directory: updatesDirectory,
-      userAgent: 'BaoCode/$currentAppVersion ($edition)',
+      userAgent: 'Open-BaoCode/$currentAppVersion ($platform)',
     ),
     installer: installer,
   );
 }
-
-/// [platform]'s download for the build's edition: the channel build's
-/// (`windows-x64-channel`…) for it, which a release has beside the standard
-/// one's, signed for it alone; the standard build's otherwise. Each edition
-/// updates to itself.
-@visibleForTesting
-String editionUpdatePlatform(String platform, {required bool channel}) =>
-    channel ? '$platform-channel' : platform;
 
 /// The Mac build an app updates to: the one for the processor. An Intel
 /// build run by Rosetta on Apple silicon (the wrong download) takes the
@@ -207,7 +194,7 @@ class WindowsUpdateInstaller implements UpdateInstaller {
     final uninstaller = File(p.join(p.dirname(executable), 'unins000.exe'));
     if (!await uninstaller.exists()) {
       throw const ManualUpdateRequired(
-        'BaoCode was not installed by its installer',
+        'Open-BaoCode was not installed by its installer',
       );
     }
     final arguments = windowsInstallerArguments(
@@ -304,11 +291,11 @@ class MacUpdateInstaller implements UpdateInstaller {
   Future<PreparedUpdate> prepare(String file, UpdateRelease release) async {
     final app = appBundle;
     if (p.extension(app) != '.app') {
-      throw const ManualUpdateRequired('BaoCode is not in an app bundle');
+      throw const ManualUpdateRequired('Open-BaoCode is not in an app bundle');
     }
     if (app.contains('/AppTranslocation/')) {
       throw const ManualUpdateRequired(
-        'macOS runs BaoCode from a temporary place: move it to Applications',
+        'macOS runs Open-BaoCode from a temporary place: move it to Applications',
       );
     }
     if (!await _writable(p.dirname(app))) {
@@ -436,7 +423,7 @@ String macUpdateScript({
 }) =>
     '''
 #!/bin/bash
-# Installs a BaoCode update once the app has quit, then opens it again
+# Installs a Open-BaoCode update once the app has quit, then opens it again
 # (lib/update/installer_io.dart).
 pid=$pid
 target=${_shQuote(target)}
@@ -449,7 +436,7 @@ for _ in \$(seq 1 1200); do
   sleep 0.1
 done
 if kill -0 "\$pid" 2>/dev/null; then
-  echo "BaoCode is still running: not installed"
+  echo "Open-BaoCode is still running: not installed"
   exit 1
 fi
 new="\$target.baocode-new"
@@ -516,7 +503,7 @@ class LinuxUpdateInstaller implements UpdateInstaller {
   Future<PreparedUpdate> prepare(String file, UpdateRelease release) async {
     if (p.dirname(executable) != linuxInstallDirectory || !await _packaged()) {
       throw const ManualUpdateRequired(
-        'BaoCode was not installed by its package',
+        'Open-BaoCode was not installed by its package',
       );
     }
     if (!await File(pkexec).exists()) {
@@ -566,7 +553,7 @@ String linuxUpdateScript({
 }) =>
     '''
 #!/bin/bash
-# Installs a BaoCode update, then opens it again once the app has quit
+# Installs a Open-BaoCode update, then opens it again once the app has quit
 # (lib/update/installer_io.dart).
 pid=$pid
 package=${_shQuote(package)}

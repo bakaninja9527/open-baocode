@@ -10,7 +10,7 @@ import 'package:path/path.dart' as p;
 /// runs answered here: `pluginkit` for the Finder extension, PowerShell
 /// for Explorer's registry keys.
 void main() {
-  const labels = (agent: 'Open with BaoCode', ide: 'Open with Fast Ide');
+  const labels = (agent: 'Open with Open-BaoCode', ide: 'Open with Fast Ide');
 
   group('macOS (the Finder extension)', () {
     late Directory root;
@@ -122,7 +122,7 @@ void main() {
   });
 
   group('Windows (Explorer\'s registry keys)', () {
-    const exe = r'C:\Program Files\BaoCode\baocode.exe';
+    const exe = r'C:\Program Files\Open-BaoCode\baocode.exe';
     late List<Map<String, String>?> environments;
     late String where;
 
@@ -152,7 +152,7 @@ void main() {
         r'Software\Classes\Directory\Background\shell\Open-BaoCode',
         r'Software\Classes\Directory\Background\shell\Open-BaoCodeFastIde',
       ]);
-      expect(entries[0].label, 'Open with BaoCode');
+      expect(entries[0].label, 'Open with Open-BaoCode');
       expect(entries[0].command, '"$exe" --baocode-agent "%1"');
       expect(entries[1].label, 'Open with Fast Ide');
       expect(entries[1].command, '"$exe" --baocode-cli "%1" -n "%1"');
@@ -176,7 +176,7 @@ void main() {
       expect(written, hasLength(6));
       expect(written.first, {
         'key': r'Software\Classes\*\shell\Open-BaoCode',
-        'label': 'Open with BaoCode',
+        'label': 'Open with Open-BaoCode',
         'command': '"$exe" --baocode-agent "%1"',
       });
     });

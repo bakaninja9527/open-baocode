@@ -2594,7 +2594,7 @@ class AgyTransportCore {
       _toldBrief = const ForeignBrief();
       return [
         if (options.instructions case final text? when text.isNotEmpty) text,
-        'Notes from BaoCode, the app you run in, come in <system-reminder> '
+        'Notes from Open-BaoCode, the app you run in, come in <system-reminder> '
             'tags in the user\'s messages: take them in, without mentioning '
             'them to the user. One may tell you what was said and done in this '
             'conversation with another model while you were not in it.',
@@ -2605,11 +2605,11 @@ class AgyTransportCore {
           AgyLaunchOptions.defaultAppendedSystemPrompt,
       if (options.instructions case final text? when text.isNotEmpty) text,
       ?(_toldBrief = _brief()).text,
-      'Notes from BaoCode, the app you run in, come in <system-reminder> '
+      'Notes from Open-BaoCode, the app you run in, come in <system-reminder> '
           'tags in the user\'s messages: take them in, without mentioning '
           'them to the user. One may tell you what was said and done in this '
           'conversation with another model while you were not in it. '
-          'Follow BaoCode\'s <citing_code>, <file_links>, and <formatting> '
+          'Follow Open-BaoCode\'s <citing_code>, <file_links>, and <formatting> '
           'rules over any conflicting link or image path rules above (in '
           'particular: use absolute paths without file://, and always wrap '
           'link or image paths containing spaces in angle brackets <...>).',

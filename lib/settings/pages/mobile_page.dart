@@ -10,12 +10,10 @@ import '../../ide/ide_hover.dart';
 import '../../ide/ide_menu.dart';
 import '../../l10n/l10n.dart';
 import '../../link/link_host.dart';
-import '../../link/phone_downloads.dart';
 import '../../link/qr_view.dart';
 import '../../platform/app_platform.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/codicons.dart';
-import '../../workspace/editor_launcher.dart' show openExternal;
 import 'settings_dropdown.dart';
 import 'settings_widgets.dart';
 
@@ -124,7 +122,7 @@ class _MobileSettingsPageState extends State<MobileSettingsPage>
       case LinkHostStatus.failed:
         return l10n.mobileStatusFailed(host.error ?? '');
       case LinkHostStatus.listening:
-        if (host.relayMode == LinkRelayMode.direct) {
+        if (host.relays.isEmpty) {
           return l10n.mobileStatusDirect;
         }
         final info = host.info;
@@ -155,12 +153,6 @@ class _MobileSettingsPageState extends State<MobileSettingsPage>
       title: l10n.settingsSectionMobile,
       description: l10n.mobileSettingsDescription,
       children: [
-        // The app first: no phone pairs without it.
-        SettingsGroup(
-          title: l10n.mobileGetApp,
-          description: l10n.mobileGetAppDescription,
-          children: const [_PhoneDownloads()],
-        ),
         SettingsCard(
           children: [
             SettingsSwitchRow(
@@ -188,11 +180,10 @@ class _MobileSettingsPageState extends State<MobileSettingsPage>
           onToggle: () => setState(() => _relaysOpen = !_relaysOpen),
           children: [
             _relayMode(l10n),
-            if (host.relayMode == LinkRelayMode.pinned) ...[
+            if (host.relayMode != LinkRelayMode.direct) ...[
               for (final (index, url) in host.relays.indexed)
                 _listedRelay(l10n, index, url),
-              _addRelay(l10n),
-              if (_customPicked) _customRelay(l10n),
+              if (_customPicked) _customRelay(l10n) else _addRelay(l10n),
             ],
             if (host.relayMode == LinkRelayMode.direct) ...[
               _directPort(l10n),
@@ -286,7 +277,7 @@ class _MobileSettingsPageState extends State<MobileSettingsPage>
     final host = _host;
     return [
       _modeName(l10n, host.relayMode),
-      if (host.relayMode == LinkRelayMode.pinned)
+      if (host.relayMode == LinkRelayMode.pinned && host.relays.isNotEmpty)
         host.relays.map(_relayName).join(' → '),
     ].join(' · ');
   }
@@ -319,7 +310,7 @@ class _MobileSettingsPageState extends State<MobileSettingsPage>
     );
   }
 
-  /// One of the relays listed, at [index]: moved up or down, or removed
+  /// User-provided relays can be removed down to an empty list.
   /// while it is not the last left.
   Widget _listedRelay(AppLocalizations l10n, int index, String url) {
     final host = _host;
@@ -327,11 +318,11 @@ class _MobileSettingsPageState extends State<MobileSettingsPage>
     void move(int to) {
       final moved = [...list]..removeAt(index);
       moved.insert(to, url);
-      unawaited(host.setPinnedRelays(moved));
+      unawaited(host.setRelays(moved));
     }
 
     final notes = [
-      if (!defaultLinkRelays.contains(url)) l10n.mobileRelayCustom,
+      l10n.mobileRelayCustom,
       if (url == host.activeRelay && host.info?.online == true)
         l10n.mobileRelayInUse,
     ];
@@ -354,54 +345,26 @@ class _MobileSettingsPageState extends State<MobileSettingsPage>
           IdeActionButton(
             icon: Codicons.close,
             tooltip: l10n.mobileRelayRemove,
-            onPressed: list.length < 2
-                ? null
-                : () => unawaited(
-                    host.setPinnedRelays([...list]..removeAt(index)),
-                  ),
+            onPressed: () =>
+                unawaited(host.setRelays([...list]..removeAt(index))),
           ),
         ],
       ),
     );
   }
 
-  /// Adds one of BaoCode's relays not listed yet, or Custom: an address
-  /// typed below.
-  Widget _addRelay(AppLocalizations l10n) {
-    final host = _host;
-    final listed = host.relays;
-    final current = _customPicked
-        ? l10n.mobileRelayCustom
-        : l10n.mobileRelayAddPick;
-    return SettingsRow(
-      label: l10n.mobileRelayAdd,
-      trailing: SettingsDropdown(
-        current: current,
-        semanticLabel: '${l10n.mobileRelayAdd}: $current',
-        entries: () => [
-          for (final url in defaultLinkRelays)
-            if (!listed.contains(url))
-              IdeMenuAction(
-                _relayName(url),
-                onSelected: () {
-                  setState(() {
-                    _customPicked = false;
-                    _customError = null;
-                  });
-                  unawaited(host.setPinnedRelays([...listed, url]));
-                },
-              ),
-          if (defaultLinkRelays.any((url) => !listed.contains(url)))
-            const IdeMenuSeparator(),
-          IdeMenuAction(
-            l10n.mobileRelayCustom,
-            checked: _customPicked,
-            onSelected: () => setState(() => _customPicked = true),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _addRelay(AppLocalizations l10n) => SettingsRow(
+    label: l10n.mobileRelayAdd,
+    trailing: IdeButton(
+      label: l10n.mobileRelayCustom,
+      secondary: true,
+      icon: Codicons.add,
+      onPressed: () => setState(() {
+        _customError = null;
+        _customPicked = true;
+      }),
+    ),
+  );
 
   /// Custom: the address of one's own relay, listed last once it is
   /// entered.
@@ -423,7 +386,7 @@ class _MobileSettingsPageState extends State<MobileSettingsPage>
           if (url != null) _customPicked = false;
         });
         if (url != null) {
-          unawaited(_host.setPinnedRelays([..._host.relays, url]));
+          unawaited(_host.setRelays([..._host.relays, url]));
         }
       },
     ),
@@ -804,70 +767,5 @@ class _MobileSettingsPageState extends State<MobileSettingsPage>
     String two(int n) => n.toString().padLeft(2, '0');
     return '${time.year}-${two(time.month)}-${two(time.day)} '
         '${two(time.hour)}:${two(time.minute)}';
-  }
-}
-
-/// The phone app's downloads, as codes to scan: the site's own links
-/// ([phoneDownloadTargets]), the same as its download page's, which lead to
-/// the release current when scanned. Clicked, opened in the browser.
-class _PhoneDownloads extends StatelessWidget {
-  const _PhoneDownloads();
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 16),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _PhoneDownload(
-            os: 'android',
-            name: 'Android',
-            detail: l10n.mobileGetAndroidDetail,
-          ),
-          _PhoneDownload(
-            os: 'ios',
-            name: l10n.mobileGetIos,
-            detail: l10n.mobileGetIosDetail,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _PhoneDownload extends StatelessWidget {
-  const _PhoneDownload({
-    required this.os,
-    required this.name,
-    required this.detail,
-  });
-
-  final String os;
-  final String name;
-  final String detail;
-
-  @override
-  Widget build(BuildContext context) {
-    final url = phoneDownloadUrl(os);
-    return Column(
-      children: [
-        IdeHover(
-          message: context.l10n.mobileGetOpen(url),
-          child: MouseRegion(
-            cursor: SystemMouseCursors.click,
-            child: GestureDetector(
-              onTap: () => unawaited(openExternal(url)),
-              child: QrView(data: url, size: 148),
-            ),
-          ),
-        ),
-        const SizedBox(height: 10),
-        Text(name, style: SettingsText.label),
-        Text(detail, style: SettingsText.description),
-      ],
-    );
   }
 }

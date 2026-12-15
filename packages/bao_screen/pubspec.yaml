@@ -1,7 +1,7 @@
 name: bao_screen
 description: >-
   Cross-platform remote screen capture, hardware H.264 encode/decode, input
-  injection, and low-latency streaming protocol for BaoCode.
+  injection, and low-latency streaming protocol for Open-BaoCode.
 version: 0.1.0
 publish_to: none
 resolution: workspace

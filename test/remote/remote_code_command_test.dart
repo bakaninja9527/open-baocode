@@ -105,7 +105,7 @@ void main() {
         ['/srv/app', '-g', 'a.dart:3'],
       ]);
 
-      answer = "BaoCode's code command only opens files and folders.";
+      answer = "Open-BaoCode's code command only opens files and folders.";
       final (exit, errors) = await code(['/srv/app', '--version'], hook);
       expect(exit, 1);
       expect(errors, contains('code: $answer'));

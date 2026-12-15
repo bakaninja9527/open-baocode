@@ -40,7 +40,7 @@ void main() {
       ),
       filesOf: (project) => (
         files: _MemoryFiles({
-          '~/code/baocode/README.md': '# BaoCode',
+          '~/code/baocode/README.md': '# Open-BaoCode',
           '~/code/baocode/lib/chat/chat_history_view.dart': 'class View {}',
           '~/code/baocode/assets/logo.png': null,
           '~/code/baocode/node_modules/x/index.js': '',
@@ -105,7 +105,8 @@ void main() {
       hello['device']! as Map<String, Object?>,
     );
     expect(device.addrs.first, '192.168.1.5:47100');
-    expect(device.relays, contains(defaultLinkRelays.first));
+    expect(device.relays, isEmpty);
+    expect(device.direct, isTrue);
   });
 
   test('the offer tells where the desktop is: relays, addresses', () async {
@@ -118,42 +119,39 @@ void main() {
     expect(parsed.address.relays, offer.relays);
   });
 
-  test('relays listed: the first bound to alone, all told and kept; '
-      'automatic again, all of BaoCode\'s', () async {
+  test('only configured relays are used and removing the last restores direct access', () async {
     await host.setEnabled(true);
-    expect(platform.boundRelays, defaultLinkRelays);
-    // The one in use listed at first.
+    expect(platform.boundRelays, isEmpty);
+    expect((await host.beginPairing())!.direct, isTrue);
     await host.setRelayMode(LinkRelayMode.pinned);
-    expect(host.relays, [defaultLinkRelays.first]);
-    expect(platform.boundRelays, host.relays);
-
-    await host.setPinnedRelays([defaultLinkRelays.last]);
-    expect(platform.boundRelays, [defaultLinkRelays.last]);
-
-    // One at an address of one's own first, BaoCode's after it.
+    expect(host.activeRelay, isNull);
+    expect(host.relays, isEmpty);
+    const backup = 'https://second.example.com';
+    await host.setPinnedRelays([backup]);
+    expect(platform.boundRelays, [backup]);
     const own = 'https://relay.example.com';
     const extra = 'https://relay.backup.example.com';
     final binds = platform.binds;
-    await host.setPinnedRelays([own, defaultLinkRelays.last, own]);
-    expect(host.relays, [own, defaultLinkRelays.last]);
+    await host.setPinnedRelays([own, backup, own]);
+    expect(host.relays, [own, backup]);
     expect(host.activeRelay, own);
     expect(platform.boundRelays, [own]);
     expect(platform.binds, binds + 1);
     expect(platform.kept['relayMode'], 'pinned');
-    expect(platform.kept['pinnedRelays'], [own, defaultLinkRelays.last]);
+    expect(platform.kept['pinnedRelays'], [own, backup]);
     expect(platform.kept['pinnedRelay'], own);
     final offer = (await host.beginPairing())!;
-    expect(offer.relays, [own, defaultLinkRelays.last]);
+    expect(offer.relays, [own, backup]);
 
     // One added after the one bound to: not bound again.
     await host.setPinnedRelays([...host.relays, extra]);
     expect(platform.binds, binds + 1);
-    // None: nothing changed.
-    await host.setPinnedRelays(const []);
-    expect(host.relays, hasLength(3));
-
     await host.setRelayMode(LinkRelayMode.auto);
-    expect(platform.boundRelays, defaultLinkRelays);
+    expect(platform.boundRelays, [own, backup, extra]);
+    await host.setRelays(const []);
+    expect(host.relays, isEmpty);
+    expect(platform.boundRelays, isEmpty);
+    expect((await host.beginPairing())!.direct, isTrue);
   });
 
   group('relays listed, in order', () {
@@ -1036,7 +1034,24 @@ void main() {
     expect(host.offer, isNull);
   });
 
+  test('without a gateway, push tokens are neither stored nor sent', () async {
+    expect(phonePushEndpoint(), isNull);
+    expect(phonePushEndpoint('http://push.example.org/v1/push'), isNull);
+    final peer = await pair();
+    await peer.call(LinkMethods.push, {'token': 'ab' * 32, 'done': 'ok'});
+    expect(host.phones.single.push, isNull);
+    expect(platform.posted, isEmpty);
+    await peer.close();
+  });
+
   test('a phone away is pushed what its agents did, in its words', () async {
+    host.dispose();
+    host = LinkHost(
+      workspace: workspace,
+      platform: platform,
+      pushUrl: 'https://push.example.org/v1/push',
+    );
+    await host.load();
     final peer = await pair();
     final token = 'ab' * 32;
     await peer.call(LinkMethods.push, {
@@ -1077,7 +1092,7 @@ void main() {
     await turn('two');
     await _until(() => platform.posted.isNotEmpty);
     final (url, body) = platform.posted.single;
-    expect(url.toString(), 'https://push.baocode.dev/v1/push');
+    expect(url.toString(), 'https://push.example.org/v1/push');
     final key = '${host.id}/${session.id}';
     expect(body, {
       'token': token,
@@ -1123,12 +1138,13 @@ void main() {
     );
     addTearDown(autoHost.dispose);
     await autoHost.load();
+    await autoHost.setRelays(['https://relay.example.org']);
     await autoHost.setEnabled(true);
     expect(probePlatform.binds, 1);
 
     // Relay genuinely down: endpoint reports offline AND HTTP probe fails ->
     // do not churn/rebind the endpoint.
-    probePlatform.network.relaysDown.addAll(defaultLinkRelays);
+    probePlatform.network.relaysDown.addAll(autoHost.relays);
     probePlatform.probeResult = false;
     await probePlatform.node!.changed();
     await Future<void>.delayed(const Duration(milliseconds: 80));

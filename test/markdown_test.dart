@@ -74,7 +74,7 @@ void main() {
               existence: existence,
               child: const MarkdownView(
                 'See [a.dart](lib/a.dart#L3), `lib/b.dart`, `lib/c.dart` '
-                'and [the site](https://baocode.dev).',
+                'and [the site](https://example.test).',
               ),
             ),
           ),
@@ -860,11 +860,11 @@ void main() {
       final doc = MarkdownView.document(tags: true);
       final html = md.renderToHtml(
         doc.parse(
-          '<https://baocode.dev> `a <kbd>x</kbd>` <sub>open '
+          '<https://example.test> `a <kbd>x</kbd>` <sub>open '
           '<mark>`</mark>` ok</mark>',
         ),
       );
-      expect(html, contains('<a href="https://baocode.dev">'));
+      expect(html, contains('<a href="https://example.test">'));
       expect(html, contains('<code>a <kbd>x</kbd></code>'));
       expect(html, contains('<sub>open '));
       expect(html, contains('<mark><code></mark></code> ok</mark>'));

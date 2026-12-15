@@ -72,18 +72,18 @@ void main() {
       'and formats relative folders cleanly', () {
     final tree = IdeSearchTree(
       root: '/ws',
-      roots: const ['/code/monad', '/code/baocode.dev'],
+      roots: const ['/code/monad', '/code/example.test'],
     );
-    tree.insert(_file('/code/baocode.dev/migrations/0001.sql', 1));
-    tree.insert(_file('/code/baocode.dev/README.md', 1));
+    tree.insert(_file('/code/example.test/migrations/0001.sql', 1));
+    tree.insert(_file('/code/example.test/README.md', 1));
     tree.insert(_file('/code/monad/lib/ide/search.dart', 1));
 
     // List-view relative folders use workspace folder prefix, never `../../`.
     expect(
-      tree.relativeFolderOf('/code/baocode.dev/migrations/0001.sql'),
-      'baocode.dev/migrations',
+      tree.relativeFolderOf('/code/example.test/migrations/0001.sql'),
+      'example.test/migrations',
     );
-    expect(tree.relativeFolderOf('/code/baocode.dev/README.md'), 'baocode.dev');
+    expect(tree.relativeFolderOf('/code/example.test/README.md'), 'example.test');
     expect(
       tree.relativeFileOf('/code/monad/lib/ide/search.dart'),
       'monad/lib/ide/search.dart',
@@ -106,7 +106,7 @@ void main() {
 
     // Second root follows in configured order.
     final baocodeDev = rows[4] as IdeSearchFolderRow;
-    expect(baocodeDev.label, 'baocode.dev');
+    expect(baocodeDev.label, 'example.test');
     expect(baocodeDev.isRoot, isTrue);
     expect(baocodeDev.depth, 0);
   });

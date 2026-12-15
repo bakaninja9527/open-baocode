@@ -49,7 +49,7 @@ void main() {
       AgentCommandLine.parse(arguments, cwd: cwd, environment: environment);
 
   group('its command line', () {
-    test('as BaoCode starts a session', () {
+    test('as Open-BaoCode starts a session', () {
       final settings = File(p.join(root.path, 'flag.json'))
         ..writeAsStringSync(
           jsonEncode({

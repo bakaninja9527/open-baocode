@@ -14,7 +14,7 @@ void main() {
       key: desktop.publicKey,
       token: Uint8List.fromList(List.generate(16, (i) => i)),
       expires: DateTime.fromMillisecondsSinceEpoch(1800000000 * 1000),
-      relays: const ['https://relay-hk1.baocode.dev/'],
+      relays: const ['https://relay.example.com/'],
       addrs: const ['192.168.1.5:47100', '[2408:8207::1]:47100'],
       direct: true,
     );
@@ -109,22 +109,12 @@ void main() {
     expect(parseRelayUrl('ftp://r.example'), isNull);
     expect(parseRelayUrl(''), isNull);
     expect(linkRelays(), defaultLinkRelays);
-    expect(linkRelays(['my.relay', 'bad url/x', defaultLinkRelays.first]), [
-      ...defaultLinkRelays,
+    expect(defaultLinkRelays, isEmpty);
+    expect(linkRelays(['my.relay', 'bad url/x', 'https://my.relay/']), [
       'https://my.relay',
     ]);
-    expect(defaultLinkRelays, isNotEmpty);
-    expect(
-      filterActiveRelays([
-        'https://relay-hk1.baocode.dev/',
-        'https://relay-us1.baocode.dev',
-        'https://relay-jp1.baocode.dev',
-      ]),
-      ['https://relay-hk1.baocode.dev'],
-    );
-    expect(filterActiveRelays(['https://relay-us1.baocode.dev']), [
-      'https://relay-us1.baocode.dev',
-    ]);
+    expect(filterActiveRelays(['not a host', 'https://relay/?x']), isEmpty);
+    expect(parseRelayUrl('https://name@relay.example'), isNull);
   });
 
   test('LAN addresses are told from those across the internet', () {

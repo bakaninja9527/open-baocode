@@ -70,6 +70,6 @@ void installCrashHandler(String logsFolder) {
   CrashHandler.install(
     events: p.join(logsFolder, 'events.log'),
     reports: hangs.path,
-    header: 'BaoCode $appVersionString',
+    header: 'Open-BaoCode $appVersionString',
   );
 }

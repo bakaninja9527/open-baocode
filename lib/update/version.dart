@@ -1,5 +1,3 @@
-// Plain Dart, no Flutter: tool/release_manifest.dart imports it too.
-
 /// A version as pubspec.yaml writes it: `1.2.0+12`, semver's
 /// `major.minor.patch`, an optional pre-release (`1.2.0-beta.1`), and the
 /// build number after `+`. Ordered by semver, then by build number (none
@@ -108,5 +106,7 @@ class AppVersion implements Comparable<AppVersion> {
 /// The version this app is: pubspec.yaml's `version`, which
 /// test/update/version_test.dart keeps this in step with.
 const appVersionString = '2.0.13+46';
+
+const buildRevision = String.fromEnvironment('OPEN_BAOCODE_COMMIT');
 
 final AppVersion currentAppVersion = AppVersion.parse(appVersionString);

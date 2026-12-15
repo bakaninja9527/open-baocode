@@ -93,7 +93,7 @@
 | `SSH: dev（正在安装 Claude Code 45%）` | 正在往这台主机装 Claude Code |
 
   点它（任何状态下）弹出远程菜单：切换到别的主机（打开它上面某个文件夹）、断开连接/重新连接、在本机（当前主机）上打开文件夹、打开文件、添加 SSH 主机。
-- **终端里的 `code`**（#249）：BaoCode 打开的远程终端里，`code 文件或文件夹` 在 BaoCode 里打开主机上的它们，用法和本机的 `code` 命令一样（`-n`、`-r`、`-g file:line[:col]`；文件夹开它的窗口，文件在包含它的窗口打开）。`code --version` 之类只问编辑器本身的参数会报错退出。只在 BaoCode 的终端里有，用户自己 `ssh` 上去的终端里没有（和 VS Code 一样）。见 6.4。
+- **终端里的 `code`**（#249）：Open-BaoCode 打开的远程终端里，`code 文件或文件夹` 在 Open-BaoCode 里打开主机上的它们，用法和本机的 `code` 命令一样（`-n`、`-r`、`-g file:line[:col]`；文件夹开它的窗口，文件在包含它的窗口打开）。`code --version` 之类只问编辑器本身的参数会报错退出。只在 Open-BaoCode 的终端里有，用户自己 `ssh` 上去的终端里没有（和 VS Code 一样）。见 6.4。
 - **上传、下载的进度**（#722）：拖进/粘贴到远程项目的本机文件、从远程项目复制/拖出/“下载...”/“另存为...”到本机的文件，超过 0.3 秒就在通知里显示进度（文件数和百分比，大文件按 512 KB 一段算进度），可以取消；取消时正传到一半的那个文件会被删掉。远程项目资源管理器的右键菜单里，“另存为...”换成“下载...”：单个文件弹保存框，文件夹或多选时选一个本机文件夹，里面已有同名的先问是否替换。
 - **打开文件（远程）**：远程项目里，菜单栏的“打开文件...”浏览的是远端服务器的目录（从该项目所在目录开始），选中的文件按它在那里的路径打开，而不是只能开本机文件（VS Code 的 Remote-SSH 一样）。命令面板里也有“打开远程文件...”（`baocode.remote.openFile`）。
 
@@ -123,7 +123,7 @@
 ## 3. 整体结构
 
 ```
-┌──────────── 本机（BaoCode 应用）────────────┐          ┌──────── 远端主机 ────────┐
+┌──────────── 本机（Open-BaoCode 应用）────────────┐          ┌──────── 远端主机 ────────┐
 │ 聊天 / IDE 界面                              │          │                          │
 │   │  按项目路径找到所在主机                    │          │  ~/.baocode-server/      │
 │   ▼                                          │          │    <VERSION>/baocode-server
@@ -164,7 +164,7 @@
 | `packages/bao_remote/lib/src/client/remote_client.dart` | 应用侧的类型化 RPC 调用 |
 | `packages/bao_remote/lib/src/server/remote_server.dart` | 服务端的 RPC 处理 |
 | `packages/bao_remote/lib/src/server/server_*.dart` | 服务端的终端、LSP、Claude 安装、Keep/Undo 快照、端口转发、流 |
-| `packages/bao_remote/lib/src/claude/claude_release.dart` | 从官方地址下载 Claude Code 并校验；远端由 BaoCode 管理的那份 Claude |
+| `packages/bao_remote/lib/src/claude/claude_release.dart` | 从官方地址下载 Claude Code 并校验；远端由 Open-BaoCode 管理的那份 Claude |
 | `packages/bao_remote/lib/src/protocol.dart` | 协议方法名、版本号和数据结构 |
 | `packages/bao_remote/lib/src/rpc/` | JSON-RPC 收发（`rpc_peer.dart`），以及异常的跨端传递（`rpc_error.dart`） |
 | `tool/build_remote_server.dart` | 编译 x64 和 arm64 两个服务端，生成 `VERSION`、两个 `.gz` 和 `servers.json` |
@@ -176,7 +176,7 @@
 代码：`SshLauncher.connect`（`ssh_launcher.dart`）、`SshHost._attempt`（`ssh_host.dart`）。
 
 1. **找 ssh**：在本机 PATH 里找 `ssh`，找不到就是 `noSsh` 失败。
-2. **找服务端二进制**：先找应用目录里的（见第 9 节）；安装包里只有 `servers.json` 时，第一次用到某个平台才从 dl.baocode.dev 下载；开发时没有就从源码编译。都没有就报错。
+2. **找服务端二进制**。优先使用本地文件，否则按 `servers.json` 从本项目对应版本的 GitHub Release 下载并校验。开发环境可以从源码编译。
 3. **探测**：执行 `ssh <参数> <主机> sh -s`，通过 stdin 送一段脚本，返回：
    - `uname -s` 和 `uname -m`：换成平台名 `linux-x64`、`linux-arm64`、`darwin-x64`、`darwin-arm64`、`windows-x64`、`windows-arm64`（`SshLauncher.platform`），都不是就报 `unsupported`；没有 `sh` 回答（Windows 的 cmd / PowerShell），或 `uname -s` 是 Git Bash、MSYS2、Cygwin 这类 Windows 上的 Unix shell，就改用 PowerShell 再探测一次，之后按 Windows 主机走（见下面“Windows 主机”）；是但应用没有这个平台的构建（比如在 Apple silicon 上本地打包、没编 Intel 版），报 `This build of the app has no server for macOS x64` 这类 `server` 失败，什么都不上传；
    - `~/.baocode-server/<VERSION>/baocode-server` 是否已经存在；
@@ -237,7 +237,7 @@ Set-Service sshd -StartupType Automatic
 4. **连接与重连**：不用桥，直接 `ssh -W 127.0.0.1:<端口>` 转发到守护进程，先发口令（主机上别的用户连不进来），之后同样是可续传通道。重连还是转发到同一个端口；没人监听了（`open failed`、`stdio forwarding failed`，或 Windows 的 sshd 一个字节都没回就关掉转发）就当作 `BAOCODE-GONE`，重新建会话。守护进程的日志在 `run\<id>.log`。
 5. **终端**：走 ConPTY（`bao_conpty`）。shell 和 VS Code 一样挑第一个装了的 PowerShell（PowerShell 7 优先，最后是 Windows PowerShell），都没有才用 `ComSpec`（cmd）。
 6. **进程**：按名字启动程序时，和 cmd.exe 一样按 `PATHEXT` 找 `.exe`、`.cmd`、`.bat`（#680）；结束进程时连同它启动的整棵进程树一起结束（`process_tree.dart`）。
-7. **Claude Code**：自动安装下载 `win32-x64` / `win32-arm64` 的 `claude.exe`（`ClaudeRelease`），其余同 6.2。内置内核在主机上执行命令时用主机自己的 shell：Git Bash，没有就是 cmd.exe。本机那份 BaoCode Bash 不会传到主机上。
+7. **Claude Code**：自动安装下载 `win32-x64` / `win32-arm64` 的 `claude.exe`（`ClaudeRelease`），其余同 6.2。内置内核在主机上执行命令时用主机自己的 shell：Git Bash，没有就是 cmd.exe。本机那份 Open-BaoCode Bash 不会传到主机上。
 
 真机端到端：`tool/e2e/ssh_windows_app.dart`（说明见 `tool/e2e/ssh_windows.md`），从 Mac 连 Windows 主机，走一遍文件、PowerShell 终端、Git、搜索、智能体、杀掉 ssh 后接回会话、端口转发和语言服务器；服务端二进制本身在 CI 里由 `tool/test_remote_server_windows.ps1` 跑一遍。
 
@@ -318,7 +318,7 @@ Haiku（起标题、提交信息）走同一套，只是不触发安装。改了
 服务端按这个顺序找（`ServerClaude.locate`）：
 
 1. 远端环境变量 `BAOCODE_CLAUDE_PATH` 指定的路径（文件不存在就报错，不会去装）；
-2. 否则在用户自己装的（远端登录 shell 的 PATH，以及 `~/.claude/local/claude`、`~/.local/bin/claude`、`/opt/homebrew/bin/claude`、`/usr/local/bin/claude`）和 BaoCode 自己装的那份（`~/.baocode-server/data/claude/` 里 `CURRENT` 指向的版本）中，用版本最高的；一样新时用用户自己的。各份的版本用 `--version` 问一次，按文件缓存在 `~/.baocode-server/data/claude/versions.json`。
+2. 否则在用户自己装的（远端登录 shell 的 PATH，以及 `~/.claude/local/claude`、`~/.local/bin/claude`、`/opt/homebrew/bin/claude`、`/usr/local/bin/claude`）和 Open-BaoCode 自己装的那份（`~/.baocode-server/data/claude/` 里 `CURRENT` 指向的版本）中，用版本最高的；一样新时用用户自己的。各份的版本用 `--version` 问一次，按文件缓存在 `~/.baocode-server/data/claude/versions.json`。
 
 本机的项目不读这个环境变量，改在 设置 → 通用 → Claude Code（`claudeCode.path`）里指定。
 
@@ -339,7 +339,7 @@ Haiku（起标题、提交信息）走同一套，只是不触发安装。改了
 
 **不碰用户自己的环境**：不改 PATH，不写 `~/.local/bin`、`~/.local/share/claude`，也不改 shell 配置文件。所以用这份 claude 时会设置 `DISABLE_AUTOUPDATER=1`，因为 claude 自带的自动更新会往 `~/.local` 里装东西。
 
-**在远程终端里用 `claude`**（例如登录：`claude` 然后 `/login`）：安装时还会写一个 `~/.baocode-server/data/claude/bin/claude`（sh 脚本，设置 `DISABLE_AUTOUPDATER=1` 后执行 `CURRENT` 指向的那份；之前装的、还没有这个脚本的，开终端时补上）。服务端用的是这份 claude 时（用户自己没装），BaoCode 打开的远程终端会把这个 `bin` 目录加到 PATH 末尾，并设置 `VSCODE_PATH_PREFIX`，让 shell integration 在 login shell 读完 `/etc/profile` 重设 PATH 后再加回来（VS Code 往终端里放 `code` 也是这样）。用户自己装了 claude 就什么都不加，终端里的 `claude` 和对话用的始终是同一份。用户自己 `ssh` 上去的终端里没有它，要用完整路径。
+**在远程终端里用 `claude`**（例如登录：`claude` 然后 `/login`）：安装时还会写一个 `~/.baocode-server/data/claude/bin/claude`（sh 脚本，设置 `DISABLE_AUTOUPDATER=1` 后执行 `CURRENT` 指向的那份；之前装的、还没有这个脚本的，开终端时补上）。服务端用的是这份 claude 时（用户自己没装），Open-BaoCode 打开的远程终端会把这个 `bin` 目录加到 PATH 末尾，并设置 `VSCODE_PATH_PREFIX`，让 shell integration 在 login shell 读完 `/etc/profile` 重设 PATH 后再加回来（VS Code 往终端里放 `code` 也是这样）。用户自己装了 claude 就什么都不加，终端里的 `claude` 和对话用的始终是同一份。用户自己 `ssh` 上去的终端里没有它，要用完整路径。
 
 **更新**：每次启动这份 claude 时，服务端在后台检查是否有新版（每天最多一次，用 `.checked` 文件的修改时间记录），有就下载安装，下次启动时生效。出错就静默放弃，第二天再试。
 
@@ -361,7 +361,7 @@ Haiku 起标题和提交信息**不会**触发自动安装：内核是“自动�
 和 VS Code 远程终端里的 `code` 一个做法（`ServerCli`）：
 
 - 服务端第一次开终端时，在 `~/.baocode-server/data/remote-cli/` 写一个 `code`（Windows 主机上是 `code.cmd`）脚本，并在本机回环地址上监听一个随机端口。脚本对所有版本都一样，只做一件事：执行 `$BAOCODE_CLI code "$PWD" "$@"`，即服务端二进制自己的 `code` 子命令。
-- 每个终端的环境里加 `BAOCODE_CLI`（服务端二进制路径）和 `BAOCODE_IPC_HOOK_CLI`（`端口:随机口令`），`remote-cli` 目录放在 PATH **最前面**（终端里的 `code` 就是 BaoCode 的），并加进 `VSCODE_PATH_PREFIX`，login shell 重设 PATH 后由 shell integration 再加回来。
+- 每个终端的环境里加 `BAOCODE_CLI`（服务端二进制路径）和 `BAOCODE_IPC_HOOK_CLI`（`端口:随机口令`），`remote-cli` 目录放在 PATH **最前面**（终端里的 `code` 就是 Open-BaoCode 的），并加进 `VSCODE_PATH_PREFIX`，login shell 重设 PATH 后由 shell integration 再加回来。
 - `baocode-server code <cwd> <参数…>` 连上那个端口，发一行 `{secret, cwd, args}`；口令不对直接断开（主机上别的用户连不进来）。服务端向应用发请求 `cli/open`，应用按本机 `code` 的规则解析参数，用 `fs/stat` 分辨文件和文件夹，转成 `ssh://主机/路径` 打开（`AppWindows.handleRemoteCode`）；出错时回一句话，命令打印到 stderr 并以 1 退出。应用 15 秒没回（断线了）也报错退出。
 - 从源码直接 `dart bin/baocode_server.dart` 跑的服务端没有可执行文件可调，就不提供 `code`。
 
@@ -377,7 +377,7 @@ Haiku 起标题和提交信息**不会**触发自动安装：内核是“自动�
     ├── checkpoints/            Keep/Undo 的影子 git 仓库
     ├── lsp/servers/            mason 装的语言服务器
     ├── remote-cli/code         终端里的 `code` 命令（见 6.4）
-    ├── claude/                 BaoCode 装的 Claude Code（只在用户自己没有时）
+    ├── claude/                 Open-BaoCode 装的 Claude Code（只在用户自己没有时）
     │   ├── CURRENT             在用的版本号
     │   ├── claude-<版本>
     │   └── .checked            上次检查更新的时间
@@ -388,7 +388,7 @@ Haiku 起标题和提交信息**不会**触发自动安装：内核是“自动�
 - **应用和服务端严格一一对应**：应用只用自己构建时生成的那份服务端（`VERSION` 完全相同），不做跨版本兼容。协议是内部协议，几乎每次提交都会变，`protocol` 版本号不保证跟着改；严格对应能保证主机上不会跑着过期的服务端。代价是每个发出去的构建，它的服务端都必须已经上传（见 9.3）。
 - 服务端启动时会自动清理旧的 `<VERSION>/` 目录：保留当前运行的版本，以及其余版本中服务端二进制修改时间最新的两个，共保留最多 3 个。断线重连不会重复清理，`data/` 和 `run/` 不受影响。
 - Windows 主机上是 `%USERPROFILE%\.baocode-server\`，结构相同，二进制叫 `baocode-server.exe`，另有 `run\`（每个会话的 `<id>.port` 和 `<id>.log`），终端里的 `code` 是 `remote-cli\code.cmd`。
-- 想彻底清掉：在远端 `rm -rf ~/.baocode-server`（Windows 主机上删掉 `%USERPROFILE%\.baocode-server`）。下次连接会重新上传，影子仓库和 BaoCode 装的 claude 也会一起没掉。
+- 想彻底清掉：在远端 `rm -rf ~/.baocode-server`（Windows 主机上删掉 `%USERPROFILE%\.baocode-server`）。下次连接会重新上传，影子仓库和 Open-BaoCode 装的 claude 也会一起没掉。
 
 ---
 
@@ -438,14 +438,14 @@ dart run tool/build_remote_server.dart --all        # 七份没编全就失败�
 - macOS 版是 `dart compile exe` 自带的 ad hoc 签名（linker-signed），Apple silicon 上能直接运行；经 ssh 的 stdin 写进去的文件没有隔离属性（quarantine），Gatekeeper 不拦，不需要 Developer ID 签名和公证。
 - `VERSION` 的哈希覆盖这次编出来的所有二进制。
 
-另外还会生成每份 gzip 后的 `baocode-server-<平台>.gz`（约 3.1–3.3 MB，原文件约 8 MB），以及 `servers.json`：按平台名写明每个 `.gz` 的下载地址 `https://dl.baocode.dev/releases/remote/<VERSION>/<文件>`、大小和 SHA-256。没编的平台不写进去。旧格式的 `servers.json`（键只有架构 `x64`、`arm64`）按 Linux 读。
+构建程序生成各平台的 `baocode-server-<平台>.gz` 和 `servers.json`，清单记录版本、下载地址及 SHA-256。
 
 ### 9.2 应用在哪里找服务端
 
 按顺序（`bundledServerBinaries`），哪个目录里有合法的 `VERSION` 就用哪个。目录里有二进制本身就直接用（`DirectoryServerBinaries`）；只有 `servers.json` 就按需下载（`DownloadedServerBinaries`，见 9.3）：
 
 1. 环境变量 `BAOCODE_REMOTE_SERVER_DIR`
-2. macOS：`BaoCode.app/Contents/Resources/remote/`
+2. macOS：`Open-BaoCode.app/Contents/Resources/remote/`
 3. 可执行文件旁边的 `remote/`（Windows 安装包）
 4. 可执行文件旁边的 `data/remote/`
 5. 当前目录下的 `build/remote/`
@@ -454,15 +454,15 @@ dart run tool/build_remote_server.dart --all        # 七份没编全就失败�
 **都没有、但应用是从源码目录运行的**（`flutter run`）：第一次连接时会自动用 `dart compile exe` 编译远端需要的那个平台（`SourceServerBinaries`）。macOS 版只有本机是同架构的 Mac 时才能编，否则报错，提示去那种 Mac 上执行 `tool/build_remote_server.dart`。
 - `dart` 的查找顺序：先找 `FLUTTER_ROOT/bin/dart`，再找登录 shell 的 PATH。
 - 编译结果放在 `build/remote/dev/`，按源码哈希命名，改了 `packages/bao_remote` 下的代码会自动换新版本。
-- 编译要几十秒，期间连接进度显示“Installing the BaoCode server”。
+- 编译要几十秒，期间连接进度显示“Installing the Open-BaoCode server”。
 
 ### 9.3 打包与按需下载
 
 安装包**不带服务端二进制**，只带 `VERSION` 和 `servers.json`。七个二进制合起来有几十 MB，大多数用户不连远程，而每台主机只需要其中一个平台。
 
-- **打包**：`tool/build_macos.dart` 和 `tool/build_windows.dart` 先编译到 `build/remote/`（CI 里由单独的 `remote` 任务在 macOS 机器上把四份都编一次，在那台 Mac 上直接跑一遍两份 macOS 版（`tool/test_remote_server_macos.sh`，Intel 版经 Rosetta），再由 `remote-linux` 任务在 Docker 里的几个 Linux 发行版上各跑一遍 `tool/test_remote_server.sh`，两个打包脚本带 `--remote-built` 直接用它），再只把 `VERSION`、`servers.json` 放进 `BaoCode.app/Contents/Resources/remote/`（Windows 是 `<bundle>\remote\`），`.gz` 放到 `build/installers/remote/<VERSION>/`。
+- **打包**：`tool/build_macos.dart` 和 `tool/build_windows.dart` 先编译到 `build/remote/`（CI 里由单独的 `remote` 任务在 macOS 机器上把四份都编一次，在那台 Mac 上直接跑一遍两份 macOS 版（`tool/test_remote_server_macos.sh`，Intel 版经 Rosetta），再由 `remote-linux` 任务在 Docker 里的几个 Linux 发行版上各跑一遍 `tool/test_remote_server.sh`，两个打包脚本带 `--remote-built` 直接用它），再只把 `VERSION`、`servers.json` 放进 `Open-BaoCode.app/Contents/Resources/remote/`（Windows 是 `<bundle>\remote\`），`.gz` 放到 `build/installers/remote/<VERSION>/`。
 - **单独发布**：推一个 `server-*` 标签，CI（`remote.yml`）编译、测试并上传到 `releases/remote/<VERSION>/`，更新 `releases/remote/latest.json`；本机打包时用 `--remote-release [VERSION]` 带上这份的 `servers.json`，不在本机编译（docs/release.md 第 3 节）。
-- **发布**：把 `build/installers/remote/<VERSION>/` 里的 `.gz` 上传到 `https://dl.baocode.dev/releases/remote/<VERSION>/`。**要在安装包发出去之前上传**，否则这个版本连不了远程（CI 会按这个顺序传，见 docs/release.md）。旧版本的目录要一直保留，因为装着旧版的用户还要下载。
+- **发布**。桌面打包流水线会收集并核验清单与安装包，详见[构建说明](community-release.md)。
 - **下载**：第一次连某个平台的主机时，应用下载对应的 `.gz`，按 `servers.json` 校验大小和 SHA-256，存到数据目录的 `cache/remote-server/<VERSION>/`，之后照旧经 ssh 推送到主机（第 4 节第 4 步）。远端主机不需要能上网。下载完会删掉其他版本的缓存；同时连多台同平台的主机只下载一次。
 - **安全**：`servers.json` 在安装包里，跟着应用一起签名，所以下载到的只能是这个版本编出来的那份；被替换的文件校验不过，连接报 `server` 失败。
 - 下载失败或校验不过，连接失败，报错里带着下载地址；下次连接重试。
@@ -477,7 +477,7 @@ dart run tool/build_remote_server.dart --all        # 七份没编全就失败�
 | `FLUTTER_ROOT` | 本机 | 开发时从源码编译服务端用哪个 `dart` |
 | `BAOCODE_CLAUDE_PATH` | 远端（登录 shell） | 指定远端要运行的 claude；设置了就不会自动安装 |
 | `XDG_RUNTIME_DIR` | 远端 | 存放带密钥的临时 settings 文件的目录（在内存里） |
-| `DISABLE_AUTOUPDATER=1` | 远端（服务端自动设置） | 只对 BaoCode 装的那份 claude 设置 |
+| `DISABLE_AUTOUPDATER=1` | 远端（服务端自动设置） | 只对 Open-BaoCode 装的那份 claude 设置 |
 | `VSCODE_NONCE` | 远端（服务端自动设置） | 终端 shell 集成用的 nonce |
 | `BAOCODE_CLI`、`BAOCODE_IPC_HOOK_CLI` | 远端终端（服务端自动设置） | 终端里的 `code` 命令调用的服务端二进制，和它连回服务端的 `端口:口令`（见 6.4） |
 
@@ -520,7 +520,7 @@ flutter analyze
 
 | 现象 / 报错 | 原因 | 处理 |
 | --- | --- | --- |
-| The BaoCode server for Linux x64（或 macOS arm64 等）could not be downloaded（详情里是 HTTP 404） | 这个构建的服务端没有上传到 dl.baocode.dev。常见于本机打包的应用：每次构建的 `VERSION` 都不同，CI 发布的那份对不上 | 推一个 `server-*` 标签发布服务端，打包时加 `--remote-release`；或把打包时 `build/installers/remote/<VERSION>/` 里的 `.gz` 上传到 `dl.baocode.dev/releases/remote/<VERSION>/`；只在本机用的话，也可以把它们放进数据目录的 `cache/remote-server/<VERSION>/`。或者改装 CI 发布的版本 |
+| The Open-BaoCode server for Linux x64 could not be downloaded（HTTP 404） | 该提交对应的服务端尚未发布。 | 测试构建可按第 9 节使用本地服务端文件。 |
 | No ssh here | 本机没有 `ssh`（Windows 安装包自带一份，开发时才会遇到） | 安装 OpenSSH 客户端；Windows 上在“可选功能”里安装 |
 | 认证失败（authentication） | 密码不对、取消了登录，或密钥没加载 | 失败页点“编辑”改密码或换私钥；或把密钥加到 ssh-agent，或在 `~/.ssh/config` 里写 `IdentityFile` |
 | 主机密钥未知（hostKey） | 用户的 ssh 配置写了 `StrictHostKeyChecking yes` | 先在终端里 `ssh <主机>` 一次，接受密钥 |
@@ -534,7 +534,7 @@ flutter analyze
 | This build of the app has no server for macOS x64 | 应用是在 Linux / Windows 上、或没给 `--macos-x64-dart` 时打包的，没有这个平台的服务端 | 用 CI 发布的版本，或按 9.1 在 Mac 上补编 |
 | Mac 主机：Connection refused / 连不上 | 没打开“远程登录” | 系统设置 → 通用 → 共享 → 远程登录 |
 | This build of the app has no remote server | 应用里没带服务端，也不是从源码目录运行 | 执行 `dart run tool/build_remote_server.dart`，或设置 `BAOCODE_REMOTE_SERVER_DIR` |
-| The BaoCode server could not be built | 开发时编译服务端失败 | 看详情里 `dart compile` 的输出 |
+| The Open-BaoCode server could not be built | 开发时编译服务端失败 | 看详情里 `dart compile` 的输出 |
 | The server could not be installed | 上传失败（家目录不可写、磁盘满） | 看详情里远端 stderr 的最后几行 |
 | 连上后立刻断开 | 远端是 musl 系统（Alpine），服务端跑不起来 | 目前不支持，见第 15 节 |
 | 一直“正在重连” | 网络断了，或主机关机了 | 恢复后会自动连上，远端的终端和对话还在（3 小时内）；也可以点状态栏立即重连 |
@@ -558,7 +558,7 @@ flutter analyze
 2. **连接和引导安装**：通过“打开远程项目”连接，确认远端出现了 `~/.baocode-server/<VERSION>/baocode-server`，状态栏显示 `SSH: <别名>`；第二次连接不会再上传。
 3. **文件、Git、搜索、终端**：打开、编辑、保存文件；新建和删除文件；在远端另开 shell 改文件，界面会刷新；Git 面板的状态、暂存、提交；全文搜索；终端能输入，窗口大小和 shell 集成正常。
 4. **断线和重连**：终端里跑一个持续输出的命令、Claude 正在回复时，断开网络（关 Wi-Fi 或拔网线，30 秒以上）或杀掉本机的 ssh 进程：状态栏变成“正在重连”，恢复后自动连上；终端里的命令没断、断网期间的输出都补上了，Claude 的回复接着出来。远端 `pkill -f 'baocode-server --daemon'` 模拟会话没了：文件监听恢复，语言服务器重启，未保存的修改还在。
-5. **密码登录**：只开密码登录的主机会弹窗；输错会提示“不正确”再问；勾选记住后，退出应用再连不再弹窗，钥匙串里有 `BaoCode` 服务下 `ssh:<主机>:…` 的条目；在主机上改掉密码后再连，会重新弹窗，旧条目被删掉。可以用 Docker 起一个只允许密码登录的 sshd 来测。
+5. **密码登录**：只开密码登录的主机会弹窗；输错会提示“不正确”再问；勾选记住后，退出应用再连不再弹窗，钥匙串里有 `Open-BaoCode` 服务下 `ssh:<主机>:…` 的条目；在主机上改掉密码后再连，会重新弹窗，旧条目被删掉。可以用 Docker 起一个只允许密码登录的 sshd 来测。
 6. **失败场景**：取消密码弹窗：应直接报错，不会一直重试，点状态栏可以重连。`known_hosts` 里没有的主机直接连上并记下指纹；改掉 `known_hosts` 里它的记录再连，报指纹变了，点“移除旧指纹并重新连接”后能连上。
 6.1 **新增服务器**：选择框里“新增 SSH 服务器…”，用密码、私钥各加一台，再加一台经跳板机的；保存并连接都能连上，重启应用后仍在，编辑按钮能改。内核选“自动”：远端没装 claude、用上游模型时，对话由内置内核跑起来，不会去装 CLI；装了就用它。
 6.2 **设置 → SSH 服务器**：列出应用里的服务器（含侧栏里手输过的主机）和 `~/.ssh/config` 里的主机；能添加、编辑（同一个表单，`editSshServer`）、连接 / 断开、移除（连同表单存的密码）；`~/.ssh/config` 的只读，可打开文件。
@@ -614,4 +614,4 @@ flutter analyze
 9. **会话守护进程会被 `KillUserProcesses=yes` 杀掉**：少数发行版的 systemd-logind 在用户最后一个登录会话结束时杀掉他的所有进程，断线就等于会话失效（退回到旧的“重建会话”行为）。需要的话在主机上 `loginctl enable-linger <用户>`。
 10. **应用崩溃或被强退时**，远端会话等满 3 小时才结束，期间终端和 Claude 继续跑。应用重启后用的是新会话，不会接回旧的。
 11. **单条很大的消息**（几十 MB 的文件）在频繁断线的网络上可能总传不完：断线后整条重发。
-12. **Windows 主机上没有 BaoCode Bash**：本机装的 BaoCode Bash 只给本机的内核用（内置内核和 Claude Code 内核）；Windows 主机上的智能体执行命令时用主机的 Git Bash，没有就是 cmd.exe。可以像服务端那样连接时把 bash.exe 传过去（或让主机从 dl.baocode.dev 下载），再交给主机上的内置内核。
+12. **Windows 主机上没有 Open-BaoCode Bash**：本机装的 Open-BaoCode Bash 只给本机的内核用（内置内核和 Claude Code 内核）；Windows 主机上的智能体执行命令时用主机的 Git Bash，没有就是 cmd.exe。可以像服务端那样连接时把 bash.exe 传过去（或让主机从 dl.example.test 下载），再交给主机上的内置内核。

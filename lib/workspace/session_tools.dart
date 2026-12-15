@@ -301,7 +301,7 @@ abstract final class SessionTools {
     return [
       tool(
         'session_list',
-        "Lists the user's other agent conversations in BaoCode, latest "
+        "Lists the user's other agent conversations in Open-BaoCode, latest "
             'first: id | project | title | status (waiting = on the user; '
             'running; failed; idle) | when it last moved | its model, and '
             '"yours" for one you started or wrote to. Those with no process now are '
@@ -626,7 +626,7 @@ abstract final class SessionTools {
       tool(
         'session_models',
         'The models a conversation can be on, as the user picks them in '
-            'BaoCode (by upstream): id | name, and which new conversations '
+            'Open-BaoCode (by upstream): id | name, and which new conversations '
             'start on and which you are on. For session_new and '
             "session_send's model.",
         const {},
@@ -748,7 +748,7 @@ abstract final class SessionTools {
       ),
       tool(
         'session_rename',
-        'Renames another conversation in BaoCode without waking, interrupting, '
+        'Renames another conversation in Open-BaoCode without waking, interrupting, '
             'or queuing a message for it (works whether it is running or '
             'idle). The new title is persisted and shown in the list and '
             'reports immediately.',

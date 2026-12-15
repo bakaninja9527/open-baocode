@@ -1,8 +1,6 @@
 // Builds the macOS distribution, one for Apple silicon (arm64) and one for
-// Intel (x64): each a .dmg that ships the app and a .zip the app updates
-// itself from (lib/update/; signed into the release manifest by
-// tool/release_manifest.dart). Flutter builds the app once, universal; each
-// is that app thinned to one architecture (ditto --arch), about half its
+// Intel (x64). Build once and split the universal app into single-architecture
+// DMG and ZIP packages. Each is signed individually.
 // size. Run from anywhere in the repository:
 //
 //   dart run tool/build_macos.dart                build, then package
@@ -14,9 +12,6 @@
 //                                                remote server already in
 //                                                build/remote/ (CI builds
 //                                                it once, for both apps)
-//   dart run tool/build_macos.dart --channel      the channel build
-//                                                (BAOCODE_CHANNEL; lib/channel/),
-//                                                its files named -channel
 //   dart run tool/build_macos.dart --remote-release [VERSION]
 //                                                take the remote server
 //                                                published (the newest
@@ -25,8 +20,7 @@
 //                                                instead of building one
 //
 // They land in build/installers/: Open-BaoCode-<version>-<arch>.dmg and
-// Open-BaoCode-<version>-mac-<arch>.zip, arch arm64 or x64 (the channel
-// build's ending in -channel: Open-BaoCode-<version>-<arch>-channel.dmg…); beside them,
+// Open-BaoCode-<version>-mac-<arch>.zip for each of arm64 and x64, plus
 // remote/<VERSION>/, the remote server's gzipped builds, which the app
 // downloads instead of carrying them (tool/build_remote_server.dart), to
 // upload with the release.
@@ -38,16 +32,15 @@
 // turns into functions with that file. The app ships stripped, as before.
 //
 // Signed with a Developer ID and notarised when the environment says how
-// (docs/release.md has how to get each):
 //
-//   BAOCODE_MACOS_SIGN_IDENTITY  the certificate's SHA-1 (40 hex digits, as
+//   OPEN_BAOCODE_MACOS_SIGN_IDENTITY  the certificate's SHA-1 (40 hex digits, as
 //                                `security find-identity -v -p codesigning`
 //                                lists it) or its name, "Developer ID
 //                                Application: <name> (<team>)"; in a
 //                                keychain searched
-//   BAOCODE_NOTARY_KEY           an App Store Connect API key (.p8), its path
-//   BAOCODE_NOTARY_KEY_ID        that key's ID
-//   BAOCODE_NOTARY_ISSUER        its issuer ID
+//   OPEN_BAOCODE_NOTARY_KEY           an App Store Connect API key (.p8), its path
+//   OPEN_BAOCODE_NOTARY_KEY_ID        that key's ID
+//   OPEN_BAOCODE_NOTARY_ISSUER        its issuer ID
 //
 // Without an identity the app is signed ad hoc, again: the remote server's
 // files put in it after flutter signed it have to be sealed too, or the
@@ -57,6 +50,8 @@
 // Signed but not notarised, it is refused too, with another message.
 import 'dart:convert';
 import 'dart:io';
+
+import 'bundle_licenses.dart';
 
 /// Where the .app flutter leaves behind goes, and where the disk image is
 /// written. Under build/, which the repository already ignores and flutter
@@ -124,8 +119,6 @@ Future<void> main(List<String> arguments) async {
   if (skipBuild && buildOnly) {
     _fail('--skip-build and --build-only leave nothing to do.');
   }
-  final channel = arguments.contains('--channel');
-  final edition = channel ? '-channel' : '';
   final releaseAt = arguments.indexOf('--remote-release');
   final remoteRelease = releaseAt < 0
       ? null
@@ -148,12 +141,13 @@ Future<void> main(List<String> arguments) async {
   final version = _readVersion(File('${root.path}/pubspec.yaml'));
 
   if (!skipBuild) {
-    _step('Building the Release app${channel ? ' (the channel build)' : ''}');
+    _step('Building the Release app');
     await _run('flutter', [
       'build',
       'macos',
       '--release',
-      if (channel) '--dart-define=BAOCODE_CHANNEL=true',
+      if (Platform.environment['GITHUB_SHA'] case final sha?)
+        '--dart-define=OPEN_BAOCODE_COMMIT=${sha.substring(0, 10)}',
       // Its symbols kept, to be saved before it is stripped below.
       '--extra-gen-snapshot-options=--no-strip',
     ], root.path);
@@ -199,6 +193,7 @@ Future<void> main(List<String> arguments) async {
   );
 
   _step('Checking the app');
+  bundleLicenses(root, Directory('${bundle.path}/Contents/Resources'));
   _checkBundle(bundle, _required);
   await _checkUniversal(bundle);
   // An app built before pubspec.yaml's version changed (--skip-build) would
@@ -217,13 +212,13 @@ Future<void> main(List<String> arguments) async {
   // breaks the signature of every binary in it.
   final signing = _Signing.fromEnvironment(root) ?? _Signing(root, '-', null);
   if (signing.adHoc) {
-    _step('Signing ad hoc: \$BAOCODE_MACOS_SIGN_IDENTITY is not set');
+    _step('Signing ad hoc: \$OPEN_BAOCODE_MACOS_SIGN_IDENTITY is not set');
     stdout.writeln(
       '  It opens on this machine only: Gatekeeper refuses it anywhere\n'
       '  else.',
     );
   } else if (signing.notary == null) {
-    _step('Not notarising: \$BAOCODE_NOTARY_KEY is not set');
+    _step('Not notarising: \$OPEN_BAOCODE_NOTARY_KEY is not set');
     stdout.writeln(
       '  Signed but not notarised, the app is still refused by\n'
       '  Gatekeeper on other machines.',
@@ -251,7 +246,7 @@ Future<void> main(List<String> arguments) async {
 
     _step('Making the $arch disk image');
     final dmg = File(
-      '${installers.path}/Open-BaoCode-${version.marketing}-$arch$edition.dmg',
+      '${installers.path}/Open-BaoCode-${version.marketing}-$arch.dmg',
     );
     // A window with the app, an arrow and an Applications shortcut to drag
     // it onto, on the background tool/dmg_background.swift draws (the
@@ -288,7 +283,7 @@ Future<void> main(List<String> arguments) async {
     ], root.path);
     if (!signing.adHoc) await signing.sign(dmg.path);
     finishing.add(
-      _finish(signing, installers, version.marketing, edition, arch, app, dmg),
+      _finish(signing, installers, version.marketing, arch, app, dmg),
     );
   }
   final made = [for (final files in await Future.wait(finishing)) ...files];
@@ -313,34 +308,6 @@ Future<void> main(List<String> arguments) async {
     final mb = (file.lengthSync() / (1024 * 1024)).toStringAsFixed(1);
     stdout.writeln('  ${file.path}  ($mb MB)');
   }
-  final base = '${installers.path}/Open-BaoCode-${version.marketing}';
-  stdout.writeln();
-  if (servers.isEmpty) {
-    stdout
-      ..writeln('The app downloads the remote server published:')
-      ..writeln('  https://github.com/bakaninja9527/open-baocode/releases/');
-  } else {
-    stdout
-      ..writeln('Upload the remote server\'s builds, which the app downloads')
-      ..writeln('(or publish them with a server-* tag and package with')
-      ..writeln('--remote-release):')
-      ..writeln(
-        '  ${downloads.path}/*  ->  '
-        'https://github.com/bakaninja9527/open-baocode/releases/',
-      );
-  }
-  stdout
-    ..writeln()
-    ..writeln('To publish it as an update, sign the zips into the manifest:')
-    ..writeln('  dart run tool/release_manifest.dart \\')
-    ..writeln(
-      '    --macos-arm64$edition $base-mac-arm64$edition.zip '
-      '--dmg-arm64$edition $base-arm64$edition.dmg \\',
-    )
-    ..writeln(
-      '    --macos-x64$edition $base-mac-x64$edition.zip '
-      '--dmg-x64$edition $base-x64$edition.dmg',
-    );
 }
 
 /// Notarises [dmg] (and so the [arch] app in it) where [signing] says to,
@@ -350,7 +317,6 @@ Future<List<File>> _finish(
   _Signing signing,
   Directory installers,
   String marketing,
-  String edition,
   String arch,
   Directory app,
   File dmg,
@@ -370,9 +336,7 @@ Future<List<File>> _finish(
   // was notarised), zipped as Finder would (ditto keeps its symlinks,
   // permissions and extended attributes, which a framework's signature
   // depends on).
-  final zip = File(
-    '${installers.path}/Open-BaoCode-$marketing-mac-$arch$edition.zip',
-  );
+  final zip = File('${installers.path}/Open-BaoCode-$marketing-mac-$arch.zip');
   if (zip.existsSync()) zip.deleteSync();
   await _run('ditto', [
     '-c',
@@ -393,16 +357,16 @@ class _Signing {
   /// Null when no identity is given (the app is then signed ad hoc).
   static _Signing? fromEnvironment(Directory root) {
     final environment = Platform.environment;
-    final identity = environment['BAOCODE_MACOS_SIGN_IDENTITY'] ?? '';
+    final identity = environment['OPEN_BAOCODE_MACOS_SIGN_IDENTITY'] ?? '';
     if (identity.isEmpty) return null;
-    final key = environment['BAOCODE_NOTARY_KEY'] ?? '';
-    final keyId = environment['BAOCODE_NOTARY_KEY_ID'] ?? '';
-    final issuer = environment['BAOCODE_NOTARY_ISSUER'] ?? '';
+    final key = environment['OPEN_BAOCODE_NOTARY_KEY'] ?? '';
+    final keyId = environment['OPEN_BAOCODE_NOTARY_KEY_ID'] ?? '';
+    final issuer = environment['OPEN_BAOCODE_NOTARY_ISSUER'] ?? '';
     if (key.isEmpty) return _Signing(root, identity, null);
     if (keyId.isEmpty || issuer.isEmpty) {
       _fail(
-        '\$BAOCODE_NOTARY_KEY is set: \$BAOCODE_NOTARY_KEY_ID and '
-        '\$BAOCODE_NOTARY_ISSUER have to be too.',
+        '\$OPEN_BAOCODE_NOTARY_KEY is set: \$OPEN_BAOCODE_NOTARY_KEY_ID and '
+        '\$OPEN_BAOCODE_NOTARY_ISSUER have to be too.',
       );
     }
     if (!File(key).existsSync()) _fail('No API key at $key.');

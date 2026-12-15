@@ -783,7 +783,7 @@ class CodexAccounts extends CodexService {
             : 'No account can be used now.',
       );
     }
-    // The version baocode.dev says now: a new model shows without a restart.
+    // Refresh version metadata before listing models.
     await loadCodexVersion();
     try {
       final url = endpoints.models;

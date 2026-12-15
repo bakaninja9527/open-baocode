@@ -27,7 +27,6 @@
 		33CC10F32044A3C60003C045 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 33CC10F22044A3C60003C045 /* Assets.xcassets */; };
 		33CC10F62044A3C60003C045 /* MainMenu.xib in Resources */ = {isa = PBXBuildFile; fileRef = 33CC10F42044A3C60003C045 /* MainMenu.xib */; };
 		3A7E5B012F00A00000000002 /* Attention.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A7E5B012F00A00000000001 /* Attention.swift */; };
-		3A7E5B012F00A00000000012 /* LoginWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A7E5B012F00A00000000011 /* LoginWindow.swift */; };
 		3A7E5B012F00A00000000004 /* AppWindows.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A7E5B012F00A00000000003 /* AppWindows.swift */; };
 		3A7E5B012F00A00000000006 /* StashPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A7E5B012F00A00000000005 /* StashPanel.swift */; };
 		3A7E5B012F00A00000000008 /* HangWatchdog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A7E5B012F00A00000000007 /* HangWatchdog.swift */; };
@@ -97,7 +96,6 @@
 		33CC10F52044A3C60003C045 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = Base; path = Base.lproj/MainMenu.xib; sourceTree = "<group>"; };
 		33CC10F72044A3C60003C045 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = Info.plist; path = Runner/Info.plist; sourceTree = "<group>"; };
 		3A7E5B012F00A00000000001 /* Attention.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Attention.swift; sourceTree = "<group>"; };
-		3A7E5B012F00A00000000011 /* LoginWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginWindow.swift; sourceTree = "<group>"; };
 		3A7E5B012F00A00000000003 /* AppWindows.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppWindows.swift; sourceTree = "<group>"; };
 		3A7E5B012F00A00000000005 /* StashPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StashPanel.swift; sourceTree = "<group>"; };
 		3A7E5B012F00A00000000007 /* HangWatchdog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HangWatchdog.swift; sourceTree = "<group>"; };
@@ -215,7 +213,6 @@
 				33CC10F02044A3C60003C045 /* AppDelegate.swift */,
 				33CC11122044BFA00003C045 /* MainFlutterWindow.swift */,
 				3A7E5B012F00A00000000001 /* Attention.swift */,
-				3A7E5B012F00A00000000011 /* LoginWindow.swift */,
 				3A7E5B012F00A00000000003 /* AppWindows.swift */,
 				3A7E5B012F00A00000000005 /* StashPanel.swift */,
 				3A7E5B012F00A00000000007 /* HangWatchdog.swift */,
@@ -471,7 +468,6 @@
 			files = (
 				33CC11132044BFA00003C045 /* MainFlutterWindow.swift in Sources */,
 				3A7E5B012F00A00000000002 /* Attention.swift in Sources */,
-				3A7E5B012F00A00000000012 /* LoginWindow.swift in Sources */,
 				3A7E5B012F00A00000000004 /* AppWindows.swift in Sources */,
 				3A7E5B012F00A00000000006 /* StashPanel.swift in Sources */,
 				3A7E5B012F00A00000000008 /* HangWatchdog.swift in Sources */,

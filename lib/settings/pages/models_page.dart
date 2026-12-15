@@ -25,7 +25,6 @@ import '../../models/codex/codex_quota_format.dart';
 import '../../models/codex/codex_service.dart';
 import '../../models/codex/codex_usage.dart';
 import '../../models/auxiliary_model_menu.dart';
-import '../../models/featured_upstreams.dart';
 import '../../models/magpie.dart';
 import '../../models/magpie_follow.dart';
 import '../../models/model_icons.dart';
@@ -45,7 +44,6 @@ import '../../workspace/window_controls.dart';
 import 'agy_settings.dart';
 import 'claude_settings_guard_dialog.dart';
 import 'codex_import_dialog.dart';
-import 'featured_upstreams_strip.dart';
 import 'model_dialogs.dart';
 import 'global_rules_group.dart';
 import 'settings_dropdown.dart';
@@ -91,7 +89,6 @@ class ModelsSettingsPage extends StatefulWidget {
     this.testModel = testModelThroughClaudeCode,
     this.codex,
     this.workspace,
-    this.featured,
     this.magpie,
     this.claudeResets,
     this.claudeSettingsGuard,
@@ -117,10 +114,6 @@ class ModelsSettingsPage extends StatefulWidget {
   /// Whose icon picker an upstream's icon is picked in (its pictures, the
   /// icons picked last); none picked when null.
   final Workspace? workspace;
-
-  /// The upstreams shown cards of; the app's when null (see
-  /// [FeaturedUpstreamsStrip]).
-  final Future<List<FeaturedUpstream>>? featured;
 
   /// An upstream to open the page of, as the page shows next (or now, if
   /// it does): one just imported. Taken as it is opened.
@@ -176,24 +169,11 @@ class _ModelsSettingsPageState extends State<ModelsSettingsPage> {
   /// An upstream being dragged to a new place in the list.
   final _drag = _RowDrag();
 
-  /// The sites listed (see [ModelsSettingsPage.featured]).
-  late final Future<List<FeaturedUpstream>> _featured =
-      widget.featured ?? FeaturedUpstream.load();
-
-  /// The hosts of [_featured], once got, then of the list got again behind
-  /// it as it answers: their upstreams lead the list.
-  Set<String> _listedHosts = const {};
-  bool _relisted = false;
-
-  /// Whether [_featured] is the app's, got again behind it.
-  bool get _follows => widget.featured == null;
-
   @override
   void initState() {
     super.initState();
     _reveal();
     ModelsSettingsPage.reveal.addListener(_reveal);
-    if (_follows) FeaturedUpstream.known.addListener(_relist);
     if (_providers.builtinAvailable) unawaited(_claudeResets.refresh());
     scheduleMicrotask(() => unawaited(_claudeSettingsGuard.inspect()));
     // magpie's models as it has them now; else whether it is here, to be
@@ -203,31 +183,10 @@ class _ModelsSettingsPageState extends State<ModelsSettingsPage> {
         _magpie.provider != null ? _magpie.sync() : _magpie.check(),
       ),
     );
-    unawaited(
-      _featured.then((listed) {
-        // Not where the new list answered before it.
-        if (mounted && !_relisted) _takeHosts(listed);
-      }),
-    );
   }
-
-  void _takeHosts(List<FeaturedUpstream> listed) {
-    setState(() => _listedHosts = {for (final u in listed) ...u.hosts});
-  }
-
-  /// The list [FeaturedUpstream.load] got again; an empty one changes
-  /// nothing.
-  void _relist() {
-    final listed = FeaturedUpstream.known.value;
-    if (listed.isEmpty || !mounted) return;
-    _relisted = true;
-    _takeHosts(listed);
-  }
-
   @override
   void dispose() {
     ModelsSettingsPage.reveal.removeListener(_reveal);
-    if (_follows) FeaturedUpstream.known.removeListener(_relist);
     _drag.dispose();
     super.dispose();
   }
@@ -377,33 +336,14 @@ class _ModelsSettingsPageState extends State<ModelsSettingsPage> {
 
   Widget _list(BuildContext context) {
     final l10n = context.l10n;
-    // The newest such: one imported later takes the place of one before.
-    final providers = _providers.providers;
-    ModelProvider? pinned;
-    for (final provider in providers) {
-      if (_listedHosts.contains(provider.host.toLowerCase())) pinned = provider;
-    }
+    final ordered = _providers.providers;
     final magpie = _magpie.provider;
-    final ordered = _providers.providersOrdered
-        ? providers
-        : [
-            ?magpie,
-            ?pinned,
-            ...providers.where(
-              (provider) => provider != pinned && provider != magpie,
-            ),
-          ];
     // Known not to answer; not before it is asked.
     final magpieDown = _magpie.status?.running == false;
     final current = _providers.defaultModel;
     final shown = _defaultName(context, current);
     return SettingsPage(
       title: l10n.modelsTitle,
-      lead: FeaturedUpstreamsStrip(
-        upstreams: _featured,
-        follow: _follows,
-        hosts: [for (final provider in _providers.providers) provider.host],
-      ),
       children: [
         SettingsCard(
           children: [
@@ -485,8 +425,7 @@ class _ModelsSettingsPageState extends State<ModelsSettingsPage> {
                   ),
                 ),
               ),
-            // The user's order once reordered; otherwise magpie beside Claude
-            // Code's, then the newest at a listed site, then the rest as added.
+            // Always keep the user's order, falling back to insertion order.
             for (final provider in ordered)
               _DragRow(
                 key: ValueKey(provider.id),

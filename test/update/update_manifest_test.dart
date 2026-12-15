@@ -7,7 +7,7 @@ import 'package:baocode/update/version.dart';
 final _signature = base64.encode(List.filled(64, 7));
 
 Map<String, Object?> _asset({
-  String url = 'https://github.com/bakaninja9527/open-baocode/releases/download/v1.2.0/BaoCode-1.2.0-setup.exe',
+  String url = 'https://github.com/bakaninja9527/open-baocode/releases/download/v1.2.0/Open-BaoCode-1.2.0-setup.exe',
   Object? size = 1000,
   Object? sha256,
   Object? signature,
@@ -33,7 +33,7 @@ String _manifest({
       {
         'windows-x64': _asset(),
         'macos-arm64': _asset(
-          url: 'https://github.com/bakaninja9527/open-baocode/releases/download/v1.2.0/BaoCode-1.2.0-mac.zip',
+          url: 'https://github.com/bakaninja9527/open-baocode/releases/download/v1.2.0/Open-BaoCode-1.2.0-mac.zip',
         ),
       },
 });
@@ -60,12 +60,12 @@ void main() {
       final asset = manifest.assetFor('windows-x64')!;
       expect(asset.size, 1000);
       expect(asset.sha256, 'a' * 64);
-      expect(asset.fileName, 'BaoCode-1.2.0-setup.exe');
+      expect(asset.fileName, 'Open-BaoCode-1.2.0-setup.exe');
       expect(manifest.platforms, containsAll(['windows-x64', 'macos-arm64']));
     });
 
     test('names a download by its path, whatever its query', () {
-      // tool/release_manifest.dart ends links in the file's hash, so a
+      // A signed manifest may end links in the file's hash, so a
       // release redone is not served from the CDN's cache of the old one;
       // and adds `downloads`, for the site, which the app has no use for.
       final text = jsonEncode({
@@ -75,17 +75,17 @@ void main() {
               'windows-x64': _asset(
                 url:
                     'https://github.com/bakaninja9527/open-baocode/releases/download/v1.2.0/'
-                    'BaoCode-1.2.0-setup.exe?sha256=0123456789abcdef',
+                    'Open-BaoCode-1.2.0-setup.exe?sha256=0123456789abcdef',
               ),
             },
           ),
         ),
         'downloads': {
-          'macos': {'url': 'https://dl.baocode.dev/x.dmg', 'size': 1},
+          'macos': {'url': 'https://dl.example.test/x.dmg', 'size': 1},
         },
       });
       final asset = UpdateManifest.parse(text).assetFor('windows-x64')!;
-      expect(asset.fileName, 'BaoCode-1.2.0-setup.exe');
+      expect(asset.fileName, 'Open-BaoCode-1.2.0-setup.exe');
       expect(asset.url.query, 'sha256=0123456789abcdef');
     });
 
@@ -131,7 +131,7 @@ void main() {
           platforms: {
             'windows-x64': _asset(size: null),
             'macos-arm64': _asset(
-              url: 'https://github.com/bakaninja9527/open-baocode/releases/download/v1.2.0/BaoCode-1.2.0-mac.zip',
+              url: 'https://github.com/bakaninja9527/open-baocode/releases/download/v1.2.0/Open-BaoCode-1.2.0-mac.zip',
             ),
           },
         ),
@@ -165,16 +165,16 @@ void main() {
         _manifest(platforms: {'windows-x64': _asset(url: url)}),
       );
       for (final url in [
-        'http://baocode.dev/releases/x.exe',
-        'https://dl.baocode.dev/releases/x.exe',
+        'http://example.test/releases/x.exe',
+        'https://dl.example.test/releases/x.exe',
         'https://github.com/another/fork/releases/download/v1/x.exe',
         'https://github.com/bakaninja9527/open-baocode/archive/v1.zip',
         'https://evil.example/x.exe',
-        'https://baocode.dev.evil.example/x.exe',
-        'https://notbaocode.dev/x.exe',
-        'https://baocode.dev:8443/x.exe',
-        'https://user@baocode.dev/x.exe',
-        'ftp://baocode.dev/x.exe',
+        'https://example.test.evil.example/x.exe',
+        'https://notexample.test/x.exe',
+        'https://example.test:8443/x.exe',
+        'https://user@example.test/x.exe',
+        'ftp://example.test/x.exe',
         'file:///tmp/x.exe',
         '/releases/x.exe',
       ]) {

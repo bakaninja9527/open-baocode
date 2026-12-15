@@ -2378,7 +2378,7 @@ exit 2
       }
 
       if (state == 'BAOCODE-NEED') {
-        progress('Installing the BaoCode server on ${target.name}');
+        progress('Installing the Open-BaoCode server on ${target.name}');
         final List<int>? payload;
         try {
           if (hasGzip && binaries is GzippedRemoteServerBinaries) {
@@ -2449,7 +2449,7 @@ exit 2
               prompted: prompted,
             );
           }
-          progress('Starting the BaoCode server on ${target.name}');
+          progress('Starting the Open-BaoCode server on ${target.name}');
           return await _launch(target, extra);
         }
         try {
@@ -2546,7 +2546,7 @@ exit 2
         }
       }
 
-      progress('Starting the BaoCode server on ${target.name}');
+      progress('Starting the Open-BaoCode server on ${target.name}');
       final Future<void> gone;
       final String transport;
       if (socksPort != null) {
@@ -2624,7 +2624,7 @@ exit 2
       );
     }
     if (!lines.contains('BAOCODE-PRESENT')) {
-      progress('Installing the BaoCode server on ${target.name}');
+      progress('Installing the Open-BaoCode server on ${target.name}');
       final binary = await binaries.read(platform);
       if (binary == null) {
         throw SshConnectException(
@@ -2634,7 +2634,7 @@ exit 2
       }
       await _uploadWindows(target, extra, binary, interactive: interactive);
     }
-    progress('Starting the BaoCode server on ${target.name}');
+    progress('Starting the Open-BaoCode server on ${target.name}');
     return _launchWindows(target, extra, interactive: interactive);
   }
 

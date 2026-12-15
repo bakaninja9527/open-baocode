@@ -73,14 +73,17 @@ jobs:
         with:
           name: remote
           path: build/remote
-      - name: Check out the pinned Bash helper source
+      - name: Verify and unpack the offline shell source
         if: runner.os == 'Windows'
-        uses: actions/checkout@v5
-        with:
-          persist-credentials: false
-          repository: baocode-dev/bash-exe
-          ref: b649c538a09ca54da11ea3e646852b8089d54314
-          path: build/community-bash
+        shell: pwsh
+        run: |
+          $src = 'vendor/windows-bash'
+          $expected = (Get-Content "$src/SHA256SUMS").Split(' ')[0]
+          if ((Get-FileHash "$src/source.tar.gz").Hash -ne $expected) { throw 'Shell source mismatch' }
+          New-Item -ItemType Directory -Force build/community-bash
+          tar -xzf "$src/source.tar.gz" -C build/community-bash
+          if ($LASTEXITCODE -ne 0) { throw 'Shell extraction failed' }
+          Copy-Item "$src/source.tar.gz" build/community-bash/
       - if: runner.os == 'Windows'
         uses: ./.github/actions/setup-rust
         with:
@@ -93,8 +96,6 @@ jobs:
           $target = if ($env:RUNNER_ARCH -eq "ARM64") { "aarch64-pc-windows-msvc" } else { "x86_64-pc-windows-msvc" }
           cargo build --locked --release -p bash-exe --target $target
           if ($LASTEXITCODE -ne 0) { throw "Bash build failed" }
-          git archive --format=tar.gz --prefix=bash-exe/ --output=source.tar.gz HEAD
-          if ($LASTEXITCODE -ne 0) { throw "Bash source archive failed" }
           Copy-Item "target/$target/release/bash.exe" bash.exe
           & "$env:GITHUB_WORKSPACE/tool/test_bash_exe.ps1" ./bash.exe
       - if: runner.os == 'Windows'
@@ -107,7 +108,11 @@ jobs:
           $dest = "$env:RUNNER_TEMP\Open-BaoCode"
           $setup = Start-Process -FilePath $exe -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER /DIR=`"$dest`"" -PassThru -Wait
           if ($setup.ExitCode -ne 0) { throw "Setup failed $($setup.ExitCode)" }
-          foreach ($file in @("baocode.exe", "bash-exe/bash.exe.gz", "bash-exe/source.tar.gz", "bash-exe/manifest.json", "data/app.so", "flutter_windows.dll", "remote/servers.json", "io.github.bakaninja9527.openbaocode.browser.json")) {
+          $image = [IO.File]::ReadAllBytes("$dest/baocode.exe")
+          $machine = [BitConverter]::ToUInt16($image, [BitConverter]::ToInt32($image, 0x3c) + 4)
+          $expected = if ($env:RUNNER_ARCH -eq 'ARM64') { 0xaa64 } else { 0x8664 }
+          if ($machine -ne $expected) { throw 'Wrong installed architecture' }
+          foreach ($file in @("baocode.exe", "licenses/LICENSE", "licenses/NOTICE.md", "licenses/packages/bao_editor/LICENSE", "bash-exe/bash.exe.gz", "bash-exe/source.tar.gz", "bash-exe/manifest.json", "data/app.so", "flutter_windows.dll", "remote/servers.json", "io.github.bakaninja9527.openbaocode.browser.json")) {
             $bundle = "build/windows/${{ matrix.arch }}/runner/Release"
             if ((Get-FileHash "$dest/$file").Hash -ne (Get-FileHash "$bundle/$file").Hash) { throw "Mismatch $file" }
           }
@@ -122,6 +127,18 @@ jobs:
       - if: runner.os == 'macOS'
         run: |
           dart run tool/build_macos.dart --remote-built
+          for dmg in build/installers/*.dmg; do
+            hdiutil verify "$dmg"
+            mount=$(mktemp -d)
+            hdiutil attach -readonly -nobrowse -mountpoint "$mount" "$dmg"
+            app="$mount/Open-BaoCode.app"
+            codesign --verify --deep --strict "$app"
+            expected=arm64
+            if [[ "$dmg" == *-x64.dmg ]]; then expected=x86_64; fi
+            test "$(lipo -archs "$app/Contents/MacOS/Open-BaoCode")" = "$expected"
+            test -s "$app/Contents/Resources/licenses/NOTICE.md"
+            hdiutil detach "$mount"
+          done
           for package in build/installers/*.zip; do
             folder=$(mktemp -d)
             ditto -xk "$package" "$folder"
@@ -130,7 +147,7 @@ jobs:
           done
       - if: runner.os == 'Linux'
         run: |
-          flutter build linux --release
+          flutter build linux --release --dart-define=OPEN_BAOCODE_COMMIT="${GITHUB_SHA:0:10}"
           sh tool/package_linux_deb.sh
           dpkg-deb --info build/installers/*.deb
           dpkg-deb --extract build/installers/*.deb "$RUNNER_TEMP/installed"
@@ -166,6 +183,7 @@ jobs:
           git archive --prefix=open-baocode/ --format=tar.gz HEAD > "dist/Open-BaoCode-v$version-source.tar.gz"
           cp LICENSE NOTICE.md dist/
           (cd browser_extension && zip -qr ../dist/browser-extension.zip .)
+          zip -qj dist/browser-extension.zip LICENSE NOTICE.md
           if [[ "$PREVIEW" == true ]]; then
             python3 tool/verify_community_release.py dist --desktop-preview
           else

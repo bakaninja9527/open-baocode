@@ -39,7 +39,7 @@ void main() {
       ('icons/index.json', '[]'),
       ('pastes/0a1b2c.txt', 'a long log'),
       ('workspaces/w1/web.code-workspace', '{"folders": []}'),
-      ('logs/errors.log', '--- BaoCode 1.0.1 ---\n'),
+      ('logs/errors.log', '--- Open-BaoCode 1.0.1 ---\n'),
       ('extensions/extensions.json', '[]'),
       // The browser plugin's profile (see lib/browser/).
       ('browser/profile/Default/Cookies', 'chromium'),
@@ -102,7 +102,7 @@ void main() {
 
   group('check', () {
     test(
-      'an empty folder, one with BaoCode data, one with other files',
+      'an empty folder, one with Open-BaoCode data, one with other files',
       () async {
         expect(
           (await service().check(folder('empty', files: ['.DS_Store'])))
@@ -353,7 +353,7 @@ void main() {
     });
   });
 
-  test('a folder with BaoCode data is used as it is', () async {
+  test('a folder with Open-BaoCode data is used as it is', () async {
     final target = folder('target', files: ['User/settings.json']);
     await service().useAsIs(target);
     expect(tree(target), ['User', 'User/settings.json']);

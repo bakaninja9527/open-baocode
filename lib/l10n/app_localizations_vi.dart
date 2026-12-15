@@ -1850,7 +1850,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get aboutDescription =>
-      'Các agent chạy Claude Code dưới dạng tiến trình cục bộ. Những hoạt động của chúng — tin nhắn, công cụ, diff và bảng điều khiển — được hiển thị tại đây.';
+      'Làm việc với các tác nhân lập trình cục bộ, xem thay đổi và quản lý dự án trong cùng một không gian.';
 
   @override
   String get agentUntitled => 'Trò chuyện mới';
@@ -6989,20 +6989,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get modelsDragToReorder => 'Kéo để sắp xếp lại';
 
   @override
-  String get modelsFeaturedWhy => 'Vì sao tôi thấy nội dung này?';
-
-  @override
-  String get modelsFeaturedNote =>
-      'Những dịch vụ này được Open-BaoCode liệt kê chính thức';
-
-  @override
-  String get modelsFeaturedNoteHow =>
-      'Thêm tính năng nhập bằng một nhấp để được liệt kê miễn phí';
-
-  @override
-  String get modelsFeaturedNoteLink => 'Đề xuất dịch vụ của tôi';
-
-  @override
   String modelsImportTitle(String host) {
     return 'Nhập nguồn mô hình từ $host';
   }
@@ -7015,9 +7001,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get modelsImportKeyLabel => 'Khóa API';
-
-  @override
-  String get modelsImportListedBadge => 'Được liệt kê chính thức';
 
   @override
   String get modelsImportNoKey => 'chưa có, thêm sau';
@@ -9020,22 +9003,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get cmdShowSetupGuide => 'Hiển thị hướng dẫn thiết lập';
 
   @override
-  String get cmdStarOnGitHub => 'Sao Open-BaoCode trên GitHub';
-
-  @override
-  String get starPromptMessage => 'Bạn có thích Open-BaoCode không?';
-
-  @override
-  String get starPromptDetail =>
-      'Open-BaoCode là mã nguồn mở và miễn phí. Nếu điều đó giúp ích cho bạn thì một ngôi sao trên GitHub sẽ giúp người khác tìm thấy nó.';
-
-  @override
-  String get starPromptStar => 'Sao trên GitHub';
-
-  @override
-  String get starPromptLater => 'Có lẽ sau này';
-
-  @override
   String get cmdResetFeatureTips => 'Đặt lại mẹo về tính năng';
 
   @override
@@ -9700,7 +9667,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get mobileSettingsDescription =>
-      'Theo dõi và điều khiển các tác nhân của máy tính này từ Open-BaoCode trên điện thoại của bạn: trực tiếp trên cùng một mạng, qua internet thông qua một lỗ được đục lỗ trên các bộ định tuyến giữa chúng hoặc thông qua rơle của Open-BaoCode khi cả hai đều không hoạt động. Những gì diễn ra giữa chúng đều được mã hóa nối đầu; rơle không thể đọc được nó.';
+      'Ghép nối ứng dụng điện thoại tương thích để kết nối trực tiếp hoặc sử dụng máy chủ chuyển tiếp riêng.';
 
   @override
   String get mobileAllow => 'Cho phép điện thoại kết nối';
@@ -9735,7 +9702,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get mobilePairDescription =>
-      'Quét mã bằng Open-BaoCode trên điện thoại (Tôi → Máy tính được ghép nối → Ghép nối máy tính) hoặc chọn máy tính này trong Máy tính lân cận ở đó.';
+      'Quét mã trong ứng dụng tương thích hoặc chọn máy tính này trên cùng mạng.';
 
   @override
   String get mobilePairShow => 'Hiển thị mã QR';
@@ -9752,13 +9719,6 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get mobilePairQrHint =>
       'Click để sao chép link, để dán vào điện thoại';
-
-  @override
-  String get mobileGetApp => 'Tải ứng dụng điện thoại';
-
-  @override
-  String get mobileGetAppDescription =>
-      'Quét bằng camera điện thoại: tải về tương tự như trên GitHub Releases.';
 
   @override
   String get mobileGetAndroidDetail => 'APK; nó luôn cập nhật';
@@ -9875,7 +9835,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get mobileRelayCustomDescription =>
-      'Địa chỉ rơle bạn tự chạy (baocode-relay).';
+      'Địa chỉ máy chủ chuyển tiếp tương thích mà bạn tin cậy.';
 
   @override
   String get mobileRelayInUse => 'Đang sử dụng';
@@ -9893,9 +9853,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get mobileRelayAdd => 'Thêm Rơle';
 
   @override
-  String get mobileRelayAddPick => 'Chọn…';
-
-  @override
   String get mobileRelayMode => 'Làm sao';
 
   @override
@@ -9903,14 +9860,14 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get mobileRelayModeAutoDescription =>
-      'Rơle của Open-BaoCode, gần nhất có câu trả lời.';
+      'Tự động chọn máy chủ chuyển tiếp đã cấu hình, hoặc kết nối trực tiếp nếu danh sách trống.';
 
   @override
   String get mobileRelayModePinned => 'Danh sách của bạn';
 
   @override
   String get mobileRelayModePinnedDescription =>
-      'Các rơ-le mà bạn liệt kê theo thứ tự: tiếp theo khi không thể liên lạc được và quay lại cái trước đó khi có thể. Open-BaoCode\'s hoặc địa chỉ tùy chỉnh.';
+      'Thử các máy chủ chuyển tiếp theo thứ tự, hoặc kết nối trực tiếp nếu danh sách trống.';
 
   @override
   String get mobileRelayModeDirect => 'Chỉ trực tiếp';
@@ -11668,224 +11625,16 @@ class AppLocalizationsVi extends AppLocalizations {
       'WSL không thể khởi động bản phân phối này: hãy kiểm tra xem WSL đã được cài đặt chưa và bản phân phối đó có được liệt kê bởi wsl --list hay không.';
 
   @override
-  String get channelSetupTitle => 'Chào mừng đến với Open-BaoCode';
-
-  @override
-  String get channelSetupLead =>
-      'Hoàn tất quá trình thiết lập lần đầu của bạn trên GitHub Releases. Mất khoảng 10 giây.';
-
-  @override
-  String get channelSetupStepTitle =>
-      'Hoàn tất thiết lập trong trình duyệt của bạn';
-
-  @override
-  String get channelSetupStep =>
-      'Open-BaoCode mở GitHub Releases trong trình duyệt của bạn. Khi trang thông báo đã hoàn tất, Open-BaoCode sẽ tự động tiếp tục.';
-
-  @override
-  String get channelSetupWaitingTitle => 'Đang chờ trình duyệt của bạn…';
-
-  @override
-  String get channelSetupWaiting =>
-      'Khi trang thông báo đã hoàn tất, Open-BaoCode sẽ tự động tiếp tục. Đóng trang do nhầm lẫn? Mở nó lại.';
-
-  @override
-  String get channelSetupOpenFailedTitle => 'Trình duyệt của bạn không mở';
-
-  @override
-  String get channelSetupOpenFailed =>
-      'Sao chép địa chỉ này và mở nó trong trình duyệt của bạn. Khi trang thông báo đã hoàn tất, Open-BaoCode sẽ tự động tiếp tục.';
-
-  @override
-  String get channelSetupAddressCopied => 'Đã sao chép';
-
-  @override
-  String get channelSetupOffline =>
-      'Không thể truy cập GitHub Releases. Bạn cần trực tuyến để hoàn tất quá trình thiết lập.';
-
-  @override
-  String get channelSetupRetry => 'Thử lại';
-
-  @override
-  String get channelSetupDoneTitle => 'Thiết lập hoàn tất';
-
-  @override
-  String get channelSetupOpen => 'Hoàn tất thiết lập trong trình duyệt';
-
-  @override
-  String get channelSetupOpenAgain => 'Mở lại trang';
-
-  @override
-  String get channelSetupNoResponse => 'Trình duyệt không phản hồi?';
-
-  @override
-  String get channelSetupPasteLead =>
-      'Nếu trang hiển thị liên kết, hãy sao chép và dán vào đây:';
-
-  @override
-  String get channelSetupPasteConfirm => 'ĐƯỢC RỒI';
-
-  @override
-  String get channelSetupLinkInvalid =>
-      'Đó không phải là liên kết từ trang. Sao chép toàn bộ liên kết hiển thị ở đó.';
-
-  @override
-  String get channelSetupLinkOther =>
-      'Liên kết đó dành cho một bản cài đặt Open-BaoCode khác. Sử dụng trang Open-BaoCode này đã mở.';
-
-  @override
-  String get channelSetupTrouble => 'Gặp rắc rối?';
-
-  @override
-  String get channelSetupOnceTitle => 'Chỉ một lần';
-
-  @override
-  String get channelSetupOnce =>
-      'Sau khi hoàn tất, thông tin này sẽ không hiển thị lại, kể cả sau khi cập nhật.';
-
-  @override
-  String get channelSetupPrivateTitle => 'Không có gì cá nhân';
-
-  @override
-  String get channelSetupPrivate =>
-      'Trang này chỉ cho Open-BaoCode biết bạn biết đến nó từ đâu, chẳng hạn như video hoặc trang web.';
-
-  @override
-  String get channelSetupFindingTitle => 'Đang chuẩn bị kênh của bạn…';
-
-  @override
-  String get channelSetupFinding => 'Chỉ một lát thôi.';
-
-  @override
-  String get channelSetupSiteOfflineTitle =>
-      'Không thể truy cập GitHub Releases';
-
-  @override
-  String get channelSetupSiteOffline =>
-      'Open-BaoCode cần online mới đọc được kênh của bạn. Kiểm tra kết nối của bạn và thử lại.';
-
-  @override
-  String get channelSetupUnavailableTitle => 'Kênh này không có sẵn';
-
-  @override
-  String get channelSetupUnavailable =>
-      'Kênh của trình cài đặt này chưa được thiết lập tài khoản. Nếu bạn đã tải xuống qua kênh khác, hãy xác nhận bạn đến từ đâu trong trình duyệt của mình; nếu không hãy liên hệ với người đã cung cấp cho bạn trình cài đặt hoặc tải xuống phiên bản tiêu chuẩn từ GitHub Releases.';
-
-  @override
-  String get channelSetupConfirmAgain => 'Xác nhận trong trình duyệt';
-
-  @override
-  String channelWelcomeTitle(String channel) {
-    return 'Chào mừng đến với $channel';
-  }
-
-  @override
-  String channelWelcomeText(String channel) {
-    return 'Đăng nhập vào tài khoản $channel của bạn để bắt đầu.';
-  }
-
-  @override
-  String get channelWelcomeSignIn => 'Đăng nhập';
-
-  @override
-  String get channelWelcomeSigningIn => 'Đăng nhập vào cửa sổ đã mở…';
-
-  @override
-  String get channelWelcomePreparing => 'Đang chuẩn bị…';
-
-  @override
-  String channelWelcomeFailed(String error) {
-    return 'Không thể hoàn tất đăng nhập: $error';
-  }
-
-  @override
-  String get channelAccountTitle => 'Tài khoản';
-
-  @override
-  String get channelAccountBalance => 'Sự cân bằng';
-
-  @override
-  String get channelAccountRefresh => 'Làm cho khỏe lại';
-
-  @override
-  String get channelAccountSignOut => 'Đăng xuất';
-
-  @override
-  String get channelAccountSignOutTitle => 'Đăng xuất?';
-
-  @override
-  String channelAccountSignOutDetail(String channel) {
-    return 'Bạn sẽ cần đăng nhập lại vào $channel để tiếp tục sử dụng Open-BaoCode.';
-  }
-
-  @override
-  String get channelAccountOpenSite => 'Mở trang web';
-
-  @override
-  String get channelAccountDefaultModel =>
-      'Mô hình mặc định cho các cuộc trò chuyện mới';
-
-  @override
-  String get channelAccountNoModels =>
-      'Chìa khóa đang sử dụng không đạt được bất kỳ mô hình nào.';
-
-  @override
-  String get channelAccountKeys => 'Khóa API của tôi';
-
-  @override
-  String get channelAccountCreateKey => 'Tạo khóa';
-
-  @override
-  String get channelAccountKeyName => 'Tên';
-
-  @override
-  String get channelAccountKeyGroup => 'Nhóm';
-
-  @override
-  String get channelAccountUseKey => 'Sử dụng khóa này';
-
-  @override
-  String get channelAccountInUse => 'Đang sử dụng';
-
-  @override
-  String get channelAccountNoKeys => 'Chưa có khóa API nào.';
-
-  @override
-  String get channelAccountSignedOut => 'Bạn chưa đăng nhập.';
-
-  @override
-  String get channelAccountUnavailable =>
-      'Kênh này không có sẵn. Liên hệ với người đã cung cấp cho bạn trình cài đặt.';
-
-  @override
-  String channelAccountFailed(String error) {
-    return 'Đã xảy ra lỗi: $error';
-  }
-
-  @override
-  String channelAccountBlocked(String site, String request) {
-    return '$site từ chối kết nối của máy tính này ($request); tường lửa của nó có thể đang chặn IP của mạng hoặc proxy của bạn. Hãy thử mạng khác hoặc truy cập $site mà không cần proxy.';
-  }
-
-  @override
   String get settingsSectionAbout => 'Giới thiệu';
 
   @override
   String get aboutTagline =>
-      'Bản phát triển cộng đồng độc lập từ BaoCode. Hoan nghênh Issue và PR.';
+      'Trợ lý lập trình và IDE mã nguồn mở cho máy tính.';
 
   @override
   String aboutVersion(String version, int build) {
     return 'Phiên bản $version ($build)';
   }
-
-  @override
-  String aboutRepository(String repository) {
-    return '$repository · mã nguồn mở và miễn phí, theo GPL-3.0';
-  }
-
-  @override
-  String get aboutWebsite => 'Trang web';
 
   @override
   String get aboutChangelog => 'Nhật ký thay đổi';
@@ -15151,9 +14900,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get generalSettingsCommandLine => 'Dòng lệnh';
 
   @override
-  String get baoBashRecommended => 'Open-BaoCode Bash (được khuyến nghị)';
-
-  @override
   String get baoBashDescription =>
       'Một bash hoàn chỉnh dành cho các tác nhân trên Windows: rg, grep, sed, awk, find, jq, tar và khoảng 80 lệnh phổ biến khác được tích hợp sẵn, không cần Git cho Windows và các đường dẫn C:\\ và /c/ giống nhau. Cả lõi tích hợp và Claude Code đều chạy các lệnh của đặc vụ của họ bằng nó.';
 
@@ -15193,22 +14939,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String baoBashFailed(String error) {
     return 'Không thể cài đặt nó: $error';
   }
-
-  @override
-  String get baoBashNoticeTitle => 'Trên Windows nên sử dụng Open-BaoCode Bash';
-
-  @override
-  String get baoBashNoticeBody =>
-      'Các agent chạy lệnh đáng tin cậy hơn với nó. Nó mang đến bash với rg, grep, sed, awk, find, jq, tar và khoảng 80 lệnh phổ biến khác, không cần Git cho Windows; nó có các đường dẫn C:\\ và /c/ giống nhau, do đó các lệnh không còn bị lỗi do sự khác biệt giữa cmd và PowerShell.';
-
-  @override
-  String get baoBashNoticeLater => 'Không phải bây giờ';
-
-  @override
-  String get baoBashSource => 'Nguồn mở:';
-
-  @override
-  String get baoBashHintInstall => 'Cài đặt và sử dụng';
 
   @override
   String get commandLineShell => 'Vỏ bọc';
@@ -15738,4 +15468,13 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get engineBusy =>
       'Chờ lượt hiện tại và các tác vụ nền hoàn tất trước khi chuyển.';
+
+  @override
+  String get aboutLicense => 'Giấy phép và thông báo';
+
+  @override
+  String get aboutComponents => 'Giấy phép thành phần';
+
+  @override
+  String get bundledBash => 'Open-BaoCode Bash';
 }

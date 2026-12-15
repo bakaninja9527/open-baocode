@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart';
 
 import 'package:bao_agent/bao_agent.dart' show Shell;
 
-import '../tips/feature_tip.dart' show TipStorage;
 import 'bao_bash_stub.dart' if (dart.library.io) 'bao_bash_io.dart' as platform;
 
 /// The build of BaoCode Bash `latest.json` names for this machine
@@ -144,7 +143,7 @@ abstract interface class BaoBashHost {
   String powershell();
 }
 
-/// BaoCode Bash (github.com/baocode-dev/bash-exe), offered on Windows:
+/// The optional bundled shell for Windows.
 /// bash 5.3 with `rg`, `grep`, `sed`, `awk`, `find`, `jq` and the like
 /// built in, that takes `C:\x` and `/c/x` alike; and the pick of the shell
 /// agents run commands in ([inUse]). Both cores run their agents'
@@ -152,12 +151,9 @@ abstract interface class BaoBashHost {
 /// bao_agent), Claude Code's CLI ([cliEnvironment]) where it takes bash.
 ///
 /// Settings → General → Command Line picks the shell, and installs,
-/// updates and removes BaoCode Bash. Over the composer it is recommended
-/// ([showsHint]) to whoever runs commands in neither it nor Git Bash,
-/// until put off for good.
+/// updates and removes the bundled shell.
 class BaoBash extends ChangeNotifier {
-  BaoBash({required this.host, this.storage, this.settings})
-    : _installed = host.installed() {
+  BaoBash({required this.host, this.settings}) : _installed = host.installed() {
     settings?.addListener(_notify);
   }
 
@@ -165,12 +161,12 @@ class BaoBash extends ChangeNotifier {
   /// but Windows, and under test.
   static BaoBash? current;
 
-  /// The platform's, with what is kept in [storage] and [settings]; null
+  /// The platform's, using [settings]; null
   /// where it is not offered.
-  static BaoBash? forPlatform(TipStorage? storage, {ShellSettings? settings}) {
+  static BaoBash? forPlatform({ShellSettings? settings}) {
     final host = platform.baoBashHost();
     if (host == null || host.arch == null) return null;
-    return BaoBash(host: host, storage: storage, settings: settings);
+    return BaoBash(host: host, settings: settings);
   }
 
   /// What the built-in core's environment gets for its commands to run in
@@ -215,9 +211,6 @@ class BaoBash extends ChangeNotifier {
       cli.isNotEmpty && cli[cliBashVariable] == current?.installed?.executable;
 
   final BaoBashHost host;
-
-  /// Where the hint put off is kept; none under test.
-  final TipStorage? storage;
 
   /// Where the pick is kept; none under test.
   final ShellSettings? settings;
@@ -348,7 +341,7 @@ class BaoBash extends ChangeNotifier {
     try {
       _latest = BaoBashRelease.parse(await host.fetchLatest(), host.arch!);
     } on Object catch (error) {
-      debugPrint('BaoCode Bash: no latest.json: $error');
+      debugPrint('Open-BaoCode Bash: no latest.json: $error');
     }
     _notify();
   }
@@ -393,43 +386,5 @@ class BaoBash extends ChangeNotifier {
       _busy = false;
       _notify();
     }
-  }
-
-  // --- Whom to recommend it to ----------------------------------------------
-
-  static const storageKey = 'baoBash';
-
-  /// Whether the hint was put off for good.
-  bool get hintDismissed => switch (storage?.get(storageKey)) {
-    {'dismissed': true} => true,
-    _ => false,
-  };
-
-  void dismissHint() {
-    final storage = this.storage;
-    if (storage != null) {
-      unawaited(
-        storage
-            .set(storageKey, {'dismissed': true})
-            .catchError((Object error) => debugPrint('$storageKey: $error')),
-      );
-    }
-    _dismissed = true;
-    _notify();
-  }
-
-  /// Put off in this run, where nothing keeps it.
-  bool _dismissed = false;
-
-  /// Whether the composer recommends it: commands run in neither it nor
-  /// Git Bash, and it was not put off. While it downloads from the hint,
-  /// the hint shows how far it got.
-  bool get showsHint {
-    if (_dismissed || hintDismissed) return false;
-    if (busy || error != null) return inUse.shell != WindowsShell.baoBash;
-    return switch (inUse.shell) {
-      WindowsShell.baoBash || WindowsShell.gitBash => false,
-      _ => true,
-    };
   }
 }

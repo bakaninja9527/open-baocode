@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../chat/panels/interaction_panel.dart';
 import '../../ide/ide_modal.dart';
 import '../../l10n/l10n.dart';
+import '../../settings/pages/legal_notices.dart';
 import '../../theme/app_theme.dart';
 import '../../update/version.dart';
 
@@ -37,7 +38,7 @@ class _AboutBaoCodeDialog extends StatelessWidget {
               ),
               const SizedBox(width: 10),
               Text(
-                'BaoCode',
+                'Open-BaoCode',
                 style: TextStyle(
                   color: AppColors.textPrimary,
                   fontSize: 15,
@@ -66,13 +67,20 @@ class _AboutBaoCodeDialog extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 18),
-          Align(
-            alignment: Alignment.centerRight,
-            child: PanelButton(
-              label: context.l10n.commonClose,
-              primary: true,
-              onTap: () => Navigator.of(context).pop(),
-            ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              PanelButton(
+                label: context.l10n.aboutLicense,
+                onTap: () => showLegalNotices(context),
+              ),
+              PanelButton(
+                label: context.l10n.commonClose,
+                primary: true,
+                onTap: () => Navigator.of(context).pop(),
+              ),
+            ],
           ),
         ],
       ),

@@ -40,7 +40,7 @@ void main() {
   DataDirectoryResolution missing({
     DataDirectorySource source = DataDirectorySource.pointer,
   }) => DataDirectoryResolution(
-    path: p.join(root.path, 'Volumes', 'D', 'BaoCode'),
+    path: p.join(root.path, 'Volumes', 'D', 'Open-BaoCode'),
     source: source,
     defaultPath: p.join(root.path, 'default'),
     pointerFile: pointerFile,
@@ -117,7 +117,7 @@ void main() {
         ..writeAsStringSync(
           jsonEncode({'dataDir': missing().path, 'previousDataDir': '/old'}),
         );
-      final chosen = Directory(p.join(root.path, 'E', 'BaoCode'))
+      final chosen = Directory(p.join(root.path, 'E', 'Open-BaoCode'))
         ..createSync(recursive: true);
       final picks = [p.join(root.path, 'nowhere'), chosen.path];
       final resolved = <DataDirectory>[];

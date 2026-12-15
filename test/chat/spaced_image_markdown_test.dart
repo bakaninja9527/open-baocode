@@ -55,9 +55,9 @@ void main() {
         null,
       ),
       (
-        '[config.json](C:/Program Files/BaoCode/config.json#L5)',
+        '[config.json](C:/Program Files/Open-BaoCode/config.json#L5)',
         'config.json',
-        'C:/Program Files/BaoCode/config.json',
+        'C:/Program Files/Open-BaoCode/config.json',
         const FileLineRange(5),
       ),
       (

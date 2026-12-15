@@ -16,7 +16,7 @@ void main() {
     'hides block and inline HTML comments without altering markdown source',
     (tester) async {
       const source =
-          '<!-- Written by BaoCode -->\n'
+          '<!-- Written by Open-BaoCode -->\n'
           '# Title\n'
           'Visible <!-- secret note --> text';
       final controller = MarkdownController(text: source);
@@ -35,7 +35,7 @@ void main() {
       await tester.pump();
 
       final texts = _visibleRichTexts(tester);
-      expect(texts.join('\n'), isNot(contains('Written by BaoCode')));
+      expect(texts.join('\n'), isNot(contains('Written by Open-BaoCode')));
       expect(texts.join('\n'), isNot(contains('secret note')));
       expect(texts, contains('Title'));
       expect(texts, contains('Visible  text'));

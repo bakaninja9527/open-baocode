@@ -4,7 +4,6 @@ import 'package:bao_link/bao_link.dart';
 import 'package:bao_screen/bao_screen.dart';
 import 'package:baocode/ide/ide_hover.dart';
 import 'package:baocode/link/link_host.dart';
-import 'package:baocode/link/phone_downloads.dart';
 import 'package:baocode/link/qr_view.dart';
 import 'package:baocode/link/screen_host_service.dart';
 import 'package:baocode/settings/pages/mobile_page.dart';
@@ -83,14 +82,13 @@ class _TestBaoScreenHost extends BaoScreenHost {
   Future<void> dispose() async {}
 }
 
-/// The code to pair with: not the phone app's downloads beside it.
-final _pairCode = find.byWidgetPredicate(
-  (widget) => widget is QrView && !widget.data.startsWith(phoneDownloadSite),
-);
+/// The only QR code offered is for pairing.
+final _pairCode = find.byType(QrView);
 
 void main() {
-  testWidgets('the phone app to get first: the codes of the site\'s own '
-      'downloads', (tester) async {
+  testWidgets('no download promotions or QR codes before pairing', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(900, 1600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -106,23 +104,8 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.text('Get the Phone App'), findsOneWidget);
-    final codes = tester
-        .widgetList<QrView>(find.byType(QrView))
-        .map((code) => code.data);
-    // The download page's links (site/download.html), which lead to the
-    // release current when scanned.
-    expect(codes, [
-      'https://baocode.dev/dl/android',
-      'https://baocode.dev/dl/ios',
-    ]);
-    expect(find.text('Android'), findsOneWidget);
-    expect(find.text('iPhone and iPad'), findsOneWidget);
-    // Shown before the switch to let phones in: the app comes first.
-    expect(
-      tester.getTopLeft(find.byType(QrView).first).dy,
-      lessThan(tester.getTopLeft(find.text('Allow Phones to Connect')).dy),
-    );
+    expect(find.byType(QrView), findsNothing);
+    expect(find.text('Allow Phones to Connect'), findsOneWidget);
   });
 
   testWidgets('shows a code to pair with, then the safety code to compare', (
@@ -148,12 +131,7 @@ void main() {
     await tester.pump();
     expect(host.enabled, isTrue);
     expect(_pairCode, findsOneWidget);
-    expect(
-      find.text(
-        'On, reachable through ${Uri.parse(defaultLinkRelays.first).host}',
-      ),
-      findsOneWidget,
-    );
+    expect(find.text('On, direct only'), findsOneWidget);
 
     // The code clicked: its link copied, for a phone that cannot scan it.
     String? copied;
@@ -312,13 +290,14 @@ void main() {
       ),
     );
     await tester.pump();
-    final hk1 = Uri.parse(defaultLinkRelays.first).host;
+    const first = 'https://first.example.com';
+    const hk1 = 'first.example.com';
     // Folded: only how they are chosen.
     expect(find.text('Automatic'), findsOneWidget);
     await tester.tap(find.text('Relays'));
     await tester.pump();
-    // Automatic: nothing more to choose.
-    expect(find.text('Add Relay'), findsNothing);
+    // Automatic also allows adding a custom relay.
+    expect(find.text('Add Relay'), findsOneWidget);
 
     Future<void> pick(String now, String label) async {
       await tester.tap(find.text(now));
@@ -347,15 +326,21 @@ void main() {
       await tester.pump();
     }
 
-    // Listed: the one in use at first, shown in use; no address to type.
     await pick('Automatic', 'Your List');
-    expect(host.relays, [defaultLinkRelays.first]);
-    expect(find.text('1. $hk1'), findsOneWidget);
-    expect(find.text('In use'), findsOneWidget);
-    expect(find.byType(TextField), findsNothing);
+    expect(host.relays, isEmpty);
+    Future<void> addRelay() async {
+      await tester.tap(find.text('Custom').last);
+      await tester.pumpAndSettle();
+    }
 
-    // Custom, second: its address typed, added once it is one.
-    await pick('Choose…', 'Custom');
+    await addRelay();
+    await typeIn(first);
+    await tester.pumpAndSettle();
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pumpAndSettle();
+    expect(host.relays, [first]);
+    expect(find.textContaining('In use'), findsOneWidget);
+    await addRelay();
     expect(find.byType(TextField), findsOneWidget);
     await typeIn('not an address');
     expect(find.textContaining('Not a relay address'), findsOneWidget);
@@ -368,10 +353,7 @@ void main() {
 
     // Moved up to the first: bound to it alone.
     await press('Move Up', 1);
-    expect(host.relays, [
-      'https://relay.example.com:8443',
-      defaultLinkRelays.first,
-    ]);
+    expect(host.relays, ['https://relay.example.com:8443', first]);
     expect(host.activeRelay, 'https://relay.example.com:8443');
     await tester.tap(find.text('Relays'));
     await tester.pump();
@@ -382,11 +364,12 @@ void main() {
     await tester.tap(find.text('Relays'));
     await tester.pump();
 
-    // Removed down to one: that one cannot be.
+    // Removing the last address restores a direct-only connection.
     await press('Remove', 0);
-    expect(host.relays, [defaultLinkRelays.first]);
+    expect(host.relays, [first]);
     await press('Remove', 0);
-    expect(host.relays, [defaultLinkRelays.first]);
+    expect(host.relays, isEmpty);
+    expect(host.activeRelay, isNull);
   });
 
   testWidgets('direct only: no relay kept, its port typed and kept alone', (

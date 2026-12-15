@@ -1,12 +1,8 @@
-// Plain Dart, no Flutter: tool/release_manifest.dart imports it too.
-
 import 'dart:convert';
 
 import 'package:pinenacl/ed25519.dart';
 
-/// The Ed25519 key releases are signed with: the public half, base64. The
-/// private half is kept off the repository (docs/auto-update.md);
-/// tool/release_manifest.dart signs with it.
+/// Optional verification key for independently configured deployments.
 const updatePublicKey = String.fromEnvironment(
   'OPEN_BAOCODE_UPDATE_PUBLIC_KEY',
 );

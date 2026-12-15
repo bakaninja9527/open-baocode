@@ -1,11 +1,11 @@
 {
-    "name": "BaoCode",
-    "short_name": "BaoCode",
+    "name": "Open-BaoCode",
+    "short_name": "Open-BaoCode",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0D0C08",
     "theme_color": "#0D0C08",
-    "description": "A new Flutter project.",
+    "description": "Open-BaoCode desktop coding assistant and IDE.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

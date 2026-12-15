@@ -85,7 +85,6 @@ import 'keybindings/keymap.dart';
 import 'keybindings/vscode_import.dart';
 import 'l10n/l10n.dart';
 import 'models/codex/codex_api.dart' show loadCodexVersion;
-import 'models/featured_upstreams.dart';
 import 'models/magpie_follow.dart';
 import 'models/model_icons.dart';
 import 'models/model_providers.dart';
@@ -111,17 +110,11 @@ import 'remote/remote_skills.dart';
 import 'remote/ssh_host.dart';
 import 'search/claude_conversation_search.dart';
 import 'search/conversation_search.dart';
-import 'channel/account/account_send.dart';
-import 'channel/account/channel_account.dart';
-import 'channel/channel_gate.dart';
-import 'channel/channel_setup.dart';
-import 'channel/channel_setup_platform.dart';
 import 'settings/app_locale.dart';
 import 'settings/app_settings.dart';
 import 'settings/data_dir_startup.dart';
 import 'settings/user_settings.dart';
 import 'sidebar/sidebar_times.dart';
-import 'telemetry/telemetry_platform.dart';
 import 'stash/stash_editor.dart' show StashEditor;
 import 'forge/forge_accounts.dart';
 import 'forge/forge_io_stub.dart'
@@ -133,8 +126,6 @@ import 'stash/stash_disk.dart';
 import 'stash/stash_panel_view.dart';
 import 'stash/stash_settings.dart';
 import 'stash/stash_store.dart';
-import 'telemetry/telemetry_service.dart';
-import 'telemetry/telemetry_store.dart';
 import 'theme/app_theme.dart';
 import 'theme/code_font.dart';
 import 'theme/linux_code_fonts.dart';
@@ -225,9 +216,6 @@ Future<void> main(List<String> arguments) async {
     ).timeout(const Duration(seconds: 1), onTimeout: () {});
     followSettingsFiles(files);
     await LinuxCodeFonts.start();
-    // The channel build's first start: set up before anything else shows.
-    await _beginChannelSetup(files);
-    _openChannelGate(files);
   }
   // Emoji as pictures: fetched into the cache the first run, in the
   // background, through the proxy.
@@ -471,7 +459,6 @@ Future<void> main(List<String> arguments) async {
       customizations: customizations,
     );
     BaoBash.current = settings.bash;
-    _startTelemetry(files, link);
   }
   // The theme extensions (lib/extensions/): color and file icon themes
   // from Open VSX or a .vsix, `workbench.iconTheme` followed as
@@ -677,9 +664,6 @@ void followSettingsFiles(SettingsFiles files) {
     ),
   );
   prefetchProviderIcons(ModelProviders.current, SiteIcons.current);
-  // The logos of the sites listed, for their upstreams' icons, as kept
-  // last time (Settings → Models gets the list again).
-  unawaited(FeaturedUpstream.readKept());
   // The Codex CLI's version ChatGPT accounts' requests go as.
   unawaited(loadCodexVersion());
   // Settings → Appearance: how wide the conversation grows.
@@ -778,7 +762,7 @@ void followSettingsFiles(SettingsFiles files) {
 }
 
 /// The app's updates (lib/update/): looked for as settings.json's
-/// `update.mode` says, from baocode.dev, installed as the app quits. None
+/// `update.mode` says, installed as the app quits. None
 /// where the build does not update itself.
 UpdateController? _startUpdates(SettingsFiles files) {
   final platform = platformUpdates(
@@ -805,95 +789,6 @@ UpdateController? _startUpdates(SettingsFiles files) {
     openUrl: (url) => openExternal('$url'),
     openFile: openExternal,
   );
-}
-
-/// The channel build's first start (lib/channel/): to set up while it is
-/// pending, for the windows to show. The install's id made now, to give
-/// the page, and kept before the telemetry would make its own.
-Future<void> _beginChannelSetup(SettingsFiles files) async {
-  if (kIsWeb) return;
-  final store = GlobalChannelSetupStore(files.storage);
-  if (!ChannelSetup.begin(store)) return;
-  var id = GlobalTelemetryStore(files.storage).installId;
-  if (id == null) {
-    id = TelemetryService.randomInstallId();
-    await files.storage
-        .set(GlobalTelemetryStore.installIdKey, id)
-        .catchError(
-          (Object error) => debugPrint('install id not kept: $error'),
-        );
-  }
-  ChannelSetup.current = _channelSetup(store, id);
-}
-
-ChannelSetup _channelSetup(
-  ChannelSetupStore store,
-  String installId, {
-  String? again,
-}) => ChannelSetup(
-  store: store,
-  installId: installId,
-  again: again,
-  lookUp: lookUpChannel,
-  open: (url) => openExternal('$url'),
-);
-
-/// The channel build's way in (lib/channel/): set up, then signed in to
-/// its channel's account site, whose key is its only upstream.
-void _openChannelGate(SettingsFiles files) {
-  if (kIsWeb || !ChannelSetup.channelBuild) return;
-  final accounts = GlobalChannelAccountStore(files.storage);
-  final setupStore =
-      ChannelSetup.current?.store ?? GlobalChannelSetupStore(files.storage);
-  ChannelGate.current = ChannelGate(
-    setup: ChannelSetup.current,
-    setupStore: setupStore,
-    accountStore: accounts,
-    fetch: channelEntry,
-    // Its link opened, the setup asking takes it (workbench.dart).
-    makeSetupAgain: () => ChannelSetup.current = _channelSetup(
-      setupStore,
-      GlobalTelemetryStore(files.storage).installId ??
-          TelemetryService.randomInstallId(),
-      again: TelemetryService.randomInstallId(),
-    ),
-    makeAccount: (channel) => ChannelAccount(
-      site: channel.info.account!,
-      channelName: channel.info.name,
-      store: accounts,
-      send: sendToAccountSite,
-      listModels: listUpstreamModels,
-    ),
-  );
-}
-
-/// The app's usage data (lib/telemetry/): once a UTC day it is in front.
-/// None in a debug build.
-void _startTelemetry(SettingsFiles files, LinkHost? link) {
-  final platform = platformTelemetry();
-  if (platform == null) return;
-  // The setup's, read back as it was set.
-  final channel =
-      ChannelSetup.current?.store ?? GlobalChannelSetupStore(files.storage);
-  bool inFront() => switch (WidgetsBinding.instance.lifecycleState) {
-    null || AppLifecycleState.resumed => true,
-    _ => false,
-  };
-  final telemetry = TelemetryService(
-    current: currentAppVersion,
-    os: platform.os,
-    arch: platform.arch,
-    sender: platform.sender,
-    url: platform.url,
-    store: GlobalTelemetryStore(files.storage),
-    inFront: inFront,
-    edition: () => ChannelSetup.editionOf(channel),
-    attribution: () => channel.attribution?.toJson(),
-    linkPaths: () => link?.pathCounts.pending,
-    linkPathsSent: link?.pathCountsSent,
-  )..start();
-  // Back in front: a new day, if it is one. For the app's whole run.
-  AppLifecycleListener(onResume: telemetry.markActive);
 }
 
 class BaoCodeApp extends StatefulWidget {

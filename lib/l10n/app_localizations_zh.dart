@@ -1778,8 +1778,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get windowClose => '关闭';
 
   @override
-  String get aboutDescription =>
-      '智能体以本地进程运行 Claude Code；它们所做的一切——消息、工具、差异和面板——都显示在这里。';
+  String get aboutDescription => '在一个工作区内使用本地编程代理、审阅改动并管理项目。';
 
   @override
   String get agentUntitled => '新对话';
@@ -6547,18 +6546,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get modelsDragToReorder => '拖动排序';
 
   @override
-  String get modelsFeaturedWhy => '为什么我看到这个？';
-
-  @override
-  String get modelsFeaturedNote => '这些站点目前已经被官方收录';
-
-  @override
-  String get modelsFeaturedNoteHow => '接入一键导入，即可免费参与收录';
-
-  @override
-  String get modelsFeaturedNoteLink => '我也要接入';
-
-  @override
   String modelsImportTitle(String host) {
     return '从 $host 导入上游';
   }
@@ -6571,9 +6558,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get modelsImportKeyLabel => '密钥';
-
-  @override
-  String get modelsImportListedBadge => '官方收录';
 
   @override
   String get modelsImportNoKey => '无，导入后再填';
@@ -8480,22 +8464,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cmdShowSetupGuide => '显示设置向导';
 
   @override
-  String get cmdStarOnGitHub => '在 GitHub 上为 Open-BaoCode 点 Star';
-
-  @override
-  String get starPromptMessage => 'Open-BaoCode 用得还顺手吗？';
-
-  @override
-  String get starPromptDetail =>
-      'Open-BaoCode 免费开源。如果它对你有帮助，欢迎在 GitHub 上点个 Star，让更多人发现它。';
-
-  @override
-  String get starPromptStar => '去 GitHub 点 Star';
-
-  @override
-  String get starPromptLater => '以后再说';
-
-  @override
   String get cmdResetFeatureTips => '重置功能推荐';
 
   @override
@@ -9127,8 +9095,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsMobileKeywords => '手机 移动端 配对 扫码 二维码 远程 局域网 iphone android';
 
   @override
-  String get mobileSettingsDescription =>
-      '在手机上的 Open-BaoCode 里查看并操作这台电脑的智能体：同一网络里直接连；跨网时自动打洞直连；都不行时经 Open-BaoCode 中继。两端之间的内容端到端加密，中继也看不到。';
+  String get mobileSettingsDescription => '可用兼容的手机客户端配对直连，也可以自行指定中继。';
 
   @override
   String get mobileAllow => '允许手机连接';
@@ -9161,8 +9128,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mobilePair => '配对手机';
 
   @override
-  String get mobilePairDescription =>
-      '在手机 Open-BaoCode 上扫码（我的 → 已配对的电脑 → 配对新电脑），或在那里的「附近的电脑」中选择这台电脑。';
+  String get mobilePairDescription => '在兼容的客户端中扫描配对码，或在同一网络中选择这台电脑。';
 
   @override
   String get mobilePairShow => '显示二维码';
@@ -9178,12 +9144,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get mobilePairQrHint => '点按复制链接，在手机上粘贴';
-
-  @override
-  String get mobileGetApp => '下载手机版';
-
-  @override
-  String get mobileGetAppDescription => '用手机相机扫码下载，和官网下载页上的一样。';
 
   @override
   String get mobileGetAndroidDetail => '安装包，之后在应用内自动更新';
@@ -9293,7 +9253,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mobileRelayCustomAddress => '自定义地址';
 
   @override
-  String get mobileRelayCustomDescription => '你自己部署的中继（baocode-relay）的地址。';
+  String get mobileRelayCustomDescription => '输入你信任的兼容中继地址。';
 
   @override
   String get mobileRelayInUse => '正在使用';
@@ -9311,23 +9271,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mobileRelayAdd => '添加中继';
 
   @override
-  String get mobileRelayAddPick => '选择…';
-
-  @override
   String get mobileRelayMode => '方式';
 
   @override
   String get mobileRelayModeAuto => '自动';
 
   @override
-  String get mobileRelayModeAutoDescription => '使用 Open-BaoCode 的中继，自动选最近的一台。';
+  String get mobileRelayModeAutoDescription => '自动选择你已配置的中继，未配置时仅直连。';
 
   @override
   String get mobileRelayModePinned => '按顺序';
 
   @override
-  String get mobileRelayModePinnedDescription =>
-      '用你列出的中继，从上往下：一台连不上时换下一台，前面的恢复后再换回去。可以是 Open-BaoCode 的，也可以是自定义地址。';
+  String get mobileRelayModePinnedDescription => '按顺序尝试你添加的中继，列表为空时仅直连。';
 
   @override
   String get mobileRelayModeDirect => '仅直连';
@@ -11004,209 +10960,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get remoteFailWsl => 'WSL 无法启动这个发行版：请确认已安装 WSL，并且 wsl --list 里有这个发行版。';
 
   @override
-  String get channelSetupTitle => '欢迎使用 Open-BaoCode';
-
-  @override
-  String get channelSetupLead => '打开官网完成首次设置，大约 10 秒。';
-
-  @override
-  String get channelSetupStepTitle => '在浏览器中完成设置';
-
-  @override
-  String get channelSetupStep =>
-      'Open-BaoCode 会在浏览器里打开 GitHub Releases，网页显示完成后，这里会自动继续。';
-
-  @override
-  String get channelSetupWaitingTitle => '正在等待浏览器完成…';
-
-  @override
-  String get channelSetupWaiting => '网页显示完成后，这里会自动继续。不小心关掉了网页，可以重新打开。';
-
-  @override
-  String get channelSetupOpenFailedTitle => '浏览器没有打开';
-
-  @override
-  String get channelSetupOpenFailed => '复制下面的网址，粘贴到浏览器里打开。网页显示完成后，这里会自动继续。';
-
-  @override
-  String get channelSetupAddressCopied => '已复制';
-
-  @override
-  String get channelSetupOffline => '连不上 GitHub Releases，需要联网才能完成设置。';
-
-  @override
-  String get channelSetupRetry => '重试';
-
-  @override
-  String get channelSetupDoneTitle => '设置完成';
-
-  @override
-  String get channelSetupOpen => '在浏览器中完成设置';
-
-  @override
-  String get channelSetupOpenAgain => '重新打开网页';
-
-  @override
-  String get channelSetupNoResponse => '浏览器没反应？';
-
-  @override
-  String get channelSetupPasteLead => '网页上如果有一段链接，复制后粘贴到这里：';
-
-  @override
-  String get channelSetupPasteConfirm => '确定';
-
-  @override
-  String get channelSetupLinkInvalid => '这不是网页上的链接，请复制网页上显示的完整链接。';
-
-  @override
-  String get channelSetupLinkOther =>
-      '这个链接属于另一个 Open-BaoCode（别的电脑或重装前的），请用这里打开的网页。';
-
-  @override
-  String get channelSetupTrouble => '遇到问题？';
-
-  @override
-  String get channelSetupOnceTitle => '只需一次';
-
-  @override
-  String get channelSetupOnce => '完成后不会再出现，更新后也不会。';
-
-  @override
-  String get channelSetupPrivateTitle => '不涉及个人信息';
-
-  @override
-  String get channelSetupPrivate => '网页只告诉 Open-BaoCode 你是从哪里知道它的，比如某个视频或网站。';
-
-  @override
-  String get channelSetupFindingTitle => '正在读取渠道信息…';
-
-  @override
-  String get channelSetupFinding => '马上就好。';
-
-  @override
-  String get channelSetupSiteOfflineTitle => '连不上 GitHub Releases';
-
-  @override
-  String get channelSetupSiteOffline => '需要联网读取渠道信息，请检查网络后重试。';
-
-  @override
-  String get channelSetupUnavailableTitle => '这个渠道暂时用不了';
-
-  @override
-  String get channelSetupUnavailable =>
-      '这份安装包对应的渠道还没有开通账号服务。如果你是从别的渠道下载的，去浏览器确认一下来源；否则请联系提供安装包的一方，或到 GitHub Releases 下载普通版。';
-
-  @override
-  String get channelSetupConfirmAgain => '去浏览器确认';
-
-  @override
-  String channelWelcomeTitle(String channel) {
-    return '欢迎使用 $channel';
-  }
-
-  @override
-  String channelWelcomeText(String channel) {
-    return '登录你的 $channel 账号，就可以开始使用了。';
-  }
-
-  @override
-  String get channelWelcomeSignIn => '登录';
-
-  @override
-  String get channelWelcomeSigningIn => '请在弹出的窗口中登录…';
-
-  @override
-  String get channelWelcomePreparing => '正在准备…';
-
-  @override
-  String channelWelcomeFailed(String error) {
-    return '没能完成登录：$error';
-  }
-
-  @override
-  String get channelAccountTitle => '账号管理';
-
-  @override
-  String get channelAccountBalance => '余额';
-
-  @override
-  String get channelAccountRefresh => '刷新账户';
-
-  @override
-  String get channelAccountSignOut => '退出登录';
-
-  @override
-  String get channelAccountSignOutTitle => '退出登录？';
-
-  @override
-  String channelAccountSignOutDetail(String channel) {
-    return '退出后，需要重新登录 $channel 才能继续使用 Open-BaoCode。';
-  }
-
-  @override
-  String get channelAccountOpenSite => '打开网站';
-
-  @override
-  String get channelAccountDefaultModel => '新对话默认模型';
-
-  @override
-  String get channelAccountNoModels => '正在使用的 Key 没有可用的模型。';
-
-  @override
-  String get channelAccountKeys => '我的 API Key';
-
-  @override
-  String get channelAccountCreateKey => '创建 Key';
-
-  @override
-  String get channelAccountKeyName => '名称';
-
-  @override
-  String get channelAccountKeyGroup => '分组';
-
-  @override
-  String get channelAccountUseKey => '使用此 Key';
-
-  @override
-  String get channelAccountInUse => '使用中';
-
-  @override
-  String get channelAccountNoKeys => '还没有 API Key。';
-
-  @override
-  String get channelAccountSignedOut => '还没有登录。';
-
-  @override
-  String get channelAccountUnavailable => '这个渠道暂时用不了，请联系提供安装包的一方。';
-
-  @override
-  String channelAccountFailed(String error) {
-    return '出错了：$error';
-  }
-
-  @override
-  String channelAccountBlocked(String site, String request) {
-    return '$site 拒绝了这台电脑的连接（$request），可能是当前网络或代理的 IP 被它的防火墙拦截了。换个网络，或让 $site 不走代理后再试。';
-  }
-
-  @override
   String get settingsSectionAbout => '关于';
 
   @override
-  String get aboutTagline => '独立维护的开源编程助手，欢迎提交 Issue 和 PR。';
+  String get aboutTagline => '开源桌面编程助手与集成开发环境。';
 
   @override
   String aboutVersion(String version, int build) {
     return '版本 $version（$build）';
   }
-
-  @override
-  String aboutRepository(String repository) {
-    return '$repository · 免费开源，GPL-3.0 许可证';
-  }
-
-  @override
-  String get aboutWebsite => '官网';
 
   @override
   String get aboutChangelog => '更新日志';
@@ -14247,9 +14009,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get generalSettingsCommandLine => '命令行';
 
   @override
-  String get baoBashRecommended => 'Open-BaoCode Bash（推荐）';
-
-  @override
   String get baoBashDescription =>
       '让智能体在 Windows 上用上完整的 bash：自带 rg、grep、sed、awk、find、jq、tar 等八十多个常用命令，不需要装 Git for Windows；C:\\ 和 /c/ 两种路径都认。内置内核和 Claude Code 内核都会用它运行命令。';
 
@@ -14289,22 +14048,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String baoBashFailed(String error) {
     return '安装失败：$error';
   }
-
-  @override
-  String get baoBashNoticeTitle => '在 Windows 上，推荐安装 Open-BaoCode Bash';
-
-  @override
-  String get baoBashNoticeBody =>
-      '智能体运行命令会更稳。它自带 bash 和 rg、grep、sed、awk、find、jq、tar 等八十多个常用命令，不需要装 Git for Windows；C:\\ 和 /c/ 两种路径都认，不会再因为 cmd 和 PowerShell 写法不同而出错。';
-
-  @override
-  String get baoBashNoticeLater => '暂不';
-
-  @override
-  String get baoBashSource => '开源地址：';
-
-  @override
-  String get baoBashHintInstall => '安装并使用';
 
   @override
   String get commandLineShell => '运行命令的 Shell';
@@ -14796,4 +14539,13 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get engineBusy => '请等当前轮次和后台任务结束后再切换。';
+
+  @override
+  String get aboutLicense => '开源协议与声明';
+
+  @override
+  String get aboutComponents => '组件许可';
+
+  @override
+  String get bundledBash => 'Open-BaoCode Bash';
 }

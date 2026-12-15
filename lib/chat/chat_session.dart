@@ -59,7 +59,7 @@ enum UserPlace {
   /// What the agent is told when the user comes to write from here.
   String get note => switch (this) {
     phone =>
-      '<system-reminder>The user is now writing to you from the BaoCode '
+      '<system-reminder>The user is now writing to you from the Open-BaoCode '
           'app on their phone, and reads your replies there as chat bubbles '
           'on a small screen. Reply as in a chat: plain, conversational text '
           'in short paragraphs, the outcome first. A little formatting is '
@@ -68,7 +68,7 @@ enum UserPlace {
           'them. This holds until you are told they are back at their '
           'computer.</system-reminder>',
     computer =>
-      '<system-reminder>The user is back at their computer, in the BaoCode '
+      '<system-reminder>The user is back at their computer, in the Open-BaoCode '
           'desktop app: reply as you normally would there, Markdown and '
           'all.</system-reminder>',
   };

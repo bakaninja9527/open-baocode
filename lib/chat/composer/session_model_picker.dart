@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../../channel/channel_setup.dart' show ChannelSetup;
 import '../../kernel/agent_kernel.dart';
 import '../../kernel/kernel_types.dart';
 import '../../l10n/l10n.dart';
@@ -182,9 +181,7 @@ class SessionModelPicker extends StatelessWidget {
           ),
         if (SettingsOpener.maybeOf(context) case final open?)
           (
-            label: ChannelSetup.channelBuild
-                ? l10n.channelAccountTitle
-                : l10n.modelsManage,
+            label: l10n.modelsManage,
             icon: Icons.tune_rounded,
             onTap: () => open(SettingsSection.models),
           ),

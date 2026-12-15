@@ -7,7 +7,6 @@ import 'package:bao_remote/client.dart' show SshCore;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-import '../../channel/channel_setup.dart';
 import '../../chat/chat_models.dart';
 import '../../chat/composer/paste_store.dart';
 import '../../chat/composer/remote_drops.dart';
@@ -968,7 +967,7 @@ class ClaudeCodeKernel
     };
     if (!live) return view;
     view['engine'] = transport.promptEngine;
-    if (transport.promptEngine == 'BaoCode') {
+    if (transport.promptEngine == 'Open-BaoCode') {
       try {
         final snapshot = await control.request(
           'baocode_local_prompt',
@@ -3946,7 +3945,7 @@ class ClaudeCodeKernel
       return 'Antigravity stopped';
     }
     if (_tooOld(stderr)) {
-      return 'Claude Code is older than BaoCode needs. Update it '
+      return 'Claude Code is older than Open-BaoCode needs. Update it '
           '(`claude update`) and try again.';
     }
     final lower = stderr.toLowerCase();
@@ -4520,7 +4519,6 @@ class ClaudeCodeKernel
   /// core; on an SSH host, whenever its core is not forced to BaoCode's own
   /// core (Automatic tries the host's CLI first).
   bool get _builtinAvailable {
-    if (ChannelSetup.channelBuild) return false;
     if (RemoteLocation.hostOf(_cwd) case final host?) {
       return remoteCoreOf(host) != SshCore.builtin;
     }

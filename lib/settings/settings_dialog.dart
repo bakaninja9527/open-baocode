@@ -6,7 +6,6 @@ import 'package:flutter/services.dart';
 
 import '../base/mouse_navigation.dart';
 import '../base/smooth_scroll.dart';
-import '../channel/channel_setup.dart' show ChannelSetup;
 import '../ide/ide_color_theme_picker.dart' show ideSelectColorThemeCommandId;
 import '../keybindings/default_keybindings.dart' show openKeybindingsCommandId;
 import '../keybindings/key_chord.dart';
@@ -245,8 +244,7 @@ class SettingsDialogState extends State<SettingsDialog> {
   static IconData icon(SettingsSection section) => switch (section) {
     SettingsSection.general => Codicons.settingsGear,
     SettingsSection.appearance => Codicons.symbolColor,
-    SettingsSection.models =>
-      ChannelSetup.channelBuild ? Codicons.person : Codicons.sparkle,
+    SettingsSection.models => Codicons.sparkle,
     SettingsSection.builtinCore => Codicons.chip,
     SettingsSection.usage => SvgIcons.usage,
     SettingsSection.network => Codicons.radioTower,
@@ -278,9 +276,7 @@ class SettingsDialogState extends State<SettingsDialog> {
       SettingsSection.general => l10n.settingsSectionGeneral,
       SettingsSection.appearance => l10n.settingsSectionAppearance,
       SettingsSection.models =>
-        ChannelSetup.channelBuild
-            ? l10n.channelAccountTitle
-            : l10n.settingsSectionModels,
+        l10n.settingsSectionModels,
       SettingsSection.builtinCore => l10n.settingsSectionBuiltinCore,
       SettingsSection.usage => l10n.settingsSectionUsage,
       SettingsSection.network => l10n.settingsSectionNetwork,

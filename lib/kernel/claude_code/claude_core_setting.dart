@@ -37,7 +37,7 @@ enum ClaudeCore {
 
   /// Why [builtin] has nothing to run on: no upstream turned on.
   static const noModel =
-      'No model to run on: BaoCode\'s own core runs on the upstreams of '
+      'No model to run on: Open-BaoCode\'s own core runs on the upstreams of '
       'Settings → Models. Add one there, or switch the core to the Claude '
       'Code CLI in Settings → General.';
 }

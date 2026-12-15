@@ -1,6 +1,4 @@
-/// An upstream as a site hands it over to be added in one click: the link
-/// on its key's page goes to baocode.dev/import (site/import.js), which
-/// opens `baocode://provider/import?…` (see docs/upstream-import.md).
+/// A request to add a provider, always subject to user confirmation.
 ///
 /// Only where it is, how it is spoken to, its name and the key come in
 /// this way: nothing that changes what Claude Code runs with (an upstream's

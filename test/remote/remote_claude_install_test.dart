@@ -348,7 +348,7 @@ echo built >> "$MARKS/builds"
 
     Future<SourceServerBinaries?> find() => SourceServerBinaries.find(
       current: p.join(checkout.path, 'packages'),
-      executable: '/Applications/Nowhere.app/Contents/MacOS/BaoCode',
+      executable: '/Applications/Nowhere.app/Contents/MacOS/Open-BaoCode',
       environment: {
         'FLUTTER_ROOT': p.join(home.path, 'sdk'),
         'MARKS': marks.path,
@@ -407,7 +407,7 @@ echo built >> "$MARKS/builds"
       expect(
         await SourceServerBinaries.find(
           current: home.path,
-          executable: '/Applications/Nowhere.app/Contents/MacOS/BaoCode',
+          executable: '/Applications/Nowhere.app/Contents/MacOS/Open-BaoCode',
           environment: {'FLUTTER_ROOT': p.join(home.path, 'sdk')},
         ),
         isNull,

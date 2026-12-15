@@ -104,7 +104,7 @@ void main() {
 
   test('a folder that is missing or read-only is reported, not replaced '
       'by the default', () {
-    final gone = p.join(home.path, 'Volumes', 'D', 'BaoCode');
+    final gone = p.join(home.path, 'Volumes', 'D', 'Open-BaoCode');
     pointer().writeAsStringSync('{"dataDir": "$gone"}');
     var resolution = resolve();
     expect(resolution.ok, isFalse);

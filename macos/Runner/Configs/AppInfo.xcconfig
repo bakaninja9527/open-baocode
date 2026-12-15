@@ -11,7 +11,7 @@ PRODUCT_NAME = Open-BaoCode
 PRODUCT_BUNDLE_IDENTIFIER = io.github.bakaninja9527.openbaocode
 
 // The copyright displayed in application information
-PRODUCT_COPYRIGHT = Copyright © 2026 BaoCode and Open-BaoCode contributors.
+PRODUCT_COPYRIGHT = Copyright © 2026 BaoCode. All rights reserved.
 
 // This machine's own settings, if it has them (not checked in): a debug
 // build signed with a developer's certificate, say, for macOS to keep the

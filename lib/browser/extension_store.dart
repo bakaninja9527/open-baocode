@@ -8,11 +8,7 @@ import 'package:path/path.dart' as p;
 import '../platform/data_dir.dart';
 import '../workspace/editor_launcher.dart' show openExternal;
 
-/// Where BaoCode's extension is got. The store's page is the site's to say
-/// (`store` in dl.baocode.dev's releases/extension/latest.json, which
-/// .github/workflows/extension.yml writes): fetched once a run, kept in
-/// the cache for when the site does not answer, and before the first
-/// answer the page the extension's id makes.
+/// Community extension packages are distributed through GitHub Releases.
 abstract final class ExtensionStore {
   static final manifest = Uri.parse(
     'https://github.com/bakaninja9527/open-baocode/releases/latest/download/extension.json',
@@ -23,7 +19,7 @@ abstract final class ExtensionStore {
     'https://github.com/bakaninja9527/open-baocode/releases',
   );
 
-  /// The zip to load unpacked: baocode.dev sends it to the newest.
+  /// Unpacked extension archive for manual installation.
   static final zip = Uri.parse(
     'https://github.com/bakaninja9527/open-baocode/releases/latest/download/browser-extension.zip',
   );

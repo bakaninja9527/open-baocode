@@ -414,7 +414,7 @@ const claudeCodeUserAgent = 'claude-cli/2.0.1 (external, cli)';
 /// BaoCode's own user agent, for magpie: there Claude Code's is answered
 /// as Claude Code's model discovery, by ids made to pass its filter
 /// (`anthropic/magpie-<number>`, [Magpie.alias]); its key names the app.
-const baoCodeUserAgent = 'BaoCode/$appVersionString';
+const baoCodeUserAgent = 'Open-BaoCode/$appVersionString';
 
 /// The headers [provider] is asked with, [key] in them.
 Map<String, String> upstreamHeaders(ModelProvider provider, String? key) => {

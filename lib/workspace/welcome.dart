@@ -130,7 +130,7 @@ class _IoWelcome extends Welcome {
   @override
   Future<String> folder() async {
     final dir = Directory(
-      p.join(AppPaths.home(Platform.environment), 'BaoCode'),
+      p.join(AppPaths.home(Platform.environment), 'Open-BaoCode'),
     );
     await dir.create(recursive: true);
     return dir.path;

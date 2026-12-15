@@ -38,7 +38,7 @@
 
 static pthread_mutex_t out_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_mutex_t socket_lock = PTHREAD_MUTEX_INITIALIZER;
-static int bao = -1;  // The socket to BaoCode, while connected.
+static int bao = -1;  // The socket to Open-BaoCode, while connected.
 static const char* origin = "";
 
 static int read_all(int fd, void* buffer, size_t size) {

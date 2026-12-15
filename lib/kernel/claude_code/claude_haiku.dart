@@ -5,7 +5,6 @@ import 'dart:convert';
 
 import 'package:bao_remote/client.dart' show SshCore;
 
-import '../../channel/channel_setup.dart';
 import '../../chat/chat_models.dart' show ImageAttachment;
 import '../../models/model_provider.dart' show ProviderProtocol;
 import '../../models/model_providers.dart';
@@ -58,7 +57,7 @@ Future<String> askClaudeHaiku(
   final host = location == null ? null : RemoteLocation.hostOf(location);
   final providers = ModelProviders.current;
   final builtinAvailable = host != null
-      ? !ChannelSetup.channelBuild && remoteCoreOf(host) != SshCore.builtin
+      ? remoteCoreOf(host) != SshCore.builtin
       : providers.builtinAvailable;
   var custom = providers.resolve(model);
   if (custom != null &&

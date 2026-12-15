@@ -31,7 +31,7 @@ import 'package:path/path.dart' as p;
 final _env = Platform.environment;
 
 const _lead = '''
-You are testing BaoCode's tools for coordinating conversations. Do exactly this:
+You are testing Open-BaoCode's tools for coordinating conversations. Do exactly this:
 1. Call the tool mcp__baocode__session_new with title "Worker" and text: "Create a file named hello.txt in the project folder containing exactly the line: hi from worker. Then reply WORKER DONE."
 2. Then end your turn at once, replying only: WAITING. Do not call session_wait, and do not create the file yourself.
 Later a report from Worker comes to you as a message of its own. When it says Worker is done, call mcp__baocode__session_changes for it, then reply ALL DONE followed by the files it lists.''';

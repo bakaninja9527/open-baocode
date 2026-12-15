@@ -820,9 +820,9 @@ Note: Source URLs are HTTP redirects; check where they resolve if you need the d
     });
     test('normalizes Windows slashed-drive paths from ACP tool calls', () {
       const slashed =
-          '/E:/Data/BaoCode/antigravity/home/antigravity-cli/brain/s1/implementation_plan.md';
+          '/E:/Data/Open-BaoCode/antigravity/home/antigravity-cli/brain/s1/implementation_plan.md';
       const cleaned =
-          'E:/Data/BaoCode/antigravity/home/antigravity-cli/brain/s1/implementation_plan.md';
+          'E:/Data/Open-BaoCode/antigravity/home/antigravity-cli/brain/s1/implementation_plan.md';
 
       expect(normalizeAcpPath(slashed), cleaned);
       expect(normalizeAcpPath(r'/c:\proj\a.dart'), r'c:\proj\a.dart');
@@ -854,9 +854,9 @@ Note: Source URLs are HTTP redirects; check where they resolve if you need the d
 
       final grepCall = call({
         'kind': 'search',
-        'rawInput': {'Query': 'foo', 'SearchPath': '/E:/Data/BaoCode'},
+        'rawInput': {'Query': 'foo', 'SearchPath': '/E:/Data/Open-BaoCode'},
       });
-      expect(claudeToolUse(grepCall).input['path'], 'E:/Data/BaoCode');
+      expect(claudeToolUse(grepCall).input['path'], 'E:/Data/Open-BaoCode');
     });
   });
 

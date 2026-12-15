@@ -1,15 +1,12 @@
-import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../ide/ide_button.dart';
 import '../../ide/ide_input.dart';
 import '../../ide/ide_modal.dart';
 import '../../l10n/l10n.dart';
-import '../../models/featured_upstreams.dart';
 import '../../models/model_icons.dart';
 import '../../models/model_providers.dart';
 import '../../models/model_runtime.dart';
@@ -21,7 +18,7 @@ import 'model_dialogs.dart';
 import 'models_page.dart';
 
 /// Asks whether to add the upstream a site handed over ([UpstreamImport]):
-/// the site, as BaoCode lists it when it does, its name (to change), where
+/// the host, editable name, destination endpoint, protocol
 /// requests go, how, and its key masked; then fetches its models ([list])
 /// for the user to check those to offer, and adds it with them; or, when it
 /// is one there already, gives that one the key. Nothing is added without
@@ -31,15 +28,9 @@ Future<String?> showUpstreamImportDialog(
   BuildContext context,
   UpstreamImport import, {
   ModelProviders? providers,
-  Future<List<FeaturedUpstream>>? featured,
   ModelLister list = listUpstreamModels,
 }) async {
   final store = providers ?? ModelProviders.current;
-  final listed = FeaturedUpstream.at(
-    import.host,
-    await (featured ?? FeaturedUpstream.load()),
-  );
-  if (!context.mounted) return null;
   final l10n = context.l10n;
   final existing = import.existingIn(store.providers);
   final hasKey = import.key.isNotEmpty;
@@ -59,7 +50,6 @@ Future<String?> showUpstreamImportDialog(
     alignment: const Alignment(0, -0.6),
     builder: (context) => _ImportDialog(
       import: import,
-      listed: listed,
       existing: existing?.name,
       buttons: buttons,
     ),
@@ -89,7 +79,7 @@ Future<String?> showUpstreamImportDialog(
     // The site, and the upstream's name, while its models are got.
     loadingLead: Row(
       children: [
-        _SiteLogo(import: import, listed: listed, size: 28),
+        _SiteLogo(import: import, size: 28),
         const SizedBox(width: 10),
         Flexible(
           child: Text(
@@ -120,13 +110,11 @@ Future<String?> showUpstreamImportDialog(
 class _ImportDialog extends StatefulWidget {
   const _ImportDialog({
     required this.import,
-    required this.listed,
     required this.existing,
     required this.buttons,
   });
 
   final UpstreamImport import;
-  final FeaturedUpstream? listed;
 
   /// The name of the upstream it is there as already.
   final String? existing;
@@ -158,15 +146,11 @@ class _ImportDialogState extends State<_ImportDialog> {
     final l10n = context.l10n;
     final colors = themeColors;
     final import = widget.import;
-    final listed = widget.listed;
     final foreground = colors['editorWidget.foreground'];
     final dim = colors['descriptionForeground'];
     final width = math.max(
       480.0,
       math.min(560.0, MediaQuery.sizeOf(context).width * .9),
-    );
-    final about = listed?.describe(
-      Localizations.localeOf(context).languageCode,
     );
 
     Widget field(String label, Widget value) => Padding(
@@ -207,9 +191,7 @@ class _ImportDialogState extends State<_ImportDialog> {
     );
 
     final buttons = [...widget.buttons, l10n.commonCancel];
-    final buttonOrder = [
-      for (var i = buttons.length - 1; i >= 0; i--) i,
-    ];
+    final buttonOrder = [for (var i = buttons.length - 1; i >= 0; i--) i];
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.escape): () => _close(null),
@@ -220,30 +202,31 @@ class _ImportDialogState extends State<_ImportDialog> {
         child: IdeModal(
           width: width,
           alignment: const Alignment(0, -0.4),
-          title: listed?.name ?? l10n.modelsImportTitle(import.host),
-          titleSuffix: listed != null ? (about ?? import.host) : null,
-          headerTrailing: listed != null
-              ? _Badge(l10n.modelsImportListedBadge)
-              : null,
+          title: l10n.modelsImportTitle(import.host),
           onClose: () => _close(null),
           handleEscape: false,
           autofocusScope: false,
-          actions: [
-            for (final index in buttonOrder)
-              IdeButton(
-                label: buttons[index],
-                secondary: index > 0,
-                onPressed: () =>
-                    _close(index == buttons.length - 1 ? null : index),
-              ),
-          ],
+          footer: Wrap(
+            alignment: WrapAlignment.end,
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final index in buttonOrder)
+                IdeButton(
+                  label: buttons[index],
+                  secondary: index > 0,
+                  onPressed: () =>
+                      _close(index == buttons.length - 1 ? null : index),
+                ),
+            ],
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Row(
                 children: [
-                  _SiteLogo(import: import, listed: listed),
+                  _SiteLogo(import: import),
                   const SizedBox(width: 12),
                   Expanded(
                     child: field(
@@ -261,9 +244,7 @@ class _ImportDialogState extends State<_ImportDialog> {
               ),
               field(
                 l10n.modelsImportProtocol,
-                text(
-                  ModelsSettingsPage.protocolName(context, import.protocol),
-                ),
+                text(ModelsSettingsPage.protocolName(context, import.protocol)),
               ),
               field(l10n.modelsImportUrl, text(import.baseUrl)),
               field(
@@ -283,19 +264,17 @@ class _ImportDialogState extends State<_ImportDialog> {
   }
 }
 
-/// The site's mark, [size] square: the logo BaoCode lists it with, else its
-/// site's icon, else a globe.
+/// The import host icon, falling back to a globe.
 class _SiteLogo extends StatelessWidget {
-  const _SiteLogo({required this.import, required this.listed, this.size = 40});
+  const _SiteLogo({required this.import, this.size = 40});
 
   final UpstreamImport import;
-  final FeaturedUpstream? listed;
   final double size;
 
   @override
   Widget build(BuildContext context) {
     final colors = themeColors;
-    final icon = Container(
+    return Container(
       width: size,
       height: size,
       alignment: Alignment.center,
@@ -309,66 +288,6 @@ class _SiteLogo extends StatelessWidget {
         size: size * .55,
         color: colors['descriptionForeground'],
       ),
-    );
-    final logo = listed?.logo;
-    if (logo == null) return icon;
-    final file = File(logo);
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(size / 4),
-      child: logo.toLowerCase().endsWith('.svg')
-          ? SvgPicture.file(
-              file,
-              width: size,
-              height: size,
-              errorBuilder: (_, _, _) => icon,
-            )
-          : Image.file(
-              file,
-              width: size,
-              height: size,
-              errorBuilder: (_, _, _) => icon,
-            ),
-    );
-  }
-}
-
-/// "Officially listed", between the halves of a laurel wreath: the site
-/// is one BaoCode lists.
-class _Badge extends StatelessWidget {
-  const _Badge(this.label);
-
-  final String label;
-
-  // Hugeicons' laurel-wreath-left-01 and -right-01 (MIT,
-  // https://github.com/hugeicons/hugeicons-react), by way of Iconify.
-  static const _left =
-      '<svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.5" d="M9.246 6.611c-.213 1.642 1.104 3.166 1.104 3.166s1.663-1.138 1.876-2.78c.213-1.643-1.104-3.167-1.104-3.167S9.46 4.97 9.246 6.611ZM7.683 12.13c.696 1.503 2.624 2.093 2.624 2.093s.8-1.847.104-3.35s-2.624-2.094-2.624-2.094s-.8 1.848-.104 3.351Zm.821 5.285c1.328.993 3.306.599 3.306.599s-.176-2.005-1.504-2.998S7 14.417 7 14.417s.176 2.005 1.504 2.998Zm3.609 4.298c1.505.698 3.359-.095 3.359-.095s-.587-1.925-2.092-2.624c-1.505-.698-3.358.096-3.358.096s.586 1.925 2.091 2.623Zm1.668-18.745c-1.21 1.133-1.164 3.144-1.164 3.144s2.01.176 3.22-.957s1.164-3.145 1.164-3.145s-2.01-.175-3.22.958Z"/></svg>';
-  static const _right =
-      '<svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.5" d="M16.756 6.611c.213 1.642-1.104 3.166-1.104 3.166s-1.663-1.138-1.877-2.78C13.562 5.353 14.88 3.83 14.88 3.83s1.663 1.139 1.877 2.781Zm1.561 5.519c-.696 1.503-2.624 2.093-2.624 2.093s-.8-1.847-.104-3.35s2.625-2.094 2.625-2.094s.8 1.848.103 3.351Zm-.82 5.285c-1.328.993-3.306.599-3.306.599s.176-2.005 1.504-2.998s3.306-.599 3.306-.599s-.176 2.005-1.504 2.998Zm-3.609 4.298c-1.505.698-3.359-.095-3.359-.095s.587-1.925 2.092-2.624c1.505-.698 3.358.096 3.358.096s-.586 1.925-2.091 2.623ZM12.22 2.968c1.21 1.133 1.164 3.144 1.164 3.144s-2.01.176-3.22-.957S9 2.01 9 2.01s2.01-.175 3.22.958Z"/></svg>';
-
-  @override
-  Widget build(BuildContext context) {
-    final color = themeColors['descriptionForeground'];
-    Widget half(String svg) => SvgPicture.string(
-      svg,
-      width: 16,
-      height: 16,
-      colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
-    );
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        half(_left),
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: color,
-          ),
-        ),
-        half(_right),
-      ],
     );
   }
 }

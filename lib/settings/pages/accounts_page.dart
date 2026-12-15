@@ -162,11 +162,11 @@ Uri forgeRevokePage(ForgeAccount account) => account.base.replace(
 Uri forgeNewTokenPage(ForgeKind kind, Uri site) => switch (kind) {
   ForgeKind.github => site.replace(
     path: '/settings/tokens/new',
-    queryParameters: {'scopes': 'repo,read:user', 'description': 'BaoCode'},
+    queryParameters: {'scopes': 'repo,read:user', 'description': 'Open-BaoCode'},
   ),
   ForgeKind.gitlab => site.replace(
     path: '/-/user_settings/personal_access_tokens',
-    queryParameters: {'name': 'BaoCode', 'scopes': 'api'},
+    queryParameters: {'name': 'Open-BaoCode', 'scopes': 'api'},
   ),
   ForgeKind.gitee => site.replace(path: '/profile/personal_access_tokens/new'),
   ForgeKind.gitcode => site.replace(path: '/setting/token-classic'),

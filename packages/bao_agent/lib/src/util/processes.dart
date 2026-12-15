@@ -146,7 +146,7 @@ class Shell {
   });
 
   /// The variable the app names BaoCode Bash's `bash.exe` in
-  /// (github.com/baocode-dev/bash-exe): bash 5.3 with `rg`, `grep`, `sed`,
+  /// provides bash 5.3 with `rg`, `grep`, `sed`,
   /// `awk`, `find`, `jq` and the like built in, that takes `C:\x` and
   /// `/c/x` alike.
   static const baoBashVariable = 'BAOCODE_BASH';
@@ -160,7 +160,7 @@ class Shell {
   /// Windows: the tools it has, and the paths it takes. Short, the tools it
   /// might doubt named, and how to ask of any other.
   static const baoBashNote =
-      'The shell is bash (BaoCode Bash), with the usual Unix tools built in: '
+      'The shell is bash (Open-BaoCode Bash), with the usual Unix tools built in: '
       '`rg`, `grep`, `sed`, `awk`, `find`, `xargs`, `jq`, `tar`, `diff`, '
       '`timeout`, `sha256sum`, the coreutils and more (`type -t NAME` says '
       '`builtin` for one). Paths print as `C:/x` (`pwd`, `\$PWD`, `\$HOME`, '

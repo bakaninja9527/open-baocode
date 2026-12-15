@@ -98,17 +98,17 @@ void main() {
     final (revealed: _, :quits) = await pumpPage(
       tester,
       service,
-      picks: ['/Volumes/D/BaoCode'],
+      picks: ['/Volumes/D/Open-BaoCode'],
     );
     await tester.tap(find.text('Change…'));
     await tester.pumpAndSettle();
     expect(find.text('New folder'), findsOneWidget);
-    expect(find.text('/Volumes/D/BaoCode'), findsOneWidget);
+    expect(find.text('/Volumes/D/Open-BaoCode'), findsOneWidget);
     expect(find.text('Change…'), findsNothing);
     expect(service.migrated, isEmpty);
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
-    expect(service.migrated, ['/Volumes/D/BaoCode']);
+    expect(service.migrated, ['/Volumes/D/Open-BaoCode']);
     expect(
       find.text('Restart Open-BaoCode to use the new data folder'),
       findsOneWidget,
@@ -116,7 +116,7 @@ void main() {
     await tester.tap(find.text('Quit Now').last);
     await tester.pumpAndSettle();
     expect(quits, ['quit']);
-    expect(find.text('After a restart: /Volumes/D/BaoCode'), findsOneWidget);
+    expect(find.text('After a restart: /Volumes/D/Open-BaoCode'), findsOneWidget);
   });
 
   testWidgets('on Windows, Quit Now quits as the tray icon\'s Quit does '
@@ -133,7 +133,7 @@ void main() {
       MaterialApp(
         home: Material(
           child: DataDirectoryPage(
-            service: _FakeService()..pending = '/Volumes/D/BaoCode',
+            service: _FakeService()..pending = '/Volumes/D/Open-BaoCode',
           ),
         ),
       ),
@@ -145,7 +145,7 @@ void main() {
     expect(calls.map((call) => call.method), ['quit']);
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
-  testWidgets('a folder with BaoCode data is used as it is; Later keeps '
+  testWidgets('a folder with Open-BaoCode data is used as it is; Later keeps '
       'running', (tester) async {
     final service = _FakeService(
       targets: {

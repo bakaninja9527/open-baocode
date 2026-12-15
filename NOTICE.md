@@ -1,7 +1,10 @@
-# Attribution and modifications
+# Open-BaoCode
 
-Copyright © 2026 BaoCode authors and contributors. Copyright © 2026 Open-BaoCode contributors for their changes.
+Copyright © 2026 BaoCode. All rights reserved.
+Copyright © 2026 Open-BaoCode contributors, for their changes.
 
-This independent fork of https://github.com/baocode-dev/baocode is distributed under the GNU General Public License version 3. The full license is in LICENSE. No upstream endorsement is implied. Existing copyright and third-party notices, including lib/models/proxy/translate/NOTICE.md and packages/bao_websearch/NOTICE.md, continue to apply.
+Open-BaoCode is a modified version of BaoCode. On 2026-12-16 the maintainers changed the desktop identity, removed promotional services, isolated storage and updates, and revised model routing, credits, session handling and packaging. Git records each change, date and author.
 
-Modified 2026-12-16 by the Open-BaoCode community. Changes include branding, installation and update isolation, community CI and packaging, model settings, prompt inspection, usage policy, native Codex integration, cross-engine collaboration and session handling. Git history identifies the changed files, dates and authors. Matching source and build scripts accompany each community release. This software comes without warranty, as described in LICENSE.
+The application is free software under the GNU General Public License version 3 only. You may redistribute and modify it under the terms in LICENSE. It comes without warranty. The matching source archive includes the build scripts and the original component licenses and notices. Those terms continue to apply to their respective components.
+
+The original iOS and macOS specifications for bao_screen identify the component as proprietary. These markings have been retained. No separate grant is asserted here. The optional Windows shell is a separate GPL-3.0-or-later program with its own source and notices.

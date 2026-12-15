@@ -210,7 +210,7 @@ void main() {
         const CodeTarget('/Users/me/my app/中文.ts', line: 7),
       );
       expect(
-        target(' BaoCode://File/Users/me/a.ts:2\n'),
+        target(' Open-BaoCode://File/Users/me/a.ts:2\n'),
         const CodeTarget('/Users/me/a.ts', line: 2),
       );
       // `..` left as a path has it.

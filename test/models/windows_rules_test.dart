@@ -85,7 +85,7 @@ void main() {
         home: Scaffold(
           body: PromptInspectorDialog(
             read: () async => {
-              'engine': 'BaoCode',
+              'engine': 'Open-BaoCode',
               'live': true,
               'last': true,
               'loadedModel': 'GPT',

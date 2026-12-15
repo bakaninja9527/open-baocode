@@ -26,7 +26,7 @@ class _Welcome extends Welcome {
 
   @override
   Future<String> folder() async {
-    final dir = Directory(p.join(root.path, 'BaoCode'));
+    final dir = Directory(p.join(root.path, 'Open-BaoCode'));
     await dir.create();
     return dir.path;
   }
@@ -106,7 +106,7 @@ void main() {
     final store = MemoryPreferenceStore();
     final first = workspace(store);
     await first.load();
-    final folder = p.join(root.path, 'BaoCode');
+    final folder = p.join(root.path, 'Open-BaoCode');
     expect(first.projects.map((project) => project.path), [folder]);
     final demo = first.current!;
     expect(demo.id, WelcomeDemo.sessionId);

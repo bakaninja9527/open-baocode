@@ -786,7 +786,7 @@ final _edits = RegExp(r'^main\.dart \+', multiLine: true);
 FocusNode _selectionFocus(WidgetTester tester) => tester
     .widgetList<Focus>(find.byType(Focus))
     .map((focus) => focus.focusNode)
-    .firstWhere((node) => node?.debugLabel == 'BaoCode chat selection')!;
+    .firstWhere((node) => node?.debugLabel == 'Open-BaoCode chat selection')!;
 
 /// Whether [paragraph] is text of the conversation's selection.
 bool _selectable(RenderParagraph paragraph) =>

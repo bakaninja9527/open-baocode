@@ -249,7 +249,7 @@ class WebFetchTool extends Tool {
   Future<Object> _fetch(Uri uri, ToolContext context) async {
     final client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 30)
-      ..userAgent = 'Mozilla/5.0 (compatible; BaoCode-Agent/1.0; +https://github.com/bakaninja9527/open-baocode)'
+      ..userAgent = 'Mozilla/5.0 (compatible; Open-BaoCode-Agent/1.0; +https://github.com/bakaninja9527/open-baocode)'
       ..findProxy = (url) => HttpClient.findProxyFromEnvironment(
         url,
         environment: context.session.environment,

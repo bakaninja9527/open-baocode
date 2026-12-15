@@ -227,7 +227,7 @@ const agyHello = {
     'terminal': false,
     'elicitation': {'form': <String, Object?>{}},
   },
-  'clientInfo': {'name': 'baocode', 'title': 'BaoCode', 'version': '1'},
+  'clientInfo': {'name': 'baocode', 'title': 'Open-BaoCode', 'version': '1'},
 };
 
 /// The thinking levels agy names its models with (`-high`), least first.

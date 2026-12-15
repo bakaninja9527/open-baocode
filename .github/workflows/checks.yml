@@ -18,6 +18,8 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
+      - name: Verify preserved licenses and independent distribution assets
+        run: python3 tool/check_community.py
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -41,7 +43,7 @@ jobs:
             test/update/{updates_page,installer}_test.dart \
             test/platform/{context_menu,shell_command,data_dir,windows_desktop_tool}_test.dart \
             test/settings/data_dir_{page,startup,service}_test.dart \
-            test/browser/{browser_bridge,extension_store}_test.dart test/tips/star_prompt_test.dart \
+            test/browser/{browser_bridge,extension_store}_test.dart test/settings/{about_page,upstream_import}_test.dart \
             test/models/{codex,global_rules,windows_rules}_test.dart \
             test/kernel/{usage_limit_kernel,community_session,claude_sdk_tools}_test.dart \
             test/models/{codex_import,codex_quota_format}_test.dart \
@@ -55,13 +57,16 @@ jobs:
           flutter test --no-pub \
             test/kernel/agy_transport_test.dart test/chat/{retry_turn,limit_reset_panel,kernel_switch_shot}_test.dart \
             test/settings/models_page_test.dart test/l10n_test.dart test/window/{code_args,app_windows}_test.dart \
-            test/models/{kernel_models,models,featured_upstreams_io,upstream_import}_test.dart \
-            test/bash_exe/bao_bash_test.dart test/link/virtual_display_manager_test.dart \
-            test/platform/child_process_registry_test.dart test/telemetry/telemetry_service_test.dart \
+            test/models/{kernel_models,models,upstream_import}_test.dart \
+            test/bash_exe/bao_bash_test.dart test/link/{link_host,virtual_display_manager}_test.dart test/settings/mobile_page_test.dart \
+            test/platform/child_process_registry_test.dart \
             test/diagnostics/{diagnostics_bundle,diagnostics_upload}_test.dart
       - name: Check built-in agent compaction and turn handling
         working-directory: packages/bao_agent
         run: flutter test --no-pub test/engine/{edges,commands,controls}_test.dart
+      - name: Check direct-only pairing and relay settings
+        working-directory: packages/bao_link
+        run: flutter test --no-pub test/pairing_test.dart
       - name: Check remote data isolation
         working-directory: packages/bao_remote
         run: flutter test --no-pub test/agy_{shared_root,watchdog}_test.dart

@@ -260,7 +260,7 @@ void main() {
     expect(releases.served, hasLength(served));
   });
 
-  test('its status: the one run, its version, whether BaoCode downloaded '
+  test('its status: the one run, its version, whether Open-BaoCode downloaded '
       'it; none yet', () async {
     LocalClaude.runtime = runtime;
     expect(await LocalClaude.status(), isA<LocalClaudeMissing>());
@@ -318,7 +318,7 @@ void main() {
       const LocalClaudeFound('/data/claude-2.1.4', '2.1.4', downloaded: true),
     );
     expect(
-      find.text('In use: Claude Code 2.1.4, downloaded by BaoCode'),
+      find.text('In use: Claude Code 2.1.4, downloaded by Open-BaoCode'),
       findsOneWidget,
     );
     await show(const LocalClaudeMissing());

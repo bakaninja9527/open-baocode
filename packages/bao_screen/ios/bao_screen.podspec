@@ -1,14 +1,14 @@
 Pod::Spec.new do |s|
   s.name             = 'bao_screen'
   s.version          = '0.1.0'
-  s.summary          = 'Native iOS VideoToolbox H.264 hardware decoder and FlutterTexture renderer for BaoCode.'
+  s.summary          = 'Native iOS VideoToolbox H.264 hardware decoder and FlutterTexture renderer for Open-BaoCode.'
   s.description      = <<-DESC
 End-to-end encrypted real-time remote screen VideoToolbox hardware H.264 decoding
 and zero-copy Metal FlutterTexture rendering for iOS.
                        DESC
-  s.homepage         = 'https://baocode.dev'
+  s.homepage         = 'https://github.com/bakaninja9527/open-baocode'
   s.license          = { :type => 'Proprietary' }
-  s.author           = { 'BaoCode' => 'dev@baocode.dev' }
+  s.author           = 'Open-BaoCode contributors'
   s.source           = { :path => '.' }
   s.source_files     = 'bao_screen/Sources/bao_screen/**/*.swift'
 

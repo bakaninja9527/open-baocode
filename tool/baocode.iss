@@ -17,15 +17,8 @@
   #error OutDir is not defined: pass /DOutDir=<folder for the installer>
 #endif
 
-; The channel build's (tool/build_windows.dart --channel): "-channel", after
-; the installer's name. The same app either way, installed over the other.
-#ifndef Edition
-  #define Edition ""
-#endif
-
 ; The processor the bundle was built for (tool/build_windows.dart passes
-; it): x64, or arm64, whose installer's name says so ("-arm64", before the
-; edition's). The same app either way: one installs over the other.
+; it) is x64 or arm64.
 #ifndef Arch
   #define Arch "x64"
 #endif
@@ -56,7 +49,7 @@ DefaultDirName={autopf}\Open-BaoCode
 DefaultGroupName=Open-BaoCode
 UninstallDisplayName=Open-BaoCode
 UninstallDisplayIcon={app}\baocode.exe
-OutputBaseFilename=Open-BaoCode-{#VersionNumber}-setup{#ArchSuffix}{#Edition}
+OutputBaseFilename=Open-BaoCode-{#VersionNumber}-setup{#ArchSuffix}
 OutputDir={#OutDir}
 ; What Explorer shows for the installer itself. Windows wants four numbers,
 ; where pubspec's version has three.
@@ -221,13 +214,7 @@ Root: HKA; Subkey: "Software\Classes\Directory\Background\shell\Open-BaoCodeFast
   ValueType: string; ValueName: ""; \
   ValueData: """{app}\baocode.exe"" --baocode-cli ""%V"" -n ""%V"""; \
   Tasks: contextmenu
-; The baocode: URL scheme, always: a site's one-click import of an upstream
-; (baocode.dev/import opens baocode://provider/import?…; see
-; docs/upstream-import.md), the channel build's setup (baocode.dev/activate
-; opens baocode://activate?…), and a file to open in the IDE at a line, as
-; VS Code's vscode://file/… (baocode://file/C:/…:12:5, see FileLink in
-; lib/window/code_args.dart). The link comes after --baocode-link, which the
-; runner hands Flutter as a request (windows/runner/open_requests.cpp).
+; Only register the community URL scheme for imports and editor links.
 Root: HKA; Subkey: "Software\Classes\open-baocode"; ValueType: string; \
   ValueName: ""; ValueData: "URL:Open-BaoCode"; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\Classes\open-baocode"; ValueType: string; \

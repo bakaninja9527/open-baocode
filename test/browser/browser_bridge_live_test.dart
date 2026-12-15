@@ -22,7 +22,7 @@ import 'package:path/path.dart' as p;
 void main() {
   final chrome = Platform.environment['BAO_BROWSER_LIVE'];
   final host = p.absolute(
-    'build/macos/Build/Products/Debug/BaoCode.app/Contents/MacOS/'
+    'build/macos/Build/Products/Debug/Open-BaoCode.app/Contents/MacOS/'
     'baocode-browser-host',
   );
 
@@ -36,7 +36,7 @@ void main() {
           .writeAsStringSync(
             jsonEncode({
               'name': BrowserBridge.hostName,
-              'description': 'BaoCode',
+              'description': 'Open-BaoCode',
               'path': host,
               'type': 'stdio',
               'allowed_origins': [
@@ -115,7 +115,7 @@ void main() {
       BrowserBridge.socketFolder = sockets.path;
       final bridge = BrowserBridge.instance;
       await bridge.start();
-      expect(bridge.otherApp, isFalse, reason: 'a BaoCode has the socket');
+      expect(bridge.otherApp, isFalse, reason: 'a Open-BaoCode has the socket');
       BrowserTools.register();
 
       final browser = await Process.start(

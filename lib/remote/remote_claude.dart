@@ -41,7 +41,7 @@ const remoteClaudeInstallCommand =
 /// Why a remote session without an upstream model cannot fall back to
 /// BaoCode's own core on [host].
 String remoteClaudeNoModel(String host) =>
-    'No model to run on ${RemoteLocation.hostName(host)}: BaoCode\'s own core '
+    'No model to run on ${RemoteLocation.hostName(host)}: Open-BaoCode\'s own core '
     'runs on the upstreams of Settings → Models. Add one there, or switch '
     'this server\'s core to the Claude Code CLI in Settings → SSH.';
 
@@ -558,7 +558,7 @@ class RemoteClaudeTransport implements ClaudeCodeTransport {
             '${error.detail ?? error.message}\n\nInstall it there, in a '
             'terminal of the project:\n$remoteClaudeInstallCommand\n\n'
             'Or switch this server\'s core to Claude Code CLI in '
-            'Settings → SSH to have BaoCode install it automatically.',
+            'Settings → SSH to have Open-BaoCode install it automatically.',
       );
     } on ClaudeUnavailable catch (error) {
       throw ClaudeUnavailable(

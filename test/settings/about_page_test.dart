@@ -32,24 +32,21 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('says what BaoCode is, which build, and where it is made', (
+  testWidgets('says what Open-BaoCode is, which build, and where it is made', (
     tester,
   ) async {
     await show(tester, const Locale('zh'));
     expect(find.text('关于'), findsOneWidget);
-    expect(find.text('BaoCode'), findsOneWidget);
+    expect(find.text('Open-BaoCode'), findsOneWidget);
     expect(
       find.text(
         '版本 ${currentAppVersion.marketing}（${currentAppVersion.build}）',
       ),
       findsOneWidget,
     );
-    expect(
-      find.text('github.com/baocode-dev/baocode · 免费开源，GPL-3.0 许可证'),
-      findsOneWidget,
-    );
-    expect(find.text('去 GitHub 点 Star'), findsOneWidget);
-    expect(find.text('baocode.dev'), findsOneWidget);
+    expect(find.text('github.com/bakaninja9527/open-baocode'), findsOneWidget);
+    expect(find.textContaining('Star'), findsNothing);
+    expect(find.text('GPL-3.0-only'), findsOneWidget);
     expect(find.text('更新日志'), findsOneWidget);
     expect(find.text('反馈问题'), findsOneWidget);
     expect(find.text('设备 ID'), findsNothing);
@@ -96,10 +93,25 @@ void main() {
     expect(find.text('复制'), findsOneWidget);
   });
 
+  testWidgets('the license and modification notice are readable offline', (
+    tester,
+  ) async {
+    await show(tester, const Locale('en'));
+    await tester.tap(find.text('Open').at(1));
+    await tester.pumpAndSettle();
+    final text = tester
+        .widget<SelectableText>(find.byType(SelectableText))
+        .data!;
+    expect(text, contains('modified version of BaoCode'));
+    expect(text, contains('GNU GENERAL PUBLIC LICENSE'));
+    expect(text, contains('2026-12-16'));
+    expect(tester.takeException(), isNull);
+  });
+
   test('its links', () {
     expect(
       AboutSettingsPage.issues,
-      Uri.parse('https://github.com/baocode-dev/baocode/issues'),
+      Uri.parse('https://github.com/bakaninja9527/open-baocode/issues'),
     );
   });
 }

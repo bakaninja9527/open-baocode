@@ -527,7 +527,6 @@ void main() {
               ),
               SettingsSection.models => ModelsSettingsPage(
                 providers: providers,
-                featured: Future.value(const []),
               ),
               _ => Center(child: Text(section.name)),
             },

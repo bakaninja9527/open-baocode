@@ -150,7 +150,7 @@ String sshServersConfig(
   String? controlPath,
 }) {
   final out = StringBuffer()
-    ..writeln('# Written by BaoCode for the servers saved in it: edits are')
+    ..writeln('# Written by Open-BaoCode for the servers saved in it: edits are')
     ..writeln('# lost. Your own ~/.ssh/config is included at the end.')
     ..writeln();
   for (final MapEntry(key: host, value: server) in servers.entries) {

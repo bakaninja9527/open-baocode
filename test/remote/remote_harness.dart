@@ -124,7 +124,7 @@ class MemoryConnector {
   }) async {
     attempts++;
     if (failure case final failure?) throw failure;
-    onProgress?.call('Starting the BaoCode server on ${target.text}');
+    onProgress?.call('Starting the Open-BaoCode server on ${target.text}');
     final link = await MemoryLink.open(dataDir, replyDelay: replyDelay);
     links.add(link);
     return SshConnection.over(

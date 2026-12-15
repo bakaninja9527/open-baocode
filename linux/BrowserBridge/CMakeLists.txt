@@ -3,7 +3,7 @@ project(browser_bridge LANGUAGES C)
 
 # baocode-browser-host, the browsers' native messaging host: macOS's
 # (macos/BrowserBridge/host.c), built here too. It goes beside baocode,
-# where BrowserBridge.hostExecutable finds it, and the manifests BaoCode
+# where BrowserBridge.hostExecutable finds it, and the manifests Open-BaoCode
 # writes in each browser's folder name it there.
 find_package(Threads REQUIRED)
 add_executable(baocode-browser-host

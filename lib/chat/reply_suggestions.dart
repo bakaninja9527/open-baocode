@@ -24,7 +24,7 @@ abstract final class ReplySuggestions {
   /// (#1276).
   static const on =
       '<system-reminder>Reply suggestions are on: the user turned them on '
-      'in BaoCode. When you finish your turn and hand back to them, end your '
+      'in Open-BaoCode. When you finish your turn and hand back to them, end your '
       'last message with two to four things they might send you next: in '
       'their voice and their language, short (about 20 Chinese characters, '
       'or 10 words, at most), different ways on (go ahead, change course, '
@@ -65,7 +65,7 @@ abstract final class ReplySuggestions {
   /// Once, when they turn them off.
   static const off =
       '<system-reminder>Reply suggestions are off: the user turned them off '
-      'in BaoCode. Write no more [$buttonTag:…].</system-reminder>';
+      'in Open-BaoCode. Write no more [$buttonTag:…].</system-reminder>';
 
   /// What to tell the agent with a message, suggestions [wanted] or not:
   /// [told], what it was last told this run (none yet); [suggested],

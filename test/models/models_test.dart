@@ -646,7 +646,7 @@ void main() {
       expect(providers.auxiliaryModel, isNull);
     });
 
-    test('BaoCode\'s own core has no Claude Code of the machine\'s: its '
+    test('Open-BaoCode\'s own core has no Claude Code of the machine\'s: its '
         'models and Haiku, picked on the CLI, stand for none', () async {
       final providers = ModelProviders.memory(providers: [_gateway]);
       await providers.setDefaultModel('opus');
@@ -2181,7 +2181,7 @@ void main() {
   });
 
   group('ClaudeEntrypoint', () {
-    test('names BaoCode on the user\'s own Claude sign-in', () {
+    test('names Open-BaoCode on the user\'s own Claude sign-in', () {
       expect(ClaudeEntrypoint.of(null), {'CLAUDE_CODE_ENTRYPOINT': 'baocode'});
       expect(
         ClaudeEntrypoint.of(null, {'PATH': '/bin', 'ANTHROPIC_API_KEY': ''}),

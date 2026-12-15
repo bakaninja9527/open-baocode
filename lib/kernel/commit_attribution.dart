@@ -2,7 +2,7 @@
 /// `chat.commitAttribution` setting. Read as each agent starts, so a change
 /// applies to the agents started after it.
 enum CommitAttribution {
-  /// BaoCode: a `Co-Authored-By` trailer for its GitHub account, and a line
+  /// Open-BaoCode: a `Co-Authored-By` trailer for its GitHub account, and a line
   /// naming it under a pull request.
   baocode,
 
@@ -16,7 +16,7 @@ enum CommitAttribution {
   static const settingKey = 'chat.commitAttribution';
 
   /// When the setting is unset, or not one of these.
-  static const fallback = baocode;
+  static const fallback = none;
 
   static const baoCodeCommit =
       'Co-Authored-By: Open-BaoCode <noreply@users.noreply.github.com>';

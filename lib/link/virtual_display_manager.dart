@@ -6,7 +6,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
-/// Official signed Virtual-Display-Driver (MIT, SignPath Foundation EV-signed)
+/// Signed Virtual-Display-Driver (MIT)
 /// release metadata used for on-demand Windows headless display installation.
 class VirtualDisplayDriverPackage {
   const VirtualDisplayDriverPackage({
@@ -180,7 +180,7 @@ class VirtualDisplayDriverFetcher {
       ..connectionTimeout = const Duration(seconds: 15);
     try {
       final req = await client.getUrl(uri);
-      req.headers.set(HttpHeaders.userAgentHeader, 'BaoCode');
+      req.headers.set(HttpHeaders.userAgentHeader, 'Open-BaoCode');
       final resp = await req.close().timeout(const Duration(seconds: 45));
       if (resp.statusCode != HttpStatus.ok) {
         await resp.drain<void>();

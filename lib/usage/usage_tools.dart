@@ -89,7 +89,7 @@ abstract final class UsageTools {
   }
 
   static const _reportDescription =
-      "Reports the model calls BaoCode kept for the user's conversations, "
+      "Reports the model calls Open-BaoCode kept for the user's conversations, "
       "on Claude Code's own models (a Claude plan, with its limits as they "
       'stood after each call) and on custom upstreams: tokens (input, cache read, cache write, '
       'output), cache hit rate, time to first token, duration, output speed '
@@ -121,7 +121,7 @@ abstract final class UsageTools {
   };
 
   static const _pricesDescription =
-      'Reads or sets the models\' prices BaoCode works out costs with '
+      'Reads or sets the models\' prices Open-BaoCode works out costs with '
       '(Settings → Usage → Model prices), each a million tokens: input, '
       'output, cache read and cache write, in a currency; and the rules '
       'upstreams price by beyond that: prices by the prompt\'s length '

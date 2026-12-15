@@ -731,7 +731,7 @@ class SshHosts extends ChangeNotifier {
       onCode: (host, client, cwd, args) async {
         final open = onCode;
         return open == null
-            ? 'BaoCode cannot open files from here.'
+            ? 'Open-BaoCode cannot open files from here.'
             : open(host, client, cwd, args);
       },
     )..addListener(notifyListeners);

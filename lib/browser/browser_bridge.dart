@@ -30,7 +30,7 @@ class BrowserBridge extends ChangeNotifier {
   static const hostName = 'io.github.bakaninja9527.openbaocode.browser';
 
   /// The extension's id: the Chrome Web Store's, and the zip's to load
-  /// unpacked (its manifest's key), the same (docs/release.md, 11).
+  /// unpacked (its manifest's key), the same (docs/browser.md, 11).
   static const extensionIds = ['poackcidbdmcfmjplhifbkiifceclcbp'];
 
   /// What BaoCode and the extension say to each other: background.js's
@@ -495,7 +495,7 @@ class BrowserBridge extends ChangeNotifier {
     }
     final manifest = const JsonEncoder.withIndent('  ').convert({
       'name': hostName,
-      'description': 'BaoCode',
+      'description': 'Open-BaoCode',
       'path': hostExecutable,
       'type': 'stdio',
       'allowed_origins': [
@@ -665,8 +665,8 @@ class BrowserConnection {
 
   /// What to tell when [fileAccess] is false: only the user can turn it on.
   static const fileAccessHelp =
-      'The browser does not let BaoCode\'s extension reach local files. Ask '
-      'the user to open chrome://extensions, click Details on BaoCode and '
+      'The browser does not let Open-BaoCode\'s extension reach local files. Ask '
+      'the user to open chrome://extensions, click Details on Open-BaoCode and '
       'turn on "Allow access to file URLs" (then try again; the extension '
       'reloads).';
 

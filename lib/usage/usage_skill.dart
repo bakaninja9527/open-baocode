@@ -10,7 +10,7 @@ abstract final class UsageSkill {
   /// Its line that says BaoCode wrote it; a skill without it is left as
   /// it is.
   static const marker =
-      '<!-- Written by BaoCode, which keeps it up to date. '
+      '<!-- Written by Open-BaoCode, which keeps it up to date. '
       'Delete this line to keep your own changes. -->';
 
   /// Whether [existing] (its file's text, null for none) is to be written
@@ -20,7 +20,7 @@ abstract final class UsageSkill {
 
   static String text() {
     const description =
-        "BaoCode's record of the model calls in the user's conversations "
+        "Open-BaoCode's record of the model calls in the user's conversations "
         'and the models\' prices. Use it when the user asks how much a '
         'conversation (this one or another) used or cost: its context, '
         'cache hits, time to first token, speed, tokens by model or agent; '
@@ -32,9 +32,9 @@ description: ${jsonEncode(description)}
 ---
 $marker
 
-# Usage and prices in BaoCode
+# Usage and prices in Open-BaoCode
 
-BaoCode keeps every call to a model in the user's conversations: to Claude Code's own models (a Claude plan or Anthropic's API, with the plan's limits as they stood after each call) and to custom upstreams. It works out what they cost from the prices in Settings → Usage → Model prices; Claude Code's own models are at Anthropic's API prices unless set (for a plan, what its use would have cost on the API).
+Open-BaoCode keeps every call to a model in the user's conversations: to Claude Code's own models (a Claude plan or Anthropic's API, with the plan's limits as they stood after each call) and to custom upstreams. It works out what they cost from the prices in Settings → Usage → Model prices; Claude Code's own models are at Anthropic's API prices unless set (for a plan, what its use would have cost on the API).
 
 ## Looking at usage
 

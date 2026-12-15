@@ -370,7 +370,7 @@ _buildMockPipeline() {
     translator,
     id: 'call_web',
     acpName: 'search_web',
-    rawInput: {'query': 'baocode.dev'},
+    rawInput: {'query': 'example.test'},
     result: 'Found 3 results.',
   );
 

@@ -300,7 +300,7 @@ class _NoQuota extends Fake implements AgyRuntime {
 }
 
 void main() {
-  test("BaoCode's own core for Antigravity's: the session's model, or one "
+  test("Open-BaoCode's own core for Antigravity's: the session's model, or one "
       'its roles pick', () async {
     Future<bool> builtinCore(Map<String, Object?> roles, String model) async {
       final providers = ModelProviders.memory(
@@ -6530,7 +6530,7 @@ void main() {
       );
       await pumpEventQueue();
       expect(kernel.health.status, KernelHealthStatus.failed);
-      expect(kernel.health.message, contains('older than BaoCode needs'));
+      expect(kernel.health.message, contains('older than Open-BaoCode needs'));
       expect(kernel.health.detail, contains('--prompt-suggestions'));
       expect(
         kernel.health.detail,
@@ -6598,7 +6598,7 @@ void main() {
       await pumpEventQueue();
       expect(starts, 1);
       expect(kernel.health.status, KernelHealthStatus.failed);
-      expect(kernel.health.message, contains('older than BaoCode needs'));
+      expect(kernel.health.message, contains('older than Open-BaoCode needs'));
       expect(kernel.health.detail, contains('/usr/local/bin/claude'));
       kernel.dispose();
     });
@@ -8026,12 +8026,13 @@ void main() {
       return settings.isEmpty ? null : settings;
     }
 
-    test('is the setting\'s, BaoCode when unset or unknown', () {
-      expect(CommitAttribution.parse(null), CommitAttribution.baocode);
+    test('is the setting\'s, no attribution when unset or unknown', () {
+      expect(CommitAttribution.parse(null), CommitAttribution.none);
+      expect(CommitAttribution.parse('baocode'), CommitAttribution.baocode);
       expect(CommitAttribution.parse('none'), CommitAttribution.none);
       expect(CommitAttribution.parse('agent'), CommitAttribution.agent);
-      expect(CommitAttribution.parse('claude'), CommitAttribution.baocode);
-      expect(CommitAttribution.parse(1), CommitAttribution.baocode);
+      expect(CommitAttribution.parse('claude'), CommitAttribution.none);
+      expect(CommitAttribution.parse(1), CommitAttribution.none);
     });
 
     test('is passed as Claude Code\'s attribution setting, but for the '
@@ -8560,7 +8561,7 @@ exec /usr/bin/env "\$@"
           'type': 'text',
           'text':
               '<system-reminder>The user is now writing to you from the '
-              'BaoCode app on their phone.</system-reminder>',
+              'Open-BaoCode app on their phone.</system-reminder>',
         },
         {'type': 'text', 'text': 'why is this red\n[Image #1]'},
       ]);

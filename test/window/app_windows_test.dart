@@ -565,7 +565,7 @@ void main() {
     });
   });
 
-  group('Open with BaoCode', () {
+  group('Open with Open-BaoCode', () {
     String agentTitle(String title) => '$title — Open-BaoCode';
 
     testWidgets('a folder: a new agent in it, as its project, in a new '
@@ -1223,7 +1223,7 @@ void main() {
       expect(harness.folders, ['/w/a']);
     });
 
-    testWidgets('started for an agent (Open with BaoCode): its window '
+    testWidgets('started for an agent (Open with Open-BaoCode): its window '
         'alone, the chat\'s not shown', (tester) async {
       final harness = _Harness(
         tester,

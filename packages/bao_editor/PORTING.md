@@ -204,7 +204,7 @@ minimal-edit formatting (line diff → one undo step keeping cursors) and
 workspace edit application. Rename edits to unopened files open them as dirty
 tabs; resource operations are refused. References go to a panel, not a peek.
 
-Client (`../../lib/ide/lsp/`, BaoCode code, not VS Code): `json_rpc.dart`,
+Client (`../../lib/ide/lsp/`, Open-BaoCode code, not VS Code): `json_rpc.dart`,
 `lsp_client.dart`, `lsp_manager.dart`, `lsp_process*.dart`, `lsp_glob.dart`;
 contracts `lsp_protocol.dart`, `lsp_server_definition.dart`,
 `language_features.dart`. `EditorDocumentModel.changes` emits LSP-ordered

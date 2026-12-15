@@ -17,7 +17,7 @@ import 'core_ripgrep_io.dart';
 /// stdout, started as [ClaudeLaunch] would start the CLI.
 class DartCoreTransport implements ClaudeCodeTransport, LocalPromptTransport {
   @override
-  String get promptEngine => 'BaoCode';
+  String get promptEngine => 'Open-BaoCode';
   @override
   String? get submittedPrompt => null;
 

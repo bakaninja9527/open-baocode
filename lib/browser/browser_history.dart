@@ -572,7 +572,7 @@ DateTime? _historyTime(String? text, DateTime now) {
 final _historyTool = ClaudeSdkTool(
   name: 'browser_history',
   description:
-      'What happened in the tabs shared with BaoCode, kept as it happened '
+      'What happened in the tabs shared with Open-BaoCode, kept as it happened '
       'even when no agent was looking, over restarts and in closed tabs: '
       'the pages gone to, the requests (method, status, time, initiator, '
       'headers), console errors and warnings, dialogs, downloads; with '

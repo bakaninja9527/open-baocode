@@ -98,7 +98,7 @@ BEGIN
             VALUE "FileDescription", "Open-BaoCode" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "baocode" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 BaoCode and Open-BaoCode contributors." "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 BaoCode. All rights reserved." "\0"
             VALUE "OriginalFilename", "baocode.exe" "\0"
             VALUE "ProductName", "Open-BaoCode" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"

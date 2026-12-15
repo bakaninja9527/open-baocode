@@ -20,7 +20,7 @@ import 'package:baocode/network/proxy_settings.dart';
 import 'package:path/path.dart' as p;
 
 void main() {
-  test("on BaoCode's own core where Antigravity's is in it: the provider's, "
+  test("on Open-BaoCode's own core where Antigravity's is in it: the provider's, "
       'one of its roles, or the model asked for', () {
     ModelProviders providers(Map<String, Object?> roles) =>
         ModelProviders.memory(
@@ -105,7 +105,7 @@ void main() {
   test('with tools, those alone, some turns, and the folders it may read', () {
     const tools = ClaudeHaikuTools(
       directory: '/work/app',
-      readable: ['/Users/me/BaoCode/Stash'],
+      readable: ['/Users/me/Open-BaoCode/Stash'],
       maxTurns: 16,
     );
     final arguments = claudeHaikuArguments('Be brief.', tools: tools);
@@ -119,7 +119,7 @@ void main() {
     expect(arguments.join(' '), contains('--max-turns 16'));
     expect(tools.settings, {
       'permissions': {
-        'allow': ['Read(//Users/me/BaoCode/Stash/**)'],
+        'allow': ['Read(//Users/me/Open-BaoCode/Stash/**)'],
       },
     });
     expect(const ClaudeHaikuTools().settings, isEmpty);
@@ -148,7 +148,7 @@ void main() {
     );
   });
 
-  group('on BaoCode\'s own core', () {
+  group('on Open-BaoCode\'s own core', () {
     late FakeApi api;
     late Directory root;
     final previous = ModelProviders.current;

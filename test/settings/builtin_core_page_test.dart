@@ -73,7 +73,7 @@ void main() {
       );
       expect(find.byType(IdeInputBox), findsNothing);
       expect(
-        find.textContaining('You are the coding agent built into BaoCode.'),
+        find.textContaining('You are the coding agent built into Open-BaoCode.'),
         findsNothing,
       );
 
@@ -81,7 +81,7 @@ void main() {
       await tester.tap(find.text('Default System Prompt'));
       await tester.pumpAndSettle();
       expect(
-        find.textContaining('You are the coding agent built into BaoCode.'),
+        find.textContaining('You are the coding agent built into Open-BaoCode.'),
         findsOneWidget,
       );
       expect(find.text('Copy'), findsOneWidget);

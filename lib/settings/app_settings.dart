@@ -3,8 +3,6 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 
 import '../bash_exe/bao_bash.dart';
-import '../channel/channel_gate.dart';
-import '../channel/channel_setup.dart' show ChannelSetup;
 import '../diagnostics/diagnostics_upload.dart';
 import '../forge/forge_accounts.dart';
 import '../customize/customization_store.dart';
@@ -32,7 +30,6 @@ import 'pages/accounts_page.dart';
 import 'pages/appearance_page.dart';
 import 'pages/browser_page.dart';
 import 'pages/builtin_core_page.dart';
-import 'pages/channel_account_page.dart';
 import 'pages/customize_page.dart';
 import 'pages/data_dir_page.dart';
 import 'pages/general_page.dart';
@@ -125,7 +122,6 @@ class AppSettings {
   /// ([BaoBash.current]).
   late final BaoBash? bash = switch (files) {
     final files? => BaoBash.forPlatform(
-      _TipStorage(files.storage),
       settings: _ShellSettings(files.settings),
     ),
     null => null,
@@ -178,8 +174,6 @@ class AppSettings {
           changes: themes,
           settings: files?.settings,
         );
-      case SettingsSection.models when ChannelSetup.channelBuild:
-        return ChannelAccountPage(gate: ChannelGate.current);
       case SettingsSection.models:
         return ModelsSettingsPage(
           providers: ModelProviders.current,
@@ -192,10 +186,7 @@ class AppSettings {
       case SettingsSection.network:
         return NetworkSettingsPage(settings: files?.settings);
       case SettingsSection.ssh:
-        return SshSettingsPage(
-          workspace: workspace,
-          settings: files?.settings,
-        );
+        return SshSettingsPage(workspace: workspace, settings: files?.settings);
       case SettingsSection.mobile:
         return switch (link) {
           final link? => MobileSettingsPage(host: link),

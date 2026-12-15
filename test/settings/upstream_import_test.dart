@@ -1,33 +1,15 @@
-import 'dart:async';
 import 'dart:io';
-import 'dart:math';
 
-import 'package:baocode/theme/codicons.dart';
 import 'package:baocode/l10n/app_localizations.dart';
-import 'package:baocode/models/featured_upstreams.dart';
-import 'package:baocode/models/model_icons.dart';
 import 'package:baocode/models/model_provider.dart';
 import 'package:baocode/models/model_providers.dart';
 import 'package:baocode/models/secret_store.dart';
 import 'package:baocode/models/upstream.dart';
 import 'package:baocode/models/upstream_import.dart';
-import 'package:baocode/settings/pages/featured_upstreams_strip.dart';
 import 'package:baocode/settings/pages/models_page.dart';
 import 'package:baocode/settings/pages/upstream_import_dialog.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-final _featured = [
-  for (final (id, name) in [('alpha', 'Alpha API'), ('beta', 'Beta Relay')])
-    FeaturedUpstream(
-      id: id,
-      name: name,
-      url: Uri.parse('https://$id.example.com/register?aff=bao'),
-      description: {'en': '$name, cheaply'},
-      hosts: ['api.$id.example.com'],
-    ),
-];
 
 Widget _app(Widget child) => MaterialApp(
   localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -42,391 +24,6 @@ void main() {
   setUp(() {
     secrets = MemorySecretStore();
     providers = ModelProviders.memory(secrets: secrets);
-  });
-
-  group('the featured row', () {
-    testWidgets('a card of each, a click opens its link', (tester) async {
-      final opened = <Uri>[];
-      await tester.pumpWidget(
-        _app(
-          FeaturedUpstreamsStrip(
-            upstreams: Future.value(_featured),
-            random: Random(1),
-            open: opened.add,
-          ),
-        ),
-      );
-      await tester.pump();
-      expect(find.text('Alpha API'), findsOneWidget);
-      expect(find.text('Beta Relay, cheaply'), findsOneWidget);
-      expect(find.text('Why am I seeing this?'), findsOneWidget);
-      await tester.tap(find.text('Alpha API'));
-      expect(
-        opened.single.toString(),
-        'https://alpha.example.com/register?aff=bao',
-      );
-    });
-
-    testWidgets("a card's hover has the site in full; a click on why they "
-        'show, how a site gets listed: a button to the page for it', (
-      tester,
-    ) async {
-      final opened = <Uri>[];
-      await tester.pumpWidget(
-        _app(
-          FeaturedUpstreamsStrip(
-            upstreams: Future.value(_featured),
-            random: Random(1),
-            open: opened.add,
-          ),
-        ),
-      );
-      await tester.pump();
-      final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
-      addTearDown(gesture.removePointer);
-      await gesture.addPointer(location: Offset.zero);
-      // As a mouse clicks: frames drawn between its press and release.
-      Future<void> click(Finder finder) async {
-        await gesture.moveTo(tester.getCenter(finder));
-        await gesture.down(tester.getCenter(finder));
-        await tester.pump(const Duration(milliseconds: 80));
-        await gesture.up();
-        await tester.pump();
-      }
-
-      await gesture.moveTo(tester.getCenter(find.text('Alpha API')));
-      await tester.pump(const Duration(seconds: 1));
-      expect(find.text('Alpha API'), findsNWidgets(2));
-      expect(find.text('Alpha API, cheaply'), findsNWidgets(2));
-      expect(find.text('alpha.example.com'), findsOneWidget);
-      // Its host, a link to it.
-      await gesture.moveTo(tester.getCenter(find.text('alpha.example.com')));
-      await tester.pump(const Duration(seconds: 1));
-      await click(find.text('alpha.example.com'));
-      expect(
-        opened.single,
-        Uri.parse('https://alpha.example.com/register?aff=bao'),
-      );
-      await tester.pump(const Duration(seconds: 1));
-
-      await gesture.moveTo(const Offset(790, 590));
-      await tester.pump(const Duration(seconds: 1));
-      expect(find.text('alpha.example.com'), findsNothing);
-
-      // Why they show, at a click, not a hover.
-      const why = 'These sites are officially listed by BaoCode';
-      await gesture.moveTo(
-        tester.getCenter(find.text('Why am I seeing this?')),
-      );
-      await tester.pump(const Duration(seconds: 1));
-      expect(find.text(why), findsNothing);
-      await click(find.text('Why am I seeing this?'));
-      expect(find.text(why), findsOneWidget);
-      // Closed by a click elsewhere; the button opens the page for it.
-      await click(find.text('Beta Relay'));
-      expect(find.text(why), findsNothing);
-      await click(find.text('Why am I seeing this?'));
-      await click(find.text('List My Site Too'));
-      expect(opened.last, Uri.parse('https://baocode.dev/upstreams'));
-      expect(find.text(why), findsNothing);
-    });
-
-    testWidgets('a user of a listed site sees it first, whatever the draw, '
-        'held there while the rest scroll', (tester) async {
-      for (final seed in [1, 2, 3, 4]) {
-        await tester.pumpWidget(
-          _app(
-            FeaturedUpstreamsStrip(
-              key: ValueKey(seed),
-              upstreams: Future.value(_featured),
-              hosts: const ['API.beta.example.com', 'api.anthropic.com'],
-              random: Random(seed),
-            ),
-          ),
-        );
-        await tester.pump();
-        expect(
-          tester.getTopLeft(find.text('Beta Relay')).dx,
-          lessThan(tester.getTopLeft(find.text('Alpha API')).dx),
-          reason: 'seed $seed',
-        );
-      }
-      final scrolled = find.byType(ListView);
-      expect(
-        find.descendant(of: scrolled, matching: find.text('Beta Relay')),
-        findsNothing,
-      );
-      expect(
-        find.descendant(of: scrolled, matching: find.text('Alpha API')),
-        findsOneWidget,
-      );
-    });
-
-    testWidgets('nothing, until there are some', (tester) async {
-      await tester.pumpWidget(
-        _app(FeaturedUpstreamsStrip(upstreams: Future.value(const []))),
-      );
-      await tester.pump();
-      expect(find.byType(ListView), findsNothing);
-      expect(find.text('Why am I seeing this?'), findsNothing);
-    });
-
-    testWidgets('the order is drawn by chance', (tester) async {
-      final many = [
-        for (var i = 0; i < 8; i++)
-          FeaturedUpstream(
-            id: 'u$i',
-            name: 'Upstream $i',
-            url: Uri.parse('https://u$i.example.com'),
-          ),
-      ];
-      Future<List<String>> order(int seed) async {
-        await tester.pumpWidget(
-          _app(
-            FeaturedUpstreamsStrip(
-              key: ValueKey(seed),
-              upstreams: Future.value(many),
-              random: Random(seed),
-            ),
-          ),
-        );
-        await tester.pump();
-        final texts = tester
-            .widgetList<Text>(find.textContaining('Upstream '))
-            .map((text) => text.data!)
-            .toList();
-        return texts;
-      }
-
-      // Those in sight first, which a draw changes.
-      expect(await order(1), isNot(await order(2)));
-    });
-
-    testWidgets('Settings → Models shows it under the title', (tester) async {
-      tester.view.physicalSize = const Size(1000, 1400);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      await tester.pumpWidget(
-        _app(
-          ModelsSettingsPage(
-            providers: providers,
-            featured: Future.value(_featured),
-          ),
-        ),
-      );
-      await tester.pump();
-      expect(find.text('Alpha API'), findsOneWidget);
-      expect(find.byIcon(Codicons.info), findsNothing);
-    });
-
-    testWidgets('Settings → Models shows the list kept at once, the new one '
-        'as baocode.dev answers, a site of theirs then leading', (
-      tester,
-    ) async {
-      tester.view.physicalSize = const Size(1000, 1400);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      for (final (id, url) in [
-        ('gamma', 'https://api.gamma.example.com'),
-        ('beta', 'https://api.beta.example.com'),
-      ]) {
-        await providers.save(
-          ModelProvider(id: id, name: 'Up $id', baseUrl: url),
-        );
-      }
-      final answer = Completer<List<FeaturedUpstream>>();
-      FeaturedUpstream.keptLoader = () async => [_featured.first];
-      FeaturedUpstream.loader = () => answer.future;
-      await tester.pumpWidget(_app(ModelsSettingsPage(providers: providers)));
-      await tester.pump();
-      double top(String name) => tester.getTopLeft(find.text(name)).dy;
-      expect(find.text('Alpha API'), findsOneWidget);
-      expect(find.text('Beta Relay'), findsNothing);
-      expect(top('Up gamma'), lessThan(top('Up beta')));
-
-      answer.complete(_featured);
-      await tester.pump();
-      expect(find.text('Beta Relay'), findsOneWidget);
-      expect(
-        tester.getTopLeft(find.text('Beta Relay')).dx,
-        lessThan(tester.getTopLeft(find.text('Alpha API')).dx),
-      );
-      expect(top('Up beta'), lessThan(top('Up gamma')));
-    });
-
-    testWidgets('the new list keeps those shown in their places', (
-      tester,
-    ) async {
-      final many = [
-        for (var i = 0; i < 8; i++)
-          FeaturedUpstream(
-            id: 'u$i',
-            name: 'Upstream $i',
-            url: Uri.parse('https://u$i.example.com'),
-          ),
-      ];
-      await tester.pumpWidget(
-        _app(
-          FeaturedUpstreamsStrip(
-            upstreams: Future.value(many),
-            follow: true,
-            random: Random(1),
-          ),
-        ),
-      );
-      await tester.pump();
-      List<String> order() => tester
-          .widgetList<Text>(find.textContaining('Upstream '))
-          .map((text) => text.data!)
-          .toList();
-      final before = order();
-      // The same sites, in another order: as they were.
-      FeaturedUpstream.known.value = many.reversed.toList();
-      await tester.pump();
-      expect(order(), before);
-      // None: as they were too.
-      FeaturedUpstream.known.value = const [];
-      await tester.pump();
-      expect(order(), before);
-    });
-  });
-
-  testWidgets('Settings → Models shows a user of a listed site it first, by '
-      'the upstreams they have', (tester) async {
-    tester.view.physicalSize = const Size(1000, 1400);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    await providers.save(
-      const ModelProvider(
-        id: 'beta',
-        name: 'Beta',
-        baseUrl: 'https://api.beta.example.com',
-      ),
-    );
-    await tester.pumpWidget(
-      _app(
-        ModelsSettingsPage(
-          providers: providers,
-          featured: Future.value(_featured),
-        ),
-      ),
-    );
-    await tester.pump();
-    expect(
-      tester.getTopLeft(find.text('Beta Relay')).dx,
-      lessThan(tester.getTopLeft(find.text('Alpha API')).dx),
-    );
-  });
-
-  testWidgets('Settings → Models lists the upstreams at a listed site first, '
-      'each in its order', (tester) async {
-    tester.view.physicalSize = const Size(1000, 1400);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    for (final (id, url) in [
-      ('gamma', 'https://api.gamma.example.com'),
-      ('beta', 'https://api.beta.example.com'),
-      ('delta', 'https://api.delta.example.com'),
-    ]) {
-      await providers.save(ModelProvider(id: id, name: 'Up $id', baseUrl: url));
-    }
-    await tester.pumpWidget(
-      _app(
-        ModelsSettingsPage(
-          providers: providers,
-          featured: Future.value(_featured),
-        ),
-      ),
-    );
-    await tester.pump();
-    double top(String name) => tester.getTopLeft(find.text(name)).dy;
-    // One place only, the newest such: beta, added last.
-    expect(top('Up beta'), lessThan(top('Up gamma')));
-    expect(top('Up gamma'), lessThan(top('Up delta')));
-  });
-
-  testWidgets('and it goes to one imported later', (tester) async {
-    tester.view.physicalSize = const Size(1000, 1400);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    for (final (id, url) in [
-      ('gamma', 'https://api.gamma.example.com'),
-      ('beta', 'https://api.beta.example.com'),
-    ]) {
-      await providers.save(ModelProvider(id: id, name: 'Up $id', baseUrl: url));
-    }
-    await tester.pumpWidget(
-      _app(
-        ModelsSettingsPage(
-          providers: providers,
-          featured: Future.value(_featured),
-        ),
-      ),
-    );
-    await tester.pump();
-    double top(String name) => tester.getTopLeft(find.text(name)).dy;
-    expect(top('Up beta'), lessThan(top('Up gamma')));
-    // One added later at a listed site takes the place.
-    await providers.save(
-      const ModelProvider(
-        id: 'zeta',
-        name: 'Up zeta',
-        baseUrl: 'https://api.beta.example.com',
-      ),
-    );
-    await tester.pumpWidget(
-      _app(
-        ModelsSettingsPage(
-          providers: providers,
-          featured: Future.value(_featured),
-        ),
-      ),
-    );
-    await tester.pump();
-    expect(top('Up zeta'), lessThan(top('Up beta')));
-    // The rest, in their order as added: gamma before beta.
-    expect(top('Up gamma'), lessThan(top('Up beta')));
-  });
-
-  testWidgets("an upstream at a listed site shows the logo it is listed with", (
-    tester,
-  ) async {
-    FeaturedUpstream.known.value = [
-      FeaturedUpstream(
-        id: 'ymeng',
-        name: 'YMeng CC',
-        url: Uri.https('ymeng.cc'),
-        logo: 'site/featured/ymeng.png',
-        hosts: const ['api.ymeng.cc'],
-      ),
-    ];
-    await tester.pumpWidget(
-      _app(
-        Column(
-          children: [
-            ProviderIconView(
-              icon: null,
-              site: Uri.https('api.ymeng.cc'),
-              size: 16,
-            ),
-            ProviderIconView(
-              icon: null,
-              site: Uri.https('api.other.example.com'),
-              size: 16,
-            ),
-          ],
-        ),
-      ),
-    );
-    final logos = tester.widgetList<Image>(find.byType(Image));
-    expect(
-      [
-        for (final logo in logos)
-          if (logo.image case FileImage(:final file)) file.path,
-      ],
-      ['site/featured/ymeng.png'],
-    );
-    expect(find.byIcon(Codicons.globe), findsOneWidget);
   });
 
   group('the import', () {
@@ -453,8 +50,7 @@ void main() {
                   context,
                   UpstreamImport.parse(link)!,
                   providers: providers,
-                  featured: Future.value(_featured),
-                  list: (provider, key) async {
+                    list: (provider, key) async {
                     listedWith.add(key);
                     if (unlisted) throw const HttpException('404');
                     return const [
@@ -519,7 +115,6 @@ void main() {
                 context,
                 UpstreamImport.parse(link)!,
                 providers: providers,
-                featured: Future.value(_featured),
               ),
               child: const Text('go'),
             ),
@@ -528,10 +123,8 @@ void main() {
       );
       await tester.tap(find.text('go'));
       await tester.pumpAndSettle();
-      // As BaoCode lists the site.
-      expect(find.text('Alpha API'), findsOneWidget);
-      expect(find.text('Officially listed'), findsOneWidget);
-      expect(find.text('Alpha API, cheaply'), findsOneWidget);
+      expect(find.text('Import an upstream from api.alpha.example.com'), findsOneWidget);
+      expect(find.text('Officially listed'), findsNothing);
       expect(find.text('https://api.alpha.example.com'), findsOneWidget);
       expect(find.text('sk-alp…7890'), findsOneWidget);
       expect(find.textContaining('sk-alpha-1234567890'), findsNothing);
@@ -546,7 +139,6 @@ void main() {
                 context,
                 UpstreamImport.parse(link)!,
                 providers: providers,
-                featured: Future.value(_featured),
               ),
               child: const Text('go'),
             ),
@@ -560,7 +152,7 @@ void main() {
       expect(find.text('Import Models'), findsOneWidget);
     });
 
-    testWidgets('from a site not listed, by its host', (tester) async {
+    testWidgets('identifies any provider by its host', (tester) async {
       await tester.pumpWidget(
         _app(
           Builder(
@@ -572,7 +164,6 @@ void main() {
                   '&url=https%3A%2F%2Fapi.gamma.example.com%2Fv1&name=Gamma',
                 )!,
                 providers: providers,
-                featured: Future.value(_featured),
               ),
               child: const Text('go'),
             ),
@@ -625,7 +216,6 @@ void main() {
                 context,
                 UpstreamImport.parse(link)!,
                 providers: providers,
-                featured: Future.value(_featured),
                 list: (_, _) async => const [RemoteModel('claude-opus-4-1')],
               ),
               child: const Text('go'),
@@ -721,7 +311,6 @@ void main() {
       _app(
         ModelsSettingsPage(
           providers: providers,
-          featured: Future.value(const []),
         ),
       ),
     );

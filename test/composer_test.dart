@@ -644,7 +644,7 @@ void main() {
     expect(controller.shownText, '\uFFFC ');
   });
 
-  testWidgets('files put in the draft from outside (Open with BaoCode) go '
+  testWidgets('files put in the draft from outside (Open with Open-BaoCode) go '
       'in as if pasted: before the composer shows, and while it does', (
     tester,
   ) async {

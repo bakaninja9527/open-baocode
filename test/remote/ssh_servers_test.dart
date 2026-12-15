@@ -149,7 +149,7 @@ void main() {
           ),
           'j': const SshServer(hostName: 'j.example'),
         },
-        ssh: r'C:\Program Files\BaoCode\openssh\ssh.exe',
+        ssh: r'C:\Program Files\Open-BaoCode\openssh\ssh.exe',
         configFile: r'C:\Users\Me\AppData\Roaming\baocode%\state\ssh_config',
         windows: true,
       );
@@ -157,7 +157,7 @@ void main() {
       expect(
         config,
         contains(
-          r'ProxyCommand "C:\Program Files\BaoCode\openssh\ssh.exe" -F '
+          r'ProxyCommand "C:\Program Files\Open-BaoCode\openssh\ssh.exe" -F '
           r'"C:\Users\Me\AppData\Roaming\baocode%%\state\ssh_config" '
           '-W [%h]:%p ${sshServerAlias('j')}',
         ),

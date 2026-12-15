@@ -576,7 +576,7 @@ void main() {
       );
     });
 
-    test("baocode.dev's Codex version, none where it has none", () {
+    test("example.test's Codex version, none where it has none", () {
       expect(parseCodexVersion('{"clientVersion": " 0.170.0 "}'), '0.170.0');
       expect(parseCodexVersion('{"clientVersion": ""}'), isNull);
       expect(parseCodexVersion('{"clientVersion": 170}'), isNull);
@@ -893,7 +893,7 @@ void main() {
       expect(asked.headers['chatgpt-account-id'], 'ws-a');
       expect(asked.query['client_version'], codexClientVersion);
 
-      // A version baocode.dev says now: asked as that Codex CLI.
+      // Use the compatibility version selected by the feed.
       codexFeed = (url) async {
         expect(url, codexVersionFeed);
         return '{"clientVersion": "0.170.0"}';

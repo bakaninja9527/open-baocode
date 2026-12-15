@@ -3313,7 +3313,7 @@ abstract class AppLocalizations {
   /// No description provided for @aboutDescription.
   ///
   /// In en, this message translates to:
-  /// **'Agents run Claude Code as a local process; what they do — messages, tools, diffs and panels — is shown here.'**
+  /// **'Work with local coding agents, review changes and manage projects in one workspace.'**
   String get aboutDescription;
 
   /// The title of an agent before its first message names it.
@@ -11267,30 +11267,6 @@ abstract class AppLocalizations {
   /// **'Drag to reorder'**
   String get modelsDragToReorder;
 
-  /// No description provided for @modelsFeaturedWhy.
-  ///
-  /// In en, this message translates to:
-  /// **'Why am I seeing this?'**
-  String get modelsFeaturedWhy;
-
-  /// No description provided for @modelsFeaturedNote.
-  ///
-  /// In en, this message translates to:
-  /// **'These sites are officially listed by Open-BaoCode'**
-  String get modelsFeaturedNote;
-
-  /// No description provided for @modelsFeaturedNoteHow.
-  ///
-  /// In en, this message translates to:
-  /// **'Add the one-click import to be listed too, for free'**
-  String get modelsFeaturedNoteHow;
-
-  /// No description provided for @modelsFeaturedNoteLink.
-  ///
-  /// In en, this message translates to:
-  /// **'List My Site Too'**
-  String get modelsFeaturedNoteLink;
-
   /// No description provided for @modelsImportTitle.
   ///
   /// In en, this message translates to:
@@ -11314,12 +11290,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Key'**
   String get modelsImportKeyLabel;
-
-  /// No description provided for @modelsImportListedBadge.
-  ///
-  /// In en, this message translates to:
-  /// **'Officially listed'**
-  String get modelsImportListedBadge;
 
   /// No description provided for @modelsImportNoKey.
   ///
@@ -14441,36 +14411,6 @@ abstract class AppLocalizations {
   /// **'Show Setup Guide'**
   String get cmdShowSetupGuide;
 
-  /// No description provided for @cmdStarOnGitHub.
-  ///
-  /// In en, this message translates to:
-  /// **'Star Open-BaoCode on GitHub'**
-  String get cmdStarOnGitHub;
-
-  /// No description provided for @starPromptMessage.
-  ///
-  /// In en, this message translates to:
-  /// **'Enjoying Open-BaoCode?'**
-  String get starPromptMessage;
-
-  /// No description provided for @starPromptDetail.
-  ///
-  /// In en, this message translates to:
-  /// **'Open-BaoCode is free and open source. If it helps you, a star on GitHub helps other people find it.'**
-  String get starPromptDetail;
-
-  /// No description provided for @starPromptStar.
-  ///
-  /// In en, this message translates to:
-  /// **'Star on GitHub'**
-  String get starPromptStar;
-
-  /// No description provided for @starPromptLater.
-  ///
-  /// In en, this message translates to:
-  /// **'Maybe Later'**
-  String get starPromptLater;
-
   /// No description provided for @cmdResetFeatureTips.
   ///
   /// In en, this message translates to:
@@ -15560,7 +15500,7 @@ abstract class AppLocalizations {
   /// No description provided for @mobileSettingsDescription.
   ///
   /// In en, this message translates to:
-  /// **'Follow and drive this computer\'s agents from Open-BaoCode on your phone: directly on the same network, across the internet through a hole punched in the routers between them, or through Open-BaoCode\'s relay when neither works. What goes between them is end-to-end encrypted; a relay cannot read it.'**
+  /// **'Pair a compatible phone client for direct access. You may also specify your own relays.'**
   String get mobileSettingsDescription;
 
   /// No description provided for @mobileAllow.
@@ -15620,7 +15560,7 @@ abstract class AppLocalizations {
   /// No description provided for @mobilePairDescription.
   ///
   /// In en, this message translates to:
-  /// **'Scan the code with Open-BaoCode on the phone (Me → Paired computers → Pair a computer), or pick this computer under Nearby Computers there.'**
+  /// **'Scan the pairing code in a compatible client, or select this computer on the same network.'**
   String get mobilePairDescription;
 
   /// No description provided for @mobilePairShow.
@@ -15652,18 +15592,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Click to copy the link, to paste on the phone'**
   String get mobilePairQrHint;
-
-  /// No description provided for @mobileGetApp.
-  ///
-  /// In en, this message translates to:
-  /// **'Get the Phone App'**
-  String get mobileGetApp;
-
-  /// No description provided for @mobileGetAppDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'Scan with the phone\'s camera: the same downloads as on GitHub Releases.'**
-  String get mobileGetAppDescription;
 
   /// No description provided for @mobileGetAndroidDetail.
   ///
@@ -15848,7 +15776,7 @@ abstract class AppLocalizations {
   /// No description provided for @mobileRelayCustomDescription.
   ///
   /// In en, this message translates to:
-  /// **'The address of a relay you run yourself (baocode-relay).'**
+  /// **'Address of a compatible relay that you trust.'**
   String get mobileRelayCustomDescription;
 
   /// No description provided for @mobileRelayInUse.
@@ -15881,12 +15809,6 @@ abstract class AppLocalizations {
   /// **'Add Relay'**
   String get mobileRelayAdd;
 
-  /// No description provided for @mobileRelayAddPick.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose…'**
-  String get mobileRelayAddPick;
-
   /// No description provided for @mobileRelayMode.
   ///
   /// In en, this message translates to:
@@ -15902,7 +15824,7 @@ abstract class AppLocalizations {
   /// No description provided for @mobileRelayModeAutoDescription.
   ///
   /// In en, this message translates to:
-  /// **'Open-BaoCode\'s relays, the nearest that answers.'**
+  /// **'Use the nearest of your configured relays, or connect directly if the list is empty.'**
   String get mobileRelayModeAutoDescription;
 
   /// No description provided for @mobileRelayModePinned.
@@ -15914,7 +15836,7 @@ abstract class AppLocalizations {
   /// No description provided for @mobileRelayModePinnedDescription.
   ///
   /// In en, this message translates to:
-  /// **'The relays you list, in order: the next when one cannot be reached, and back to an earlier one once it can. Open-BaoCode\'s, or custom addresses.'**
+  /// **'Try your relays in order. With an empty list only direct connections are available.'**
   String get mobileRelayModePinnedDescription;
 
   /// No description provided for @mobileRelayModeDirect.
@@ -18909,348 +18831,6 @@ abstract class AppLocalizations {
   /// **'WSL could not start this distribution: check that WSL is installed and that the distribution is listed by wsl --list.'**
   String get remoteFailWsl;
 
-  /// No description provided for @channelSetupTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Welcome to Open-BaoCode'**
-  String get channelSetupTitle;
-
-  /// No description provided for @channelSetupLead.
-  ///
-  /// In en, this message translates to:
-  /// **'Finish your first-time setup on GitHub Releases. It takes about 10 seconds.'**
-  String get channelSetupLead;
-
-  /// No description provided for @channelSetupStepTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Finish setup in your browser'**
-  String get channelSetupStepTitle;
-
-  /// No description provided for @channelSetupStep.
-  ///
-  /// In en, this message translates to:
-  /// **'Open-BaoCode opens GitHub Releases in your browser. Once the page says it\'s done, Open-BaoCode continues on its own.'**
-  String get channelSetupStep;
-
-  /// No description provided for @channelSetupWaitingTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Waiting for your browser…'**
-  String get channelSetupWaitingTitle;
-
-  /// No description provided for @channelSetupWaiting.
-  ///
-  /// In en, this message translates to:
-  /// **'Once the page says it\'s done, Open-BaoCode continues on its own. Closed the page by mistake? Open it again.'**
-  String get channelSetupWaiting;
-
-  /// No description provided for @channelSetupOpenFailedTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Your browser didn\'t open'**
-  String get channelSetupOpenFailedTitle;
-
-  /// No description provided for @channelSetupOpenFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Copy this address and open it in your browser. Once the page says it\'s done, Open-BaoCode continues on its own.'**
-  String get channelSetupOpenFailed;
-
-  /// No description provided for @channelSetupAddressCopied.
-  ///
-  /// In en, this message translates to:
-  /// **'Copied'**
-  String get channelSetupAddressCopied;
-
-  /// No description provided for @channelSetupOffline.
-  ///
-  /// In en, this message translates to:
-  /// **'Can\'t reach GitHub Releases. You need to be online to finish setup.'**
-  String get channelSetupOffline;
-
-  /// No description provided for @channelSetupRetry.
-  ///
-  /// In en, this message translates to:
-  /// **'Retry'**
-  String get channelSetupRetry;
-
-  /// No description provided for @channelSetupDoneTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Setup complete'**
-  String get channelSetupDoneTitle;
-
-  /// No description provided for @channelSetupOpen.
-  ///
-  /// In en, this message translates to:
-  /// **'Finish Setup in Browser'**
-  String get channelSetupOpen;
-
-  /// No description provided for @channelSetupOpenAgain.
-  ///
-  /// In en, this message translates to:
-  /// **'Open the Page Again'**
-  String get channelSetupOpenAgain;
-
-  /// No description provided for @channelSetupNoResponse.
-  ///
-  /// In en, this message translates to:
-  /// **'Browser not responding?'**
-  String get channelSetupNoResponse;
-
-  /// No description provided for @channelSetupPasteLead.
-  ///
-  /// In en, this message translates to:
-  /// **'If the page shows a link, copy it and paste it here:'**
-  String get channelSetupPasteLead;
-
-  /// No description provided for @channelSetupPasteConfirm.
-  ///
-  /// In en, this message translates to:
-  /// **'OK'**
-  String get channelSetupPasteConfirm;
-
-  /// No description provided for @channelSetupLinkInvalid.
-  ///
-  /// In en, this message translates to:
-  /// **'That isn\'t the link from the page. Copy the whole link shown there.'**
-  String get channelSetupLinkInvalid;
-
-  /// No description provided for @channelSetupLinkOther.
-  ///
-  /// In en, this message translates to:
-  /// **'That link is for another Open-BaoCode install. Use the page this Open-BaoCode opened.'**
-  String get channelSetupLinkOther;
-
-  /// No description provided for @channelSetupTrouble.
-  ///
-  /// In en, this message translates to:
-  /// **'Having trouble?'**
-  String get channelSetupTrouble;
-
-  /// No description provided for @channelSetupOnceTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Only once'**
-  String get channelSetupOnceTitle;
-
-  /// No description provided for @channelSetupOnce.
-  ///
-  /// In en, this message translates to:
-  /// **'Once it\'s done, this won\'t show again, not even after an update.'**
-  String get channelSetupOnce;
-
-  /// No description provided for @channelSetupPrivateTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Nothing personal'**
-  String get channelSetupPrivateTitle;
-
-  /// No description provided for @channelSetupPrivate.
-  ///
-  /// In en, this message translates to:
-  /// **'The page only tells Open-BaoCode where you heard of it, like a video or a website.'**
-  String get channelSetupPrivate;
-
-  /// No description provided for @channelSetupFindingTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Getting your channel ready…'**
-  String get channelSetupFindingTitle;
-
-  /// No description provided for @channelSetupFinding.
-  ///
-  /// In en, this message translates to:
-  /// **'Just a moment.'**
-  String get channelSetupFinding;
-
-  /// No description provided for @channelSetupSiteOfflineTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Can\'t reach GitHub Releases'**
-  String get channelSetupSiteOfflineTitle;
-
-  /// No description provided for @channelSetupSiteOffline.
-  ///
-  /// In en, this message translates to:
-  /// **'Open-BaoCode needs to be online to read your channel. Check your connection and retry.'**
-  String get channelSetupSiteOffline;
-
-  /// No description provided for @channelSetupUnavailableTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'This channel isn\'t available'**
-  String get channelSetupUnavailableTitle;
-
-  /// No description provided for @channelSetupUnavailable.
-  ///
-  /// In en, this message translates to:
-  /// **'The channel this installer came from doesn\'t have accounts set up yet. If you downloaded it through another channel, confirm where you came from in your browser; otherwise contact whoever gave you the installer, or download the standard edition from GitHub Releases.'**
-  String get channelSetupUnavailable;
-
-  /// No description provided for @channelSetupConfirmAgain.
-  ///
-  /// In en, this message translates to:
-  /// **'Confirm in Browser'**
-  String get channelSetupConfirmAgain;
-
-  /// A channel's welcome's title when its channels.json entry has none, by its name.
-  ///
-  /// In en, this message translates to:
-  /// **'Welcome to {channel}'**
-  String channelWelcomeTitle(String channel);
-
-  /// A channel's welcome's text when its entry has none.
-  ///
-  /// In en, this message translates to:
-  /// **'Sign in to your {channel} account to get started.'**
-  String channelWelcomeText(String channel);
-
-  /// No description provided for @channelWelcomeSignIn.
-  ///
-  /// In en, this message translates to:
-  /// **'Sign In'**
-  String get channelWelcomeSignIn;
-
-  /// No description provided for @channelWelcomeSigningIn.
-  ///
-  /// In en, this message translates to:
-  /// **'Sign in in the window that opened…'**
-  String get channelWelcomeSigningIn;
-
-  /// No description provided for @channelWelcomePreparing.
-  ///
-  /// In en, this message translates to:
-  /// **'Getting ready…'**
-  String get channelWelcomePreparing;
-
-  /// Signing in to the channel's account site failed; the site's or the network's error.
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t finish signing in: {error}'**
-  String channelWelcomeFailed(String error);
-
-  /// No description provided for @channelAccountTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Account'**
-  String get channelAccountTitle;
-
-  /// No description provided for @channelAccountBalance.
-  ///
-  /// In en, this message translates to:
-  /// **'Balance'**
-  String get channelAccountBalance;
-
-  /// No description provided for @channelAccountRefresh.
-  ///
-  /// In en, this message translates to:
-  /// **'Refresh'**
-  String get channelAccountRefresh;
-
-  /// No description provided for @channelAccountSignOut.
-  ///
-  /// In en, this message translates to:
-  /// **'Sign Out'**
-  String get channelAccountSignOut;
-
-  /// No description provided for @channelAccountSignOutTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Sign out?'**
-  String get channelAccountSignOutTitle;
-
-  /// No description provided for @channelAccountSignOutDetail.
-  ///
-  /// In en, this message translates to:
-  /// **'You\'ll need to sign in to {channel} again to keep using Open-BaoCode.'**
-  String channelAccountSignOutDetail(String channel);
-
-  /// No description provided for @channelAccountOpenSite.
-  ///
-  /// In en, this message translates to:
-  /// **'Open Website'**
-  String get channelAccountOpenSite;
-
-  /// No description provided for @channelAccountDefaultModel.
-  ///
-  /// In en, this message translates to:
-  /// **'Default model for new chats'**
-  String get channelAccountDefaultModel;
-
-  /// No description provided for @channelAccountNoModels.
-  ///
-  /// In en, this message translates to:
-  /// **'The key in use doesn\'t reach any models.'**
-  String get channelAccountNoModels;
-
-  /// No description provided for @channelAccountKeys.
-  ///
-  /// In en, this message translates to:
-  /// **'My API Keys'**
-  String get channelAccountKeys;
-
-  /// No description provided for @channelAccountCreateKey.
-  ///
-  /// In en, this message translates to:
-  /// **'Create Key'**
-  String get channelAccountCreateKey;
-
-  /// No description provided for @channelAccountKeyName.
-  ///
-  /// In en, this message translates to:
-  /// **'Name'**
-  String get channelAccountKeyName;
-
-  /// No description provided for @channelAccountKeyGroup.
-  ///
-  /// In en, this message translates to:
-  /// **'Group'**
-  String get channelAccountKeyGroup;
-
-  /// No description provided for @channelAccountUseKey.
-  ///
-  /// In en, this message translates to:
-  /// **'Use This Key'**
-  String get channelAccountUseKey;
-
-  /// No description provided for @channelAccountInUse.
-  ///
-  /// In en, this message translates to:
-  /// **'In Use'**
-  String get channelAccountInUse;
-
-  /// No description provided for @channelAccountNoKeys.
-  ///
-  /// In en, this message translates to:
-  /// **'No API keys yet.'**
-  String get channelAccountNoKeys;
-
-  /// No description provided for @channelAccountSignedOut.
-  ///
-  /// In en, this message translates to:
-  /// **'You\'re not signed in.'**
-  String get channelAccountSignedOut;
-
-  /// No description provided for @channelAccountUnavailable.
-  ///
-  /// In en, this message translates to:
-  /// **'This channel isn\'t available. Contact whoever gave you the installer.'**
-  String get channelAccountUnavailable;
-
-  /// No description provided for @channelAccountFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Something went wrong: {error}'**
-  String channelAccountFailed(String error);
-
-  /// The channel's account site's firewall (e.g. Cloudflare) refused the app's requests; not a sign-out.
-  ///
-  /// In en, this message translates to:
-  /// **'{site} refused this computer\'s connection ({request}); its firewall may be blocking the IP of your network or proxy. Try another network, or reach {site} without the proxy.'**
-  String channelAccountBlocked(String site, String request);
-
   /// No description provided for @settingsSectionAbout.
   ///
   /// In en, this message translates to:
@@ -19260,7 +18840,7 @@ abstract class AppLocalizations {
   /// No description provided for @aboutTagline.
   ///
   /// In en, this message translates to:
-  /// **'Independent community fork of BaoCode. Issues and pull requests welcome.'**
+  /// **'An open-source coding assistant and desktop IDE.'**
   String get aboutTagline;
 
   /// No description provided for @aboutVersion.
@@ -19268,18 +18848,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Version {version} ({build})'**
   String aboutVersion(String version, int build);
-
-  /// No description provided for @aboutRepository.
-  ///
-  /// In en, this message translates to:
-  /// **'{repository} · free and open source, under the GPL-3.0'**
-  String aboutRepository(String repository);
-
-  /// No description provided for @aboutWebsite.
-  ///
-  /// In en, this message translates to:
-  /// **'Website'**
-  String get aboutWebsite;
 
   /// No description provided for @aboutChangelog.
   ///
@@ -24441,12 +24009,6 @@ abstract class AppLocalizations {
   /// **'Command Line'**
   String get generalSettingsCommandLine;
 
-  /// No description provided for @baoBashRecommended.
-  ///
-  /// In en, this message translates to:
-  /// **'Open-BaoCode Bash (recommended)'**
-  String get baoBashRecommended;
-
   /// No description provided for @baoBashDescription.
   ///
   /// In en, this message translates to:
@@ -24506,36 +24068,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not install it: {error}'**
   String baoBashFailed(String error);
-
-  /// No description provided for @baoBashNoticeTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'On Windows, Open-BaoCode Bash is recommended'**
-  String get baoBashNoticeTitle;
-
-  /// No description provided for @baoBashNoticeBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Agents run commands more reliably with it. It brings bash with rg, grep, sed, awk, find, jq, tar and some 80 other common commands, no Git for Windows needed; it takes C:\\ and /c/ paths alike, so commands no longer fail on the differences between cmd and PowerShell.'**
-  String get baoBashNoticeBody;
-
-  /// No description provided for @baoBashNoticeLater.
-  ///
-  /// In en, this message translates to:
-  /// **'Not Now'**
-  String get baoBashNoticeLater;
-
-  /// No description provided for @baoBashSource.
-  ///
-  /// In en, this message translates to:
-  /// **'Open source:'**
-  String get baoBashSource;
-
-  /// No description provided for @baoBashHintInstall.
-  ///
-  /// In en, this message translates to:
-  /// **'Install and Use'**
-  String get baoBashHintInstall;
 
   /// No description provided for @commandLineShell.
   ///
@@ -25406,6 +24938,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Wait for this turn and its background tasks to finish before switching.'**
   String get engineBusy;
+
+  /// No description provided for @aboutLicense.
+  ///
+  /// In en, this message translates to:
+  /// **'License and notices'**
+  String get aboutLicense;
+
+  /// No description provided for @aboutComponents.
+  ///
+  /// In en, this message translates to:
+  /// **'Component licenses'**
+  String get aboutComponents;
+
+  /// No description provided for @bundledBash.
+  ///
+  /// In en, this message translates to:
+  /// **'Open-BaoCode Bash'**
+  String get bundledBash;
 }
 
 class _AppLocalizationsDelegate
