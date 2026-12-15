@@ -855,7 +855,16 @@ class DebugSession extends ChangeNotifier implements DebugTreeElement {
     );
 
     _rawListeners.add(
-      raw.onDidStop.listen((event) => unawaited(_handleStop(RawStoppedDetails.fromJson(event.obj('body') ?? const {})))),
+      raw.onDidStop.listen((event) {
+        final stop = RawStoppedDetails.fromJson(event.obj('body') ?? const {});
+        // Only apply fresh hits. _handleStop also runs for a stack refresh,
+        // which must not override a later breakpoint/changed notification.
+        final hits = stop.hitBreakpointIds;
+        if (hits != null && (stop.reason == 'breakpoint' || stop.reason == 'function breakpoint')) {
+          _model.confirmBreakpointHits(getId(), capabilities, hits);
+        }
+        unawaited(_handleStop(stop));
+      }),
     );
 
     _rawListeners.add(
