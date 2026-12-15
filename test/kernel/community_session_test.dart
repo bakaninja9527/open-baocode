@@ -99,4 +99,56 @@ void main() {
       ]);
     },
   );
+
+  test('unexpected CLI cancellation preserves the pending message', () async {
+    final cli = FakeCli();
+    final (:kernel, :transcript, events: _) = claude(cli);
+    addTearDown(kernel.dispose);
+    kernel
+      ..send(const KernelTurn(id: 'one', text: 'active'))
+      ..send(const KernelTurn(id: 'two', text: 'next'));
+    await pumpEventQueue();
+    cli.push({
+      'type': 'command_lifecycle',
+      'state': 'cancelled',
+      'command_uuid': 'two',
+    });
+    await pumpEventQueue();
+    expect(transcript.queued.single.$2.retryOnly, isTrue);
+    expect(transcript.queued.single.$2.text, 'next');
+    expect(await kernel.cancelQueued('two'), isTrue);
+    await pumpEventQueue();
+    expect(transcript.queued, isEmpty);
+  });
+
+  testWidgets('only an idle process expires and refocusing renews its lease', (
+    tester,
+  ) async {
+    final cli = _Process();
+    final kernel = claude(cli).kernel;
+    addTearDown(kernel.dispose);
+    kernel.prepare();
+    await tester.pump();
+    await tester.pump(const Duration(minutes: 29));
+    expect(cli.closed, isFalse);
+    kernel.prepare();
+    await tester.pump(const Duration(minutes: 29));
+    expect(cli.closed, isFalse);
+    await tester.pump(const Duration(minutes: 1));
+    expect(cli.closed, isTrue);
+  });
+
+  testWidgets('an active process never expires on the idle timer', (
+    tester,
+  ) async {
+    final cli = _Process();
+    final kernel = claude(cli).kernel;
+    addTearDown(kernel.dispose);
+    kernel.prepare();
+    await tester.pump();
+    kernel.send(const KernelTurn(id: 'long', text: 'running'));
+    await tester.pump();
+    await tester.pump(const Duration(minutes: 61));
+    expect(cli.closed, isFalse);
+  });
 }

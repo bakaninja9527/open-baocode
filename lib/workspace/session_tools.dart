@@ -333,7 +333,10 @@ abstract final class SessionTools {
             if (_waitsFor(session) case final asked?)
               '$asked Only the user can answer it.',
             for (final (_, message) in session.queued)
-              'Queued: ${message.text.trim()}',
+              if (message.retryOnly)
+                'Not delivered or interrupted (manual retry): ${message.text.trim()}'
+              else
+                'Queued: ${message.text.trim()}',
             ...lines.reversed,
           ].join('\n');
         },
@@ -608,7 +611,7 @@ abstract final class SessionTools {
           // Stopped by the one who would be told of it.
           if (call.sessionId case final by?) _reports?.unfollow(by, thread);
           thread.session.stop();
-          return thread.session.queued.isEmpty
+          return thread.session.queued.every((q) => q.$2.retryOnly)
               ? 'Stopped.'
               : 'Stopped: it takes up what waits in its queue next.';
         },
@@ -862,11 +865,26 @@ abstract final class SessionTools {
     return switch (thread.status) {
       ThreadStatus.needsInput => _State.waiting,
       ThreadStatus.running => _State.running,
-      // Taken up next.
-      _ when thread.session.queued.isNotEmpty => _State.running,
+      // A parked message cannot wake its session. Do not keep session_wait
+      // or the coordinating agent waiting on work that will not start.
       _ when BotTools.statusOf(thread) == 'failed' => _State.failed,
+      _ when thread.session.queued.any((q) => !q.$2.retryOnly) =>
+        _State.running,
+      _ when thread.session.queued.isNotEmpty => _State.failed,
       _ => _State.done,
     };
+  }
+
+  static String _delivery(ChatSession session) {
+    final waiting = session.queued;
+    if (waiting.isEmpty) return '';
+    final parked = waiting.where((q) => q.$2.retryOnly).length;
+    return [
+      if (parked > 0)
+        ' $parked message(s) undelivered or interrupted. Manual retry required.',
+      if (waiting.length > parked)
+        ' Delivery unconfirmed for ${waiting.length - parked} queued message(s). Check session_read before resending.',
+    ].join();
   }
 
   static bool _working(_State state) =>
@@ -887,7 +905,7 @@ abstract final class SessionTools {
             'can answer it: tell them.',
       _State.failed =>
         '$name stopped on an error: ${_error(session) ?? 'unknown'}.'
-            '${reply()}',
+            '${_delivery(session)}${reply()}',
       _State.done => '$name is done.${reply()}',
     };
   }
@@ -915,7 +933,7 @@ abstract final class SessionTools {
         text: [_error(session) ?? 'Error', ?reply].join('\n\n'),
         note:
             '$name stopped on an error: the message has it, and what it said '
-            'before.',
+            'before.${_delivery(session)}',
       ),
       _ => (
         text: reply ?? '…',

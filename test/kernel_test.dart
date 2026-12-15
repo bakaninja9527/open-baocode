@@ -20,6 +20,8 @@ import 'package:baocode/models/model_providers.dart' show ModelProviders;
 import 'package:baocode/chat/widgets/tool_call_row.dart';
 import 'package:baocode/chat/chat_session.dart';
 import 'package:baocode/kernel/agent_kernel.dart';
+import 'package:baocode/kernel/antigravity/agy_runtime.dart'
+    show AgyQuota, AgyRuntime;
 import 'package:baocode/kernel/claude_code/claude_code_kernel.dart';
 import 'package:baocode/kernel/claude_code/claude_code_transport.dart';
 import 'package:baocode/kernel/claude_code/claude_code_translator.dart';
@@ -286,6 +288,16 @@ List<String> shown(Transcript transcript) => [
       LiveStatusItem(:final label) => 'status: $label',
     },
 ].where((line) => line.isNotEmpty).toList();
+
+class _NoQuota extends Fake implements AgyRuntime {
+  @override
+  AgyQuota? get cachedQuota => null;
+  @override
+  String? get signedInAccount => null;
+  @override
+  Future<AgyQuota> quota({bool refresh = false}) async =>
+      AgyQuota(groups: const [], fetchedAt: DateTime.now());
+}
 
 void main() {
   test("BaoCode's own core for Antigravity's: the session's model, or one "
@@ -5149,6 +5161,44 @@ void main() {
       kernel.dispose();
     });
 
+    test('late pre-compact counts cannot overwrite the new context', () async {
+      Map<String, Object?> count(int value) => {
+        'totalTokens': value,
+        'maxTokens': 200000,
+        'categories': [
+          {'name': 'Messages', 'tokens': value},
+        ],
+      };
+      final answers = {'get_context_usage': count(140000)};
+      final cli = _DelayedContextCli(answers: answers);
+      final (:kernel, :transcript, events: _) = claude(cli);
+      addTearDown(kernel.dispose);
+      kernel.send(const KernelTurn(id: 'u', text: 'long work'));
+      await pumpEventQueue();
+      expect(transcript.usage!.used, 140000);
+      cli.delayed = true;
+      cli.push({'type': 'result', 'subtype': 'success'});
+      await pumpEventQueue();
+      expect(cli._pending, isNotEmpty);
+      cli.delayed = false;
+      answers['get_context_usage'] = count(38000);
+      cli.push({
+        'type': 'system',
+        'subtype': 'compact_boundary',
+        'compact_metadata': {
+          'trigger': 'auto',
+          'pre_tokens': 140000,
+          'post_tokens': 37000,
+        },
+      });
+      await pumpEventQueue();
+      expect(transcript.usage!.used, 38000);
+      answers['get_context_usage'] = count(140000);
+      cli.answerContexts();
+      await pumpEventQueue();
+      expect(transcript.usage!.used, 38000);
+    });
+
     Future<void> checkContextSequence({
       required int provisional,
       required Map<String, Object?> finalUsage,
@@ -6272,55 +6322,55 @@ void main() {
         },
       );
 
-      test(
-        'on Antigravity ACP, no quota is fetched and Claude limits are hidden',
-        () async {
-          final cli = FakeCli(answers: {'get_usage': usage});
-          final claudeSession = claude(cli);
-          await claudeSession.kernel.refreshUsage();
-          await pumpEventQueue();
-          expect(claudeSession.kernel.accountLimits, isNotEmpty);
+      test('on Antigravity ACP, an empty quota stays unavailable without Claude limits', () async {
+        final previous = AgyRuntime.local;
+        AgyRuntime.local = _NoQuota();
+        addTearDown(() => AgyRuntime.local = previous);
+        final cli = FakeCli(answers: {'get_usage': usage});
+        final claudeSession = claude(cli);
+        await claudeSession.kernel.refreshUsage();
+        await pumpEventQueue();
+        expect(claudeSession.kernel.accountLimits, isNotEmpty);
 
-          final providers = ModelProviders.memory(
-            providers: [
-              ModelProvider.fromJson({
-                'id': 'agy',
-                'name': 'Antigravity',
-                'protocol': 'antigravity-cli',
-                'models': [
-                  {'id': 'gemini-3-pro'},
-                ],
-              })!,
-            ],
-          );
-          final launches = <ClaudeLaunch>[];
-          final agyKernel = ClaudeCodeKernel(
-            MockKernels.claudeCode,
-            const KernelContext(
-              cwd: '/p',
-              settings: {'model': '@agy/gemini-3-pro'},
-            ),
-            providers: providers,
-            start: (launch) async {
-              launches.add(launch);
-              return FakeCli();
-            },
-          );
-          final transcript = Transcript();
-          agyKernel.events.listen(transcript.apply);
+        final providers = ModelProviders.memory(
+          providers: [
+            ModelProvider.fromJson({
+              'id': 'agy',
+              'name': 'Antigravity',
+              'protocol': 'antigravity-cli',
+              'models': [
+                {'id': 'gemini-3-pro'},
+              ],
+            })!,
+          ],
+        );
+        final launches = <ClaudeLaunch>[];
+        final agyKernel = ClaudeCodeKernel(
+          MockKernels.claudeCode,
+          const KernelContext(
+            cwd: '/p',
+            settings: {'model': '@agy/gemini-3-pro'},
+          ),
+          providers: providers,
+          start: (launch) async {
+            launches.add(launch);
+            return FakeCli();
+          },
+        );
+        final transcript = Transcript();
+        agyKernel.events.listen(transcript.apply);
 
-          expect(agyKernel.accountLimits, isEmpty);
-          await agyKernel.refreshUsage();
-          await pumpEventQueue();
-          expect(launches, isEmpty);
-          expect(agyKernel.accountLimits, isEmpty);
-          expect(transcript.stats!.limits, isEmpty);
-          expect(transcript.stats!.limitsState, LimitsState.idle);
+        expect(agyKernel.accountLimits, isEmpty);
+        await agyKernel.refreshUsage();
+        await pumpEventQueue();
+        expect(launches, isEmpty);
+        expect(agyKernel.accountLimits, isEmpty);
+        expect(transcript.stats!.limits, isEmpty);
+        expect(transcript.stats!.limitsState, LimitsState.unavailable);
 
-          agyKernel.dispose();
-          claudeSession.kernel.dispose();
-        },
-      );
+        agyKernel.dispose();
+        claudeSession.kernel.dispose();
+      });
 
       test('on Antigravity ACP, live context_usage updates during a turn and supersedes stale totals', () async {
         final providers = ModelProviders.memory(
@@ -7990,8 +8040,9 @@ void main() {
           ClaudeLaunch(cwd: '/p', attribution: attribution);
       expect(flagSettings(launch(CommitAttribution.baocode)), {
         'attribution': {
-          'commit': 'Co-Authored-By: BaoCode <noreply@baocode.dev>',
-          'pr': '🤖 Generated with [BaoCode](https://baocode.dev)',
+          'commit':
+              'Co-Authored-By: Open-BaoCode <noreply@users.noreply.github.com>',
+          'pr': '🤖 Generated with [Open-BaoCode](https://github.com/bakaninja9527/open-baocode)',
         },
       });
       expect(flagSettings(launch(CommitAttribution.none)), {

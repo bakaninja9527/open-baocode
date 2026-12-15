@@ -388,6 +388,10 @@ class ClaudeCodeKernel
   // Keep these separate from _queued: a later message, provider switch or
   // backend restart must never silently re-enqueue a failed operation.
   final Map<String, KernelTurn> _retry = {};
+  // Distinguish cancellation requested by edit/remove/reorder from the
+  // transport dropping a message without the user's consent.
+  final Set<String> _withdrawing = {};
+  final Set<String> _reclaiming = {};
 
   void _park(String id, {bool interrupted = false}) {
     final turn = _sent[id];
@@ -1156,11 +1160,20 @@ class ClaudeCodeKernel
 
   /// Runs [write] once ready and after the writes before it; a failure to
   /// start ends the turn.
-  void _whenReady(void Function(ClaudeCodeTransport transport) write) {
+  void _whenReady(
+    void Function(ClaudeCodeTransport transport) write, {
+    String? turnId,
+  }) {
+    // A previous startup can fail while this write waits. A parked or
+    // withdrawn message must neither restart the CLI nor be written later.
+    bool pending() =>
+        turnId == null || _turn == turnId || _queued.contains(turnId);
     _writes = _writes
-        .then((_) => _ensureStarted())
+        .then((_) async {
+          if (pending()) await _ensureStarted();
+        })
         .then((_) {
-          if (_transport case final transport?) write(transport);
+          if (_transport case final transport? when pending()) write(transport);
         })
         .catchError((Object error) {
           if (_turn case final turn?) {
@@ -1176,8 +1189,8 @@ class ClaudeCodeKernel
                 NoticeItem(NoticeKind.error, _health.message ?? '$error'),
               ),
             );
-            _endTurn(interrupted: true);
             if (_transport == null) _parkQueue();
+            _endTurn(interrupted: true);
           }
         });
   }
@@ -1212,6 +1225,7 @@ class ClaudeCodeKernel
 
   @override
   void restart() {
+    _parkQueue();
     _teardown();
     _setHealth(KernelHealth.idle);
     prepare();
@@ -1421,10 +1435,6 @@ class ClaudeCodeKernel
     final askEnded = _inAsk && !ask;
     _inAsk = ask;
     _whenReady((transport) {
-      if (_retry.containsKey(turn.id) ||
-          (_turn != turn.id && !_queued.contains(turn.id))) {
-        return;
-      }
       // Queued to go now, with tasks in the background: the CLI's interrupt
       // ends those too, so the CLI stops the turn for it itself, once the
       // call under way is done.
@@ -1478,7 +1488,7 @@ class ClaudeCodeKernel
       // Queued behind the turn running: stopped once it is sent, so it is
       // taken up next, as when the user stops the turn.
       if (turn.now && _queued.contains(turn.id) && !spareBackground) cancel();
-    });
+    }, turnId: turn.id);
   }
 
   /// [turn] as it shows once sent, until the CLI reads it back: a message
@@ -1655,20 +1665,40 @@ class ClaudeCodeKernel
       emit(ItemRemoved(nextSeq, turnId));
       return true;
     }
-    if (!_running) return false;
-    try {
-      final response = await _control!.request('cancel_async_message', {
-        'message_uuid': turnId,
-      });
-      if (response['cancelled'] != true) return false;
-    } on Object {
+    return _withdraw(turnId, forRetry: false);
+  }
+
+  Future<bool> _withdraw(String id, {required bool forRetry}) async {
+    if (!_running || _withdrawing.contains(id) || _reclaiming.contains(id)) {
       return false;
     }
-    // The CLI tells of it as cancelled before it answers: then already
-    // taken out (see _lifecycle).
-    if (_queued.remove(turnId)) emit(ItemRemoved(nextSeq, turnId));
+    final operation = forRetry ? _reclaiming : _withdrawing;
+    operation.add(id);
+    try {
+      final response = await _control!.request('cancel_async_message', {
+        'message_uuid': id,
+      });
+      if (response['cancelled'] != true) return false;
+      // A command_lifecycle event often preceded this answer. Apply once.
+      _cancelled(id);
+      return true;
+    } on Object {
+      return false;
+    } finally {
+      operation.remove(id);
+      _trackIdle();
+    }
+  }
+
+  void _cancelled(String id) {
+    if (!_queued.remove(id)) return;
+    _held.remove(id);
+    if (_withdrawing.contains(id)) {
+      emit(ItemRemoved(nextSeq, id));
+    } else {
+      _park(id);
+    }
     _release();
-    return true;
   }
 
   @override
@@ -2792,8 +2822,7 @@ class ClaudeCodeKernel
         }
         _release();
       case 'cancelled':
-        if (_queued.remove(id)) emit(ItemRemoved(nextSeq, id));
-        _release();
+        _cancelled(id);
     }
   }
 
@@ -2868,11 +2897,7 @@ class ClaudeCodeKernel
         }
       }
       for (final id in _queued.toList()) {
-        unawaited(
-          cancelQueued(id).then((cancelled) {
-            if (cancelled) _park(id);
-          }),
-        );
+        unawaited(_withdraw(id, forRetry: true));
       }
     }
     _endTurn(
@@ -3473,6 +3498,11 @@ class ClaudeCodeKernel
   /// The conversation was compacted, maybe mid-turn: the context shown
   /// drops to what is left at once, then to what the CLI counts.
   void _compacted(Map<String, Object?> message) {
+    // The previous segment breakdown and any in-flight count describe the
+    // uncompressed transcript. Do not re-emit them when the summary arrives.
+    _contextGeneration++;
+    _counted = null;
+    _contextDetail = null;
     _toldContext = null;
     // None of the results before it are left: known from here on.
     _results.clear();
@@ -3492,9 +3522,12 @@ class ClaudeCodeKernel
     unawaited(_refreshContext());
   }
 
+  int _contextGeneration = 0;
+
   Future<void> _refreshContext({bool completed = false}) async {
     final control = _control;
     if (control == null) return;
+    final generation = _contextGeneration;
     final contextRequest = _usage?.mainContextRequest;
     try {
       // In full: each part's things too (the system prompt's sections,
@@ -3502,7 +3535,9 @@ class ClaudeCodeKernel
       final usage = await control.request('get_context_usage', {
         'detail': 'full',
       }, const Duration(seconds: 60));
-      if (!identical(control, _control)) return;
+      if (!identical(control, _control) || generation != _contextGeneration) {
+        return;
+      }
       _applyContextUsage(
         usage,
         completed: completed,
@@ -3635,6 +3670,7 @@ class ClaudeCodeKernel
       _tooOldExit = (executable, stderr);
       return;
     }
+    _parkQueue();
     if (_turn != null) {
       emit(
         ItemUpserted(
@@ -3650,7 +3686,6 @@ class ClaudeCodeKernel
       );
       _endTurn(interrupted: true);
     }
-    _parkQueue();
     _translator.endTasks();
     if (_disposed) return;
     if (code == 0 && wasReady) {
