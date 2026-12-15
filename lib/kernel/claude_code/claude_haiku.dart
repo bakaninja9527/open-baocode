@@ -66,6 +66,9 @@ Future<String> askClaudeHaiku(
       (host != null
           ? remoteCoreOf(host) != SshCore.builtin
           : providers.builtinAvailable);
+  if (providers.retiredSelection(model)) {
+    throw const ClaudeHaikuException(ProviderProtocol.retiredMessage);
+  }
   var custom = providers.resolve(model);
   if (custom != null &&
       custom.$1.protocolOf(custom.$2) == ProviderProtocol.agy) {
@@ -122,6 +125,9 @@ Future<String> askClaudeHaiku(
   }
   final (provider, info) = custom;
   final name = exact ? info.id : provider.roles.haiku ?? info.id;
+  if (provider.protocol.retired || providers.retiredSelection(name)) {
+    throw const ClaudeHaikuException(ProviderProtocol.retiredMessage);
+  }
   final scope = restricted || providers.channels.enabled
       ? ChannelScope(
           origin: parseModelRef(name) == null
@@ -290,6 +296,9 @@ Future<ClaudeTimedAnswer> timeClaudeAnswer(
   required String model,
   Future<void>? cancel,
 }) async {
+  if (ModelProviders.current.retiredSelection(model)) {
+    throw const ClaudeHaikuException(ProviderProtocol.retiredMessage);
+  }
   final custom = ModelProviders.current.resolve(model);
   if (custom == null) throw ClaudeHaikuException('No model $model.');
   final (provider, info) = custom;

@@ -711,14 +711,8 @@ String resolveSharedAgyRoot({
   return sharedRoot;
 }
 
-/// Safely adopts legacy `ManagedAgy` binaries (`bin/`), CLI/login state
-/// (`home/`), and any top-level metadata files from [legacyRoot] into
-/// [targetRoot] without ever overwriting existing files in [targetRoot].
-///
-/// Each top-level entry (`bin`, `home`, and regular top-level files) is
-/// considered independently so partial states (e.g. target has `bin` but no
-/// `home`) are handled cleanly. Failures (such as cross-volume locks or
-/// permission errors) are ignored gracefully so startup never crashes.
+/// Reuse an installed CLI if possible. Leave login state, conversations,
+/// caches and all other user files in place in the originating directory.
 void adoptLegacyAgyRoot({
   required String legacyRoot,
   required String targetRoot,
@@ -728,29 +722,11 @@ void adoptLegacyAgyRoot({
     final legacyDir = Directory(legacyRoot);
     if (!legacyDir.existsSync()) return;
 
-    final entries = legacyDir.listSync(followLinks: false);
-    if (entries.isEmpty) return;
-
-    for (final subDir in const ['bin', 'home']) {
-      final src = Directory(p.join(legacyRoot, subDir));
-      if (!src.existsSync() || !_dirHasAnyFile(src)) continue;
-      final dst = Directory(p.join(targetRoot, subDir));
-      if (dst.existsSync() && _dirHasAnyFile(dst)) continue;
-      _adoptDirectory(src, dst, targetRoot);
-    }
-
-    for (final entity in entries) {
-      if (entity is! File) continue;
-      final name = p.basename(entity.path);
-      final dstFile = File(p.join(targetRoot, name));
-      if (dstFile.existsSync()) continue;
-      try {
-        Directory(targetRoot).createSync(recursive: true);
-        _moveOrCopyFile(entity, dstFile.path);
-      } on Object {
-        // Ignore individual file errors; never crash startup.
-      }
-    }
+    final src = Directory(p.join(legacyRoot, 'bin'));
+    final dst = Directory(p.join(targetRoot, 'bin'));
+    if (!src.existsSync() || !_dirHasAnyFile(src)) return;
+    if (dst.existsSync() && _dirHasAnyFile(dst)) return;
+    _adoptDirectory(src, dst, targetRoot);
   } on Object {
     // Best-effort migration only; never crash startup.
   }
@@ -823,15 +799,6 @@ void _copyDirectoryNonOverwriting(Directory src, Directory dst) {
     } on Object {
       // Skip locked or unreadable entries without aborting migration.
     }
-  }
-}
-
-void _moveOrCopyFile(File src, String destPath) {
-  try {
-    src.renameSync(destPath);
-  } on FileSystemException {
-    src.copySync(destPath);
-    _preserveExecutableBits(src, destPath);
   }
 }
 

@@ -14651,4 +14651,13 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get ruleModelDefault => '按模型设置';
+
+  @override
+  String get agyRetired => 'Antigravity 已停用';
+
+  @override
+  String get agyRetiredHelp => '旧版订阅直连已停用，原配置保留。请用官方 CLI 登录，再选择 ACP 模型。';
+
+  @override
+  String get agyOpenAcp => '打开 Antigravity ACP';
 }

@@ -15513,4 +15513,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ruleModelDefault => 'Model default';
+
+  @override
+  String get agyRetired => 'Antigravity · Disabled';
+
+  @override
+  String get agyRetiredHelp =>
+      'Direct subscription access is disabled. Your settings are preserved. Sign in through the official CLI, then select an ACP model.';
+
+  @override
+  String get agyOpenAcp => 'Open Antigravity ACP';
 }

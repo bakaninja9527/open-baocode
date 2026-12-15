@@ -139,7 +139,7 @@ class ChannelsSettingsPage extends StatefulWidget {
       ProviderProtocol.openaiResponses => 'OpenAI Responses',
       ProviderProtocol.gemini => l10n.modelsProtocolGemini,
       ProviderProtocol.codex => 'ChatGPT (Codex)',
-      ProviderProtocol.antigravity => 'Antigravity',
+      ProviderProtocol.antigravity => context.l10n.agyRetired,
       ProviderProtocol.agy => 'Antigravity ACP',
     };
   }
@@ -302,7 +302,9 @@ class _ChannelsSettingsPageState extends State<ChannelsSettingsPage> {
                           provider.protocol,
                         ),
                   detail: [
-                    if (provider.followsMagpie)
+                    if (provider.protocol.retired)
+                      l10n.agyOpenAcp
+                    else if (provider.followsMagpie)
                       magpieDown
                           ? l10n.modelsMagpieNotRunning
                           : _hostAndPort(provider)
@@ -316,7 +318,7 @@ class _ChannelsSettingsPageState extends State<ChannelsSettingsPage> {
                       provider.host,
                     l10n.modelsModelCount(provider.enabledModels.length),
                   ].join(' · '),
-                  status: !provider.enabled
+                  status: !provider.enabled || provider.protocol.retired
                       ? _Status.off
                       : _providers.error(provider.id) != null
                       ? _Status.failed
@@ -326,11 +328,13 @@ class _ChannelsSettingsPageState extends State<ChannelsSettingsPage> {
                       ? _Status.incomplete
                       : _Status.ready,
                   error: _providers.error(provider.id),
-                  enabled: provider.enabled,
+                  enabled: provider.enabled && !provider.protocol.retired,
                   switchLabel: l10n.modelsEnableProvider(provider.name),
-                  onEnabled: (value) => unawaited(
-                    _providers.save(provider.copyWith(enabled: value)),
-                  ),
+                  onEnabled: provider.protocol.retired
+                      ? null
+                      : (value) => unawaited(
+                          _providers.save(provider.copyWith(enabled: value)),
+                        ),
                   onOpen: () => setState(() => _open = provider.id),
                   draggable: ordered.length > 1,
                 ),
@@ -610,7 +614,7 @@ class _ProviderRow extends StatelessWidget {
   final String? error;
   final bool enabled;
   final String switchLabel;
-  final ValueChanged<bool> onEnabled;
+  final ValueChanged<bool>? onEnabled;
   final VoidCallback? onOpen;
 
   /// Shown before the switch.
@@ -698,7 +702,8 @@ class _ProviderRow extends StatelessWidget {
           SettingsSwitch(
             value: enabled,
             semanticLabel: switchLabel,
-            onChanged: onEnabled,
+            enabled: onEnabled != null,
+            onChanged: onEnabled ?? (_) {},
           ),
           if (onOpen != null) ...[
             const SizedBox(width: 8),
@@ -824,6 +829,7 @@ class _ProviderSettingsPageState extends State<ProviderSettingsPage> {
   void initState() {
     super.initState();
     _search.addListener(() => setState(() {}));
+    if (_provider.protocol.retired) return;
     unawaited(_readKey());
     if (_provider.protocol.usesAccounts && _provider.accounts.isNotEmpty) {
       unawaited(_refreshQuota());
@@ -1265,6 +1271,37 @@ class _ProviderSettingsPageState extends State<ProviderSettingsPage> {
   Widget _page(BuildContext context) {
     final l10n = context.l10n;
     final provider = _provider;
+    if (provider.protocol.retired) {
+      return SettingsColumn(
+        children: [
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: IdeBackButton(
+              label: l10n.settingsChannels,
+              onTap: widget.onBack,
+            ),
+          ),
+          const SizedBox(height: 12),
+          SettingsCard(
+            children: [
+              SettingsRow(
+                label: provider.name,
+                description: l10n.agyRetiredHelp,
+                trailing: IdeButton(
+                  label: l10n.agyOpenAcp,
+                  onPressed: () async {
+                    final id = await _providers.openAgyChannel();
+                    if (mounted) ChannelsSettingsPage.reveal.value = id;
+                  },
+                ),
+              ),
+              for (final model in provider.sortedModels)
+                SettingsRow(label: model.displayName, description: model.id),
+            ],
+          ),
+        ],
+      );
+    }
     return SettingsColumn(
       children: [
         Align(

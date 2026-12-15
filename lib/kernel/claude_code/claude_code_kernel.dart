@@ -589,6 +589,7 @@ class ClaudeCodeKernel
   /// shows it: to the first offered upstream's model.
   String? get _model {
     final picked = _pickedModel;
+    if (_providers.retiredSelection(picked)) return picked;
     if (channels.bound) {
       if (picked != null && parseModelRef(picked) != null) {
         return channels.eligible(picked);
@@ -1039,6 +1040,10 @@ class ClaudeCodeKernel
       // environment that points Claude Code at it, and compaction within
       // the model's window.
       final custom = _custom;
+      if (_providers.retiredSelection(_pickedModel) ||
+          (custom != null && _providers.hasRetiredRole(custom.$1))) {
+        throw const ClaudeNoModel(ProviderProtocol.retiredMessage);
+      }
       if (custom == null && channels.bound) {
         throw const ClaudeNoModel(
           'No eligible channel. Check trusted channels in Settings → Channels.',

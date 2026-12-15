@@ -9750,5 +9750,8 @@
   "ruleFollow": "Follow engine",
   "engineClaudePath": "Claude Code CLI path",
   "engineFallback": "Default for compatible models",
-  "ruleModelDefault": "Model default"
+  "ruleModelDefault": "Model default",
+  "agyRetired": "Antigravity · Disabled",
+  "agyRetiredHelp": "Direct subscription access is disabled. Your settings are preserved. Sign in through the official CLI, then select an ACP model.",
+  "agyOpenAcp": "Open Antigravity ACP"
 }

@@ -11,6 +11,7 @@ NOTICES = json.loads((ROOT / 'tool/license_inventory.json').read_text())
 RETIRED = re.compile(
     rb'\bbaocode[.]dev\b|\bbaocode-dev[/]|\bbaocode-app\b|'
     rb'\bsignpath(?:[.]io|[.]org| Foundation)\b|[?&](?:aff|affiliate)='
+    rb'|cloudcode-pa[.]googleapis[.]com|antigravity[/]hub[/]|[/]v1internal:streamGenerateContent'
     rb'|FeaturedUpstream(?:sStrip)?\b|BAOCODE_CHANNEL\b|Open-Open-BaoCode',
     re.IGNORECASE,
 )

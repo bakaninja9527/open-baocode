@@ -15,7 +15,7 @@ Open-BaoCode can start the [Codex app-server](https://developers.openai.com/code
 | --- | --- |
 | ChatGPT and GPT over Responses | Prefer native Codex when available. Automatic mode falls back to the existing core when the executable is missing. An explicit Codex selection reports the missing CLI. |
 | Claude, DeepSeek and Chat Completions | Use the configured Claude Code CLI or built-in engine. A Chat Completions endpoint alone cannot accept native Codex Responses. |
-| Antigravity CLI account | Use the official agy ACP transport. Legacy Antigravity API configurations retain their original engine. |
+| Antigravity CLI account | Use the official agy ACP transport for eligible Pro and Ultra accounts. Direct subscription configurations are read-only. Open the archived channel, choose Open Antigravity ACP, sign in with the CLI and explicitly select the new model. |
 | Remote SSH and restricted bot sessions | Keep the existing remote or bot engine. Local personal rules are not forwarded to a remote project. |
 
 Choose an engine in Settings → Models. Its rule file comes from Settings → Engines unless you select a different file in the model row. Choose **Follow engine** to clear that override. Previous per-model and provider overrides remain available on upgrade. If several old entries match one grouped model, check its row and choose a single value for the group. Conversation settings take precedence. Project-only mode skips the model's global file.

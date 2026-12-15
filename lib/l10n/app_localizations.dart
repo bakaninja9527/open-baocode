@@ -25172,6 +25172,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Model default'**
   String get ruleModelDefault;
+
+  /// No description provided for @agyRetired.
+  ///
+  /// In en, this message translates to:
+  /// **'Antigravity · Disabled'**
+  String get agyRetired;
+
+  /// No description provided for @agyRetiredHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct subscription access is disabled. Your settings are preserved. Sign in through the official CLI, then select an ACP model.'**
+  String get agyRetiredHelp;
+
+  /// No description provided for @agyOpenAcp.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Antigravity ACP'**
+  String get agyOpenAcp;
 }
 
 class _AppLocalizationsDelegate

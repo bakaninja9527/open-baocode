@@ -4185,5 +4185,8 @@
   "ruleFollow": "跟随内核",
   "engineClaudePath": "Claude Code 路径",
   "engineFallback": "兼容模型的默认内核",
-  "ruleModelDefault": "按模型设置"
+  "ruleModelDefault": "按模型设置",
+  "agyRetired": "Antigravity 已停用",
+  "agyRetiredHelp": "旧版订阅直连已停用，原配置保留。请用官方 CLI 登录，再选择 ACP 模型。",
+  "agyOpenAcp": "打开 Antigravity ACP"
 }

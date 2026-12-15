@@ -15584,4 +15584,14 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get ruleModelDefault => 'Theo mô hình';
+
+  @override
+  String get agyRetired => 'Antigravity đã tắt';
+
+  @override
+  String get agyRetiredHelp =>
+      'Đã tắt kết nối trực tiếp. Cấu hình cũ được giữ lại. Hãy đăng nhập bằng CLI chính thức rồi chọn mô hình ACP.';
+
+  @override
+  String get agyOpenAcp => 'Mở Antigravity ACP';
 }

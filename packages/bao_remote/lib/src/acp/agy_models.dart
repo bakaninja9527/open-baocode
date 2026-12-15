@@ -6,18 +6,8 @@ import 'package:path/path.dart' as p;
 
 import 'agy_runtime.dart';
 
-/// Runs [action] with an environment that resolves `~/.gemini` to [geminiDir]
-/// when file-based OAuth token storage is active (headless Linux via
-/// `AGY_CLI_FORCE_FILE_TOKEN_STORAGE`, or when a file token already lives in
-/// `<geminiDir>/antigravity-cli/antigravity-oauth-token`).
-///
-/// Unlike `antigravity acp --gemini-dir <dir>`, CLI subcommands such as
-/// `antigravity models` and `antigravity --print /usage` do not accept
-/// `--gemini-dir` and always read `<HOME>/.gemini/antigravity-cli/`. On hosts
-/// using file-based token storage, that causes them to miss the OAuth token
-/// stored under BaoCode's isolated [geminiDir]. Native-keychain hosts (macOS,
-/// Windows, desktop Linux with Secret Service) keep `HOME` untouched so their
-/// system keyrings continue to resolve normally.
+/// Keep the official CLI's status commands in its managed profile on
+/// headless hosts. The runtime alone reads and maintains its login.
 Future<T> withAgyGeminiHome<T>({
   required Map<String, String> environment,
   required String? geminiDir,
@@ -27,15 +17,7 @@ Future<T> withAgyGeminiHome<T>({
   final forceFile = (environment['AGY_CLI_FORCE_FILE_TOKEN_STORAGE'] ?? '')
       .trim()
       .isNotEmpty;
-  final hasFileToken =
-      target != null &&
-      target.isNotEmpty &&
-      File(p.join(target, 'antigravity-cli', 'antigravity-oauth-token'))
-          .existsSync();
-  if (Platform.isWindows ||
-      target == null ||
-      target.isEmpty ||
-      (!forceFile && !hasFileToken)) {
+  if (Platform.isWindows || target == null || target.isEmpty || !forceFile) {
     return action(environment);
   }
 

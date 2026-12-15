@@ -146,7 +146,7 @@ class ChannelCatalog {
       }
     }
     for (final provider in providers) {
-      if (!provider.enabled) continue;
+      if (!provider.enabled || provider.protocol.retired) continue;
       final defaults = rule(ChannelRule.providerKey(provider.id));
       final trusted = defaults.trusts(provider);
       for (final model in provider.enabledModels) {

@@ -54,7 +54,8 @@ jobs:
             test/models/{codex,global_rules,windows_rules}_test.dart \
             test/kernel/{usage_limit_kernel,community_session,claude_sdk_tools}_test.dart \
             test/models/{codex_import,codex_quota_format}_test.dart \
-            test/kernel/{agy_context,claude_core_setting}_test.dart test/kernel_test.dart \
+            test/kernel/{agy_context,agy_local_credentials,agy_account_cache,agy_quota,claude_haiku,claude_core_setting}_test.dart test/kernel_test.dart \
+            test/remote/remote_model_selection_test.dart test/workspace/chat_quota_bar_test.dart test/link/link_quota_test.dart \
             test/link/chat_codec_test.dart test/workspace/session_tools_test.dart \
             test/usage/{agy_usage_meter,claude_usage_meter,usage_calls_list,usage_prices,usage_pricing_rules}_test.dart \
             test/models/{channel_routing,channel_session,model_plan}_test.dart test/workspace/channel_preferences_test.dart \
@@ -86,4 +87,4 @@ jobs:
         run: flutter test --no-pub test/pairing_test.dart
       - name: Check remote data isolation
         working-directory: packages/bao_remote
-        run: flutter test --no-pub test/agy_{shared_root,watchdog}_test.dart
+        run: dart test -r expanded test/{agy_shared_root,agy_watchdog,server_agy}_test.dart

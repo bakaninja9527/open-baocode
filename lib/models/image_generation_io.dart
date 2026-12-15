@@ -5,7 +5,6 @@ import 'dart:typed_data';
 
 import '../network/network_proxy_io.dart';
 import '../network/tls.dart';
-import 'antigravity/antigravity_accounts_io.dart';
 import 'codex/codex_accounts_io.dart';
 import 'image_api.dart';
 import 'model_provider.dart';
@@ -16,14 +15,9 @@ import 'upstream.dart';
 /// a conversation's `modalities`, a ChatGPT account (Codex's), or an
 /// Antigravity Google account.
 class ImageGenerator {
-  ImageGenerator({
-    required this.codex,
-    required this.antigravity,
-    required this.key,
-  });
+  ImageGenerator({required this.codex, required this.key});
 
   final CodexAccounts codex;
-  final AntigravityAccounts antigravity;
 
   /// A provider's key, by its id.
   final Future<String?> Function(String providerId) key;
@@ -42,6 +36,11 @@ class ImageGenerator {
     ImageRequest request, {
     String? session,
   }) async {
+    if (provider.protocol.retired ||
+        provider.protocolOf(model).retired ||
+        provider.protocolOf(model) == ProviderProtocol.agy) {
+      throw const UpstreamException(ProviderProtocol.retiredMessage);
+    }
     request.checkRoute?.call();
     final route = await NetworkProxy.instance.resolve();
     final client = HttpClient(context: await upstreamSecurityContext())
@@ -51,12 +50,6 @@ class ImageGenerator {
       final speaking = provider.speakingFor(model.id);
       final images = switch ((speaking.protocol, model.kind)) {
         (ProviderProtocol.codex, _) => await _codex(
-          speaking,
-          model,
-          request,
-          session,
-        ),
-        (ProviderProtocol.antigravity, _) => await _antigravity(
           speaking,
           model,
           request,
@@ -233,39 +226,6 @@ class ImageGenerator {
     return parseResponsesImages(events);
   }
 
-  /// As an Antigravity Google account, through Code Assist's
-  /// `streamGenerateContent` with `requestType: image_gen`. Gemini image
-  /// models draw one picture per call, so `count > 1` asks once per needed
-  /// picture.
-  Future<List<GeneratedImage>> _antigravity(
-    ModelProvider provider,
-    ProviderModel model,
-    ImageRequest request,
-    String? session,
-  ) async {
-    final body = antigravityImageRequest(request);
-    final want = request.count < 1 ? 1 : request.count;
-    final out = <GeneratedImage>[];
-    for (var i = 0; i < want && out.length < want; i++) {
-      final (status, events) = await antigravity.postImage(
-        provider,
-        model.id,
-        body,
-        session: session,
-        beforeSend: request.checkRoute,
-        timeout: timeout,
-      );
-      if (status >= 400) {
-        throw UpstreamException(
-          '${upstreamErrorMessage(status, events)} '
-          '(POST ${antigravity.endpoints.stream})',
-        );
-      }
-      out.addAll(parseAntigravityImages(events));
-    }
-    return out.length > want ? out.sublist(0, want) : out;
-  }
-
   /// Through Gemini's `generateContent` endpoint with an API key.
   Future<List<GeneratedImage>> _gemini(
     HttpClient client,
@@ -371,7 +331,7 @@ class ImageGenerator {
       if (source.checkRoute?.call() != true) return false;
       final endpoint = switch (provider.protocol) {
         ProviderProtocol.codex => codex.endpoints.imageGenerations,
-        ProviderProtocol.antigravity => antigravity.endpoints.stream,
+        ProviderProtocol.antigravity || ProviderProtocol.agy => null,
         ProviderProtocol.gemini => UpstreamUrls.geminiEndpoint(
           provider,
           model: model.id,

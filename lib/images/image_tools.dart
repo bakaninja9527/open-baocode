@@ -333,7 +333,11 @@ abstract final class ImageTools {
             '${models.map(refOf).join(', ')}.',
           ));
     }
-    if (find(ModelProviders.current.imageModel) case final model?) {
+    final store = ModelProviders.current;
+    if (store.retiredSelection(store.imageModel)) {
+      throw const ImageToolError(ProviderProtocol.retiredMessage);
+    }
+    if (find(store.imageModel) case final model?) {
       return model;
     }
     // Without its id (an older Claude Code), its step cannot ask; nor is

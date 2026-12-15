@@ -59,7 +59,12 @@ class ChannelSession implements SelectsChannels {
   String? get logicalModel => _group;
   @override
   String? get storedSelection =>
-      _group != null || restricted || _pin != null ? _anchor : null;
+      _group != null ||
+          restricted ||
+          _pin != null ||
+          providers.retiredSelection(_anchor)
+      ? _anchor
+      : null;
   String? get anchor => _anchor;
   bool get bound => restricted || _pin != null || _group != null;
   ModelChannel? _actual;

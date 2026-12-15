@@ -300,68 +300,83 @@ class _NoQuota extends Fake implements AgyRuntime {
 }
 
 void main() {
-  test("Open-BaoCode's own core for Antigravity's: the session's model, or one "
-      'its roles pick', () async {
-    Future<bool> builtinCore(Map<String, Object?> roles, String model) async {
-      final providers = ModelProviders.memory(
-        providers: [
-          ModelProvider.fromJson({
-            'id': 'ds',
-            'name': 'DeepSeek',
-            'protocol': 'anthropic',
-            'baseUrl': 'https://example.com',
-            'models': [
-              {'id': 'deepseek-v4'},
-            ],
-            'roles': roles,
-          })!,
-          ModelProvider.fromJson({
-            'id': 'ag',
-            'name': 'Antigravity',
-            'protocol': 'antigravity',
-            'models': [
-              {'id': 'gemini-4-neon'},
-            ],
-          })!,
-        ],
-      );
-      // This checks engine selection, independent of the runner's personal
-      // files. Wait for the actual launch rather than a fixed event count.
-      await providers.setAutoRules(false);
-      final launched = Completer<ClaudeLaunch>();
-      final kernel = ClaudeCodeKernel(
-        MockKernels.claudeCode,
-        KernelContext(cwd: '/p', settings: {'model': model}),
-        start: (launch) async {
-          launched.complete(launch);
-          return FakeCli();
-        },
-        providers: providers,
-        providerEnvironment: (_, _) async => const {},
-      );
-      try {
-        kernel.send(const KernelTurn(id: 'u1', text: 'hi'));
-        final launch = await launched.future.timeout(
-          const Duration(seconds: 5),
+  test(
+    'retired subscriptions and role overrides never start another engine',
+    () async {
+      Future<bool> blocked(Map<String, Object?> roles, String model) async {
+        final providers = ModelProviders.memory(
+          providers: [
+            ModelProvider.fromJson({
+              'id': 'ds',
+              'name': 'DeepSeek',
+              'protocol': 'anthropic',
+              'baseUrl': 'https://example.com',
+              'models': [
+                {'id': 'deepseek-v4'},
+              ],
+              'roles': roles,
+            })!,
+            ModelProvider.fromJson({
+              'id': 'ag',
+              'name': 'Antigravity',
+              'protocol': 'antigravity',
+              'models': [
+                {'id': 'gemini-4-neon'},
+              ],
+            })!,
+          ],
         );
-        return launch.builtinCore;
-      } finally {
-        kernel.dispose();
-        providers.dispose();
+        // This checks engine selection, independent of the runner's personal
+        // files. Wait for the actual launch rather than a fixed event count.
+        await providers.setAutoRules(false);
+        final launched = Completer<ClaudeLaunch>();
+        final kernel = ClaudeCodeKernel(
+          MockKernels.claudeCode,
+          KernelContext(cwd: '/p', settings: {'model': model}),
+          start: (launch) async {
+            launched.complete(launch);
+            return FakeCli();
+          },
+          providers: providers,
+          providerEnvironment: (_, _) async => const {},
+        );
+        try {
+          kernel.send(const KernelTurn(id: 'u1', text: 'hi'));
+          for (
+            var i = 0;
+            i < 100 && !kernel.health.noModel && !launched.isCompleted;
+            i++
+          ) {
+            await Future<void>.delayed(const Duration(milliseconds: 5));
+          }
+          if (kernel.health.noModel) {
+            expect(kernel.health.message, contains('ACP'));
+            expect(launched.isCompleted, isFalse);
+            return true;
+          }
+          final launch = await launched.future.timeout(
+            const Duration(seconds: 3),
+          );
+          expect(launch.builtinCore, isFalse);
+          return false;
+        } finally {
+          kernel.dispose();
+          providers.dispose();
+        }
       }
-    }
 
-    expect(await builtinCore(const {}, '@ds/deepseek-v4'), isFalse);
-    expect(await builtinCore(const {}, '@ag/gemini-4-neon'), isTrue);
-    expect(
-      await builtinCore({'subagent': '@ag/gemini-4-neon'}, '@ds/deepseek-v4'),
-      isTrue,
-    );
-    expect(
-      await builtinCore({'haiku': '@ag/gemini-4-neon'}, '@ds/deepseek-v4'),
-      isTrue,
-    );
-  });
+      expect(await blocked(const {}, '@ds/deepseek-v4'), isFalse);
+      expect(await blocked(const {}, '@ag/gemini-4-neon'), isTrue);
+      expect(
+        await blocked({'subagent': '@ag/gemini-4-neon'}, '@ds/deepseek-v4'),
+        isTrue,
+      );
+      expect(
+        await blocked({'haiku': '@ag/gemini-4-neon'}, '@ds/deepseek-v4'),
+        isTrue,
+      );
+    },
+  );
 
   group('Claude Code translator (recorded)', () {
     test('tools, a background command and a subagent', () {

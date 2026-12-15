@@ -226,42 +226,45 @@ void main() {
       final managed = ManagedAgy(resolved);
       expect(managed.versionSync(), equals('1.7.0'));
       final oauth = File(p.join(managed.home, 'antigravity-cli', 'oauth.json'));
-      expect(oauth.existsSync(), isTrue);
+      expect(oauth.existsSync(), isFalse);
       expect(
-        (jsonDecode(oauth.readAsStringSync()) as Map)['token'],
-        equals('ssh-login-token'),
+        File(
+          p.join(
+            defaultServerData,
+            'antigravity',
+            'home',
+            'antigravity-cli',
+            'oauth.json',
+          ),
+        ).existsSync(),
+        isTrue,
       );
     });
   });
 
   group('adoptLegacyAgyRoot', () {
-    test(
-      'migrates bin, home, and top-level marker files when target is empty',
-      () {
-        final legacy = p.join(tempDir.path, 'legacy');
-        final target = p.join(tempDir.path, 'target');
-        _writeFakeInstall(
-          legacy,
-          version: '1.8.0',
-          authToken: 'legacy-token',
-          topLevelMarker: '1.8.0',
-        );
+    test('adopts only the CLI binary, leaving login and state files at their source', () {
+      final legacy = p.join(tempDir.path, 'legacy');
+      final target = p.join(tempDir.path, 'target');
+      _writeFakeInstall(
+        legacy,
+        version: '1.8.0',
+        authToken: 'legacy-token',
+        topLevelMarker: '1.8.0',
+      );
 
-        adoptLegacyAgyRoot(legacyRoot: legacy, targetRoot: target);
+      adoptLegacyAgyRoot(legacyRoot: legacy, targetRoot: target);
 
-        final managed = ManagedAgy(target);
-        expect(managed.versionSync(), equals('1.8.0'));
-        expect(
-          File(p.join(managed.home, 'antigravity-cli', 'oauth.json'))
-              .readAsStringSync(),
-          contains('legacy-token'),
-        );
-        expect(
-          File(p.join(target, 'current')).readAsStringSync(),
-          equals('1.8.0'),
-        );
-      },
-    );
+      final managed = ManagedAgy(target);
+      expect(managed.versionSync(), equals('1.8.0'));
+      expect(Directory(managed.home).existsSync(), isFalse);
+      expect(File(p.join(target, 'current')).existsSync(), isFalse);
+      expect(
+        File(p.join(legacy, 'home', 'antigravity-cli', 'oauth.json'))
+            .existsSync(),
+        isTrue,
+      );
+    });
 
     test(
       'never overwrites existing target binary, login, or top-level marker',
@@ -297,7 +300,7 @@ void main() {
       },
     );
 
-    test('handles partial state: target has bin only -> adopts home only', () {
+    test('existing binary never imports the other profile', () {
       final legacy = p.join(tempDir.path, 'legacy');
       final target = p.join(tempDir.path, 'target');
       _writeFakeInstall(legacy, version: '1.5.0', authToken: 'ssh-token');
@@ -309,8 +312,8 @@ void main() {
       expect(managed.versionSync(), equals('1.9.0'));
       expect(
         File(p.join(managed.home, 'antigravity-cli', 'oauth.json'))
-            .readAsStringSync(),
-        contains('ssh-token'),
+            .existsSync(),
+        isFalse,
       );
     });
 
@@ -347,8 +350,8 @@ void main() {
       expect(managed.versionSync(), equals('1.7.2'));
       expect(
         File(p.join(managed.home, 'antigravity-cli', 'oauth.json'))
-            .readAsStringSync(),
-        contains('ssh-token'),
+            .existsSync(),
+        isFalse,
       );
     });
 
@@ -370,8 +373,8 @@ void main() {
       expect(copiedExe.statSync().mode & 0x49, isNonZero);
       expect(
         File(p.join(managed.home, 'antigravity-cli', 'oauth.json'))
-            .readAsStringSync(),
-        contains('ro-token'),
+            .existsSync(),
+        isFalse,
       );
     }, skip: Platform.isWindows ? 'POSIX chmod test' : null);
   });

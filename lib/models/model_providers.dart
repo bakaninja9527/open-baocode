@@ -273,17 +273,30 @@ class ModelProviders extends ChangeNotifier {
             modelRef(provider.id, model.id),
   ];
 
-  /// Whether a session on [provider] runs on BaoCode's own core alone:
-  /// Antigravity's are spoken to by it only, whether its model is
-  /// Antigravity's or one of its roles (a subagent's, the background
-  /// work's) picks one.
-  bool builtinCoreOnly(ModelProvider provider) =>
-      provider.protocol == ProviderProtocol.antigravity ||
-      provider.roles
-          .upstreamsBesides(provider.id)
-          .any(
-            (id) => this.provider(id)?.protocol == ProviderProtocol.antigravity,
-          );
+  /// Old settings are readable, but a retired selection (including a
+  /// role override) must never fall through to a different paid upstream.
+  bool retiredSelection(String? ref) {
+    final id = parseModelRef(ref);
+    if (id == null) return false;
+    final source = provider(id.provider);
+    return source != null &&
+        (source.protocol.retired ||
+            source.model(id.model)?.protocol?.retired == true);
+  }
+
+  bool hasRetiredRole(ModelProvider source) {
+    for (final key in ProviderRoles.keys) {
+      final model = source.roles[key];
+      if (model == null) continue;
+      if (retiredSelection(model) ||
+          source.model(model)?.protocol?.retired == true) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  bool builtinCoreOnly(ModelProvider provider) => provider.protocol.retired;
 
   /// The provider and model [ref] (a [modelRef]) picks, if both are there;
   /// the provider's main model when the one picked is gone, or is an image
@@ -406,6 +419,24 @@ class ModelProviders extends ChangeNotifier {
     );
     if (index <= 0) return all;
     return [all[index], ...all.take(index), ...all.skip(index + 1)];
+  }
+
+  /// Explicit migration opens an existing native channel or an empty one.
+  /// No legacy credentials, model IDs or billing defaults are copied.
+  Future<String> openAgyChannel() async {
+    final existing = providers
+        .where((p) => p.protocol == ProviderProtocol.agy)
+        .firstOrNull;
+    if (existing != null) return existing.id;
+    final id = newId('Antigravity ACP');
+    await save(
+      ModelProvider(
+        id: id,
+        name: 'Antigravity ACP',
+        protocol: ProviderProtocol.agy,
+      ),
+    );
+    return id;
   }
 
   /// Adds [provider], or replaces the one of its id.

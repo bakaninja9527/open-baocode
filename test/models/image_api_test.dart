@@ -3,7 +3,6 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:baocode/images/image_tools.dart';
-import 'package:baocode/models/antigravity/antigravity_accounts_io.dart';
 import 'package:baocode/models/codex/codex_accounts_io.dart';
 import 'package:baocode/models/image_api.dart';
 import 'package:baocode/models/image_generation_io.dart';
@@ -562,16 +561,13 @@ void main() {
 
         final providers = ModelProviders.memory();
         final codex = CodexAccounts(providers: () => providers);
-        final antigravity = AntigravityAccounts(providers: () => providers);
         addTearDown(() {
           codex.close();
-          antigravity.close();
           providers.dispose();
         });
         var trusted = true;
         final generator = ImageGenerator(
           codex: codex,
-          antigravity: antigravity,
           key: (_) async {
             if (mode == 'revoked') trusted = false;
             return 'fixture';
@@ -655,14 +651,11 @@ void main() {
       });
       final providers = ModelProviders.memory();
       final codex = CodexAccounts(providers: () => providers);
-      final antigravity = AntigravityAccounts(providers: () => providers);
       addTearDown(() {
         codex.close();
-        antigravity.close();
       });
       final generator = ImageGenerator(
         codex: codex,
-        antigravity: antigravity,
         key: (_) async => 'g-img-key',
       );
       final images = await generator.generate(

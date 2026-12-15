@@ -553,7 +553,7 @@ List<String> _domainList(Object? value) => [
 ];
 
 /// The text a conversation is known by over its turns: its first user
-/// text, for [antigravitySessionId]'s seed.
+/// text.
 String antigravityFirstUserText(Map<String, Object?> body) {
   for (final message in _messages(body)) {
     if (message['role'] != 'user') continue;

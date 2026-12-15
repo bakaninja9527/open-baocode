@@ -220,6 +220,36 @@ void main() {
     await tester.pump();
   }
 
+  testWidgets(
+    'an archived subscription is read only and opens native ACP without a refresh',
+    (tester) async {
+      final legacy = const ModelProvider(
+        id: 'legacy',
+        name: 'Archived',
+        protocol: ProviderProtocol.antigravity,
+        accounts: [ProviderAccount(id: 'stub')],
+        models: [ProviderModel(id: 'old-gemini')],
+      );
+      await providers.save(legacy);
+      var refreshes = 0;
+      final service = _FakeCodex(providers)
+        ..onRefresh = (_) async {
+          refreshes++;
+        };
+      await pump(tester, codex: service);
+      await tester.tap(find.text('Archived'));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Direct subscription access is disabled'),
+        findsOneWidget,
+      );
+      expect(find.text('Open Antigravity ACP'), findsOneWidget);
+      expect(refreshes, 0);
+      expect(providers.provider('legacy')!.toJson(), legacy.toJson());
+      expect(service.last, isNull);
+    },
+  );
+
   testWidgets('the built-in provider is listed, hidden but not removed', (
     tester,
   ) async {

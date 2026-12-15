@@ -4176,5 +4176,8 @@
   "ruleFollow": "Theo lõi",
   "engineClaudePath": "Đường dẫn Claude Code",
   "engineFallback": "Lõi mặc định cho mô hình tương thích",
-  "ruleModelDefault": "Theo mô hình"
+  "ruleModelDefault": "Theo mô hình",
+  "agyRetired": "Antigravity đã tắt",
+  "agyRetiredHelp": "Đã tắt kết nối trực tiếp. Cấu hình cũ được giữ lại. Hãy đăng nhập bằng CLI chính thức rồi chọn mô hình ACP.",
+  "agyOpenAcp": "Mở Antigravity ACP"
 }

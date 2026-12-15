@@ -26,9 +26,7 @@ enum ProviderProtocol {
   /// a key: through the local proxy, as Responses.
   codex('codex'),
 
-  /// Google's Antigravity, signed in with Google accounts (OAuth), not a
-  /// key: through the local proxy, as Gemini's Code Assist; on BaoCode's
-  /// own core only.
+  /// Kept solely for reading old settings. Only agy may use a subscription.
   antigravity('antigravity'),
 
   /// Google's Antigravity CLI (`agy`), which BaoCode installs and drives
@@ -51,7 +49,11 @@ enum ProviderProtocol {
   /// Whether an upstream may be switched to it: Antigravity no longer, as
   /// Google's terms forbid it outside its own tools; those that speak it
   /// already keep it. Its CLI ([agy]), Google's own tool, may be.
-  bool get selectable => this != antigravity;
+  bool get retired => this == antigravity;
+  bool get selectable => !retired;
+
+  static const retiredMessage =
+      'Legacy Antigravity is disabled. Add Antigravity ACP in Settings → Channels and sign in with the official CLI. No API fallback was used.';
 
   /// Those a model may be spoken to at instead of its upstream's
   /// ([ProviderModel.protocol]): at the same base URL and key, so not
@@ -780,7 +782,9 @@ class ModelProvider {
             '';
 
   /// Whether it has what it is reached with: a base URL, or an account.
-  bool get connected => protocol.usesAccounts
+  bool get connected => protocol.retired
+      ? false
+      : protocol.usesAccounts
       ? accounts.isNotEmpty
       // Antigravity's CLI: reached on this machine, signed in there.
       : protocol == ProviderProtocol.agy || host.isNotEmpty;
@@ -803,13 +807,21 @@ class ModelProvider {
   List<ProviderModel> get enabledModels =>
       _enabled[this] ??= List.unmodifiable([
         for (final model in sortedModels)
-          if (model.enabled && !model.kind.generatesImages) model,
+          if (model.enabled &&
+              !protocol.retired &&
+              !protocolOf(model).retired &&
+              !model.kind.generatesImages)
+            model,
       ]);
 
   /// The image models turned on: the agents' `generate_image`'s.
   List<ProviderModel> get imageModels => [
     for (final model in sortedModels)
-      if (model.enabled && model.kind.generatesImages) model,
+      if (model.enabled &&
+          !protocol.retired &&
+          !protocolOf(model).retired &&
+          model.kind.generatesImages)
+        model,
   ];
 
   /// [model]'s name in a list of this upstream's: its [ProviderModel.

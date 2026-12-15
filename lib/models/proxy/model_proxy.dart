@@ -13,8 +13,6 @@ import '../../usage/usage_capture.dart';
 import '../../usage/usage_ledger.dart';
 import '../../usage/usage_record.dart' show UsageClass;
 import '../../usage/usage_trace.dart';
-import '../antigravity/antigravity_accounts_io.dart';
-import '../antigravity/antigravity_api.dart';
 import '../channel_routing.dart';
 import '../codex/codex_accounts_io.dart';
 import '../codex/codex_api.dart';
@@ -56,13 +54,7 @@ part 'channel_dispatch.dart';
 /// `ANTHROPIC_AUTH_TOKEN`), made anew each run. The providers' keys stay
 /// here: read as each request goes out, so a key changed applies at once.
 ///
-/// A ChatGPT (Codex) provider's request goes as one of its accounts
-/// ([CodexAccounts]), an Antigravity one's as one of its Google accounts
-/// ([AntigravityAccounts]): to another when that one is out of quota.
-///
-/// `/p/<provider>/v1/messages` and `/p/<provider>/v1/messages/count_tokens`
-/// (an estimate: the upstreams have none).
-///
+/// ChatGPT requests use the selected provider's own accounts.
 /// A request Claude Code gives up on (it closes the connection: it timed
 /// out, or was interrupted) is given up on upstream too, at once, and kept
 /// as cancelled ([UsageCall.cancelled]).
@@ -78,7 +70,6 @@ class ModelProxy {
     this._onError,
     this._findProxy,
     this._codex,
-    this._antigravity,
     this._signatures,
     this._usage,
     WebSearch? webSearch,
@@ -99,9 +90,6 @@ class ModelProxy {
 
   /// The ChatGPT (Codex) providers' accounts.
   final CodexAccounts? _codex;
-
-  /// The Antigravity providers' accounts.
-  final AntigravityAccounts? _antigravity;
 
   /// Where Gemini's thought signatures are kept, which its calls' ids
   /// refer to; in the ids themselves without it.
@@ -413,6 +401,11 @@ class ModelProxy {
       // API): spoken to there, its effort after its name as ever.
       final requested = parseSuffix(ref?.model ?? '${body['model'] ?? ''}');
       final provider = found.speakingFor(requested.modelName.trim());
+      if (found.protocol.retired ||
+          provider.protocol.retired ||
+          provider.protocol == ProviderProtocol.agy) {
+        return await _fail(response, 410, ProviderProtocol.retiredMessage);
+      }
       if (ref != null) {
         // Agent definitions send effort separately; the picker uses a suffix.
         // Only one the model offers, as the picker would.
@@ -578,17 +571,9 @@ class ModelProxy {
             .trim();
     final thinking = effort.isNotEmpty && effort != ThinkingLevel.none;
     final stream = body['stream'] == true;
-    if (provider.protocol == ProviderProtocol.antigravity) {
-      return _forwardAntigravity(
-        provider,
-        body,
-        response,
-        modelId: modelId,
-        effort: effort,
-        stream: stream,
-        sessionHeader: sessionHeader,
-        meter: meter,
-      );
+    if (provider.protocol.retired ||
+        provider.protocol == ProviderProtocol.agy) {
+      return _fail(response, 410, ProviderProtocol.retiredMessage);
     }
     if (provider.protocol == ProviderProtocol.gemini) {
       return _forwardGemini(
@@ -845,7 +830,7 @@ class ModelProxy {
   bool? _runsWebSearch(ModelProvider provider, String model) =>
       switch (provider.protocol) {
         ProviderProtocol.openaiChat => false,
-        ProviderProtocol.antigravity => antigravitySupportsWebSearch(model),
+        ProviderProtocol.antigravity || ProviderProtocol.agy => false,
         ProviderProtocol.gemini =>
           antigravitySupportsWebSearch(model)
               ? _searchSupport.lookup(
@@ -1275,236 +1260,6 @@ class ModelProxy {
     }
   }
 
-  /// [body] to an Antigravity provider, as Code Assist's request, as one of
-  /// its Google accounts; its stream back as Anthropic's. The conversation
-  /// keeps one session ([antigravitySessionId]) and, while it can, one
-  /// account: its prompt is cached there. An account out of quota on the
-  /// model, or signed out, gives way to the next.
-  Future<void> _forwardAntigravity(
-    ModelProvider provider,
-    Map<String, Object?> body,
-    HttpResponse response, {
-    required String modelId,
-    required String effort,
-    required bool stream,
-    String? sessionHeader,
-    UsageMeter? meter,
-  }) async {
-    final accounts = _antigravity;
-    if (accounts == null) {
-      return _fail(
-        response,
-        501,
-        'Antigravity accounts are not available here',
-      );
-    }
-    final session = sessionId(body, header: sessionHeader);
-    final cacheKey = promptCacheKey(body, header: sessionHeader);
-    final conversation = antigravitySessionId(
-      '${session ?? ''}\n${antigravityFirstUserText(body)}',
-    );
-    final custom = customUpstreamHeaders(
-      provider,
-      session: session,
-      model: modelId,
-    );
-    await accounts.loadVersion();
-    final client = await _upstream();
-    final tried = <String>{};
-    String? lastError;
-    var lastStatus = 429;
-    var askedQuota = false;
-    while (true) {
-      final account = accounts.pick(
-        provider,
-        session: cacheKey,
-        model: modelId,
-        exclude: tried,
-      );
-      // Out of quota as last learned: asked again first, as it may have
-      // started over.
-      if (account == null &&
-          !askedQuota &&
-          accounts.backAtFor(provider, model: modelId) != null) {
-        askedQuota = true;
-        await accounts.refreshUsage(provider, force: false).catchError((_) {});
-        continue;
-      }
-      if (account == null) {
-        final back = accounts.backAtFor(provider, model: modelId);
-        final message = back != null
-            ? [
-                'Every Google account of ${provider.name} is out of quota on '
-                    '$modelId until ${back.toLocal().toString().substring(0, 16)}',
-                ?lastError,
-              ].join(': ')
-            : lastError ??
-                  (provider.accounts.isEmpty
-                      ? '${provider.name} is not signed in to a Google account'
-                      : 'No Google account of ${provider.name} can be used now');
-        if (back != null) response.headers.set('x-should-retry', 'false');
-        meter?.fail(message);
-        _onError?.call(provider.id, message);
-        return _json(response, lastStatus, anthropicError(lastStatus, message));
-      }
-      final String project;
-      final List<String> ids;
-      try {
-        project = await accounts.project(provider, account);
-        ids = await accounts.modelIds(provider, account);
-      } on CodexException catch (error) {
-        lastError = '${account.displayName}: ${error.message}';
-        lastStatus = 401;
-        tried.add(account.id);
-        continue;
-      }
-      final sent = antigravityModelId(
-        ids,
-        modelId,
-        effort.isEmpty ? null : effort,
-      );
-      final request = convertClaudeRequestToAntigravity(
-        body,
-        model: sent,
-        effort: effort.isEmpty ? null : effort,
-        store: _signatures,
-      )..['sessionId'] = conversation;
-      final (payload, encoded, gzipped) = await _encodeJsonGzipped({
-        'model': sent,
-        'project': project,
-        'userAgent': 'antigravity',
-        'requestType': 'agent',
-        'requestId': 'agent-${_uuid()}',
-        'request': request,
-      });
-      String? rejected;
-      var waited = false;
-      for (var attempt = 0; attempt < 3; attempt++) {
-        final String token;
-        try {
-          token = await accounts.accessToken(
-            provider,
-            account,
-            rejected: rejected,
-          );
-        } on CodexException catch (error) {
-          lastError = '${account.displayName}: ${error.message}';
-          lastStatus = 401;
-          break;
-        }
-        final upstreamRequest = await client.postUrl(accounts.endpoints.stream);
-        accounts.headers(token).forEach(upstreamRequest.headers.set);
-        custom.forEach(upstreamRequest.headers.set);
-        upstreamRequest.headers
-          ..contentType = ContentType.json
-          ..set(HttpHeaders.acceptHeader, 'text/event-stream');
-        if (gzipped) {
-          upstreamRequest.headers.set(
-            HttpHeaders.contentEncodingHeader,
-            'gzip',
-          );
-        }
-        upstreamRequest.contentLength = encoded.length;
-        meter?.trace?.sending(
-          method: 'POST',
-          url: accounts.endpoints.stream,
-          headers: UsageTraceMessage.headersOf(upstreamRequest.headers.forEach),
-          body: payload,
-        );
-        final upstream = await _sendToChannel(
-          upstreamRequest,
-          encoded,
-          response,
-        );
-        final status = upstream.statusCode;
-        meter?.trace?.answered(
-          status,
-          UsageTraceMessage.headersOf(upstream.headers.forEach),
-        );
-        if (status >= 400) {
-          final text = await _failureBody(upstream);
-          meter?.trace?.upstreamText(text);
-          if (status == 401 && rejected == null) {
-            rejected = token;
-            continue;
-          }
-          final message = upstreamErrorMessage(status, text);
-          if (status == 429) {
-            final now = DateTime.now();
-            if (antigravityLimitReset(status, text, now) case final until?) {
-              accounts.markLimited(provider, account, modelId, until);
-            } else if (antigravityRetryAfter(text) case final delay?
-                when !waited) {
-              // A moment's rate limit: the same account, once more.
-              waited = true;
-              await Future<void>.delayed(delay);
-              continue;
-            }
-          }
-          if (status == 401 || status == 403 || status == 429) {
-            accounts.markError(provider, account, message);
-            lastError = '${account.displayName}: $message';
-            lastStatus = status;
-            break;
-          }
-          meter?.fail(message);
-          _onError?.call(provider.id, message);
-          _retryableAnswer(status, text);
-          return _json(response, status, anthropicError(status, message));
-        }
-        accounts.markError(provider, account, null);
-        _onError?.call(provider.id, null);
-        meter
-          ?..answered()
-          ..account = account.displayName;
-        final trace = meter?.trace;
-        final lines = _whileClient(upstream)
-            .transform(const Utf8Decoder(allowMalformed: true))
-            .transform(const LineSplitter());
-        final translator = AntigravityResponseTranslator(
-          model: '${body['model'] ?? modelId}',
-          store: _signatures,
-        );
-        if (!stream) {
-          await for (final line in lines) {
-            trace?.upstreamText('$line\n');
-            meter?.upstreamLine(line);
-            translator.convert(line);
-          }
-          translator.finish();
-          final message = antigravityMessage(translator.events);
-          if (message == null) {
-            meter?.fail('${provider.name} ended without a reply');
-            return _fail(
-              response,
-              502,
-              '${provider.name} ended without a reply',
-            );
-          }
-          meter?.message(message);
-          return _json(response, 200, message);
-        }
-        _startEvents(response);
-        await for (final line in lines) {
-          trace?.upstreamText('$line\n');
-          meter?.upstreamLine(line);
-          final frames = translator.convert(line);
-          if (frames.isEmpty) continue;
-          response.write(frames);
-          meter?.events(frames);
-          await response.flush();
-        }
-        final end = translator.finish();
-        if (end.isNotEmpty) {
-          response.write(end);
-          meter?.events(end);
-        }
-        return response.close();
-      }
-      tried.add(account.id);
-    }
-  }
-
   /// [body] to a Gemini-compatible provider (`generateContent` /
   /// `streamGenerateContent?alt=sse`), using its API key (`x-goog-api-key`),
   /// translated back into Anthropic Messages SSE or JSON.
@@ -1729,22 +1484,6 @@ class ModelProxy {
     return response.close();
   }
 
-  /// A version 4 UUID.
-  static String _uuid() {
-    final random = Random.secure();
-    final bytes = [for (var i = 0; i < 16; i++) random.nextInt(256)];
-    bytes[6] = bytes[6] & 0x0f | 0x40;
-    bytes[8] = bytes[8] & 0x3f | 0x80;
-    final hex = [for (final b in bytes) b.toRadixString(16).padLeft(2, '0')];
-    return [
-      hex.sublist(0, 4),
-      hex.sublist(4, 6),
-      hex.sublist(6, 8),
-      hex.sublist(8, 10),
-      hex.sublist(10),
-    ].map((part) => part.join()).join('-');
-  }
-
   static Stream<String> _rest(
     List<String> head,
     StreamIterator<String> rest,
@@ -1793,23 +1532,6 @@ class ModelProxy {
     (String, List<int>) encode() {
       final text = jsonEncode(json);
       return (text, utf8.encode(text));
-    }
-
-    return _slot?.large ?? false ? Isolate.run(encode) : encode();
-  }
-
-  /// [json] as [_encodeJson] gives it, its bytes gzipped (and true) when
-  /// large enough to be worth it: for an upstream that takes a gzipped
-  /// request (Antigravity), whose long conversations, their screenshots
-  /// sent again each turn, run to megabytes.
-  static Future<(String, List<int>, bool)> _encodeJsonGzipped(
-    Object? json,
-  ) async {
-    (String, List<int>, bool) encode() {
-      final text = jsonEncode(json);
-      final bytes = utf8.encode(text);
-      if (bytes.length < 16 * 1024) return (text, bytes, false);
-      return (text, GZipCodec(level: 1).encode(bytes), true);
     }
 
     return _slot?.large ?? false ? Isolate.run(encode) : encode();

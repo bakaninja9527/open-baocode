@@ -133,7 +133,7 @@ class _ChatQuotaBarState extends State<ChatQuotaBar>
     final ref = parseModelRef(widget.session.selected(KernelChoiceKind.model));
     return switch (_providers.provider(ref?.provider)) {
       final provider?
-          when (provider.protocol.usesAccounts &&
+          when (provider.protocol == ProviderProtocol.codex &&
                   provider.accounts.isNotEmpty) ||
               provider.protocol == ProviderProtocol.agy =>
         provider,
