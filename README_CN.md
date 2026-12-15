@@ -4,6 +4,12 @@
 
 Open-BaoCode 是基于 [BaoCode](https://github.com/baocode-dev/baocode) 独立维护的桌面编程助手和 IDE，支持 Windows、macOS 和 Linux。社区分支专注修复影响日常使用的问题、适配模型接口，欢迎提交 PR 和 Issue。上游团队不负责本分支的发布和支持。
 
+## 原生内核与跨内核协作
+
+在「设置 → 模型 → 代理内核与全局规则」检查 Codex CLI 路径。需单独安装 [Codex CLI](https://developers.openai.com/codex/cli/)，再在社区版里配置 ChatGPT 账号或兼容的 Responses 供应商。已安装时，ChatGPT 和通过 Responses 接入的 GPT 优先使用原生 Codex。Claude、DeepSeek 等兼容模型沿用 Claude Code 或内置内核。Antigravity CLI 账号使用 agy。
+
+在供应商页面底部可设置默认内核和单模型覆盖。主对话和子对话都能从标题栏的文档按钮查看提示词、单独指定内核和全局规则。切换后从下一条消息开始生效，交接的历史有长度限制。通过会话工具可让主代理分派工作，例如「请让一个用 Claude Code 的子代理检查这次改动，并把结果和失败原因发回来」。中断的消息保留在待重试列表，重试前请先确认已执行的操作。[配置与测试说明](docs/community-engines.md)
+
 ## 第一次使用
 
 1. 在原版设置里确认数据目录，退出应用并备份。社区版使用独立安装标识和数据目录，首次使用需要重新配置账号。请勿让两个程序同时读写同一份数据库。

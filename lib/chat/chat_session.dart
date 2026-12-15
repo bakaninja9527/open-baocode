@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
 import '../kernel/agent_kernel.dart';
+import '../models/engine_route.dart';
 import '../kernel/kernel_event.dart';
 import '../kernel/kernel_registry.dart';
 import '../kernel/kernel_types.dart';
@@ -310,6 +311,11 @@ class ChatSession extends ChangeNotifier implements ChatFeed {
       : _transcript.itemAt(_transcript.length - 1);
 
   // --- The kernel -------------------------------------------------------------
+
+  SelectsEngine? get routing => switch (_kernel) {
+    final SelectsEngine route => route,
+    _ => null,
+  };
 
   InspectsLocalPrompt? get promptInspector => switch (_kernel) {
     final InspectsLocalPrompt inspector => inspector,

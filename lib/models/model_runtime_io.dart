@@ -67,6 +67,11 @@ final ModelProxy _proxy = ModelProxy(
   usage: () => UsageLedger.current,
 );
 
+Future<NativeCodexEndpoint> openCodexEndpoint(
+  NativeCodexTarget target,
+  String session,
+) => _proxy.openCodexEndpoint(target, session);
+
 /// The app's image generation, over [ModelProviders.current].
 final ImageGenerator _images = ImageGenerator(
   codex: _codex,

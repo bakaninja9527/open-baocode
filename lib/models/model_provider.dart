@@ -275,7 +275,9 @@ class ProviderModel {
   /// The effort picked unless another is: [defaultEffort] if offered,
   /// else the first; null with none offered.
   String? get initialEffort {
-    final levels = effortLevels;
+    // A long-running request must be explicitly chosen, never inferred
+    // from an upstream's list order.
+    final levels = effortLevels.where((level) => level != 'persistent');
     return levels.contains(defaultEffort) ? defaultEffort : levels.firstOrNull;
   }
 

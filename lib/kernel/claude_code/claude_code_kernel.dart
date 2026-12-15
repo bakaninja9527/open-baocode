@@ -12,6 +12,7 @@ import '../../chat/chat_models.dart';
 import '../../chat/composer/paste_store.dart';
 import '../../chat/composer/remote_drops.dart';
 import '../../models/codex/codex_service.dart';
+import '../../models/engine_route.dart';
 import '../../models/global_rules.dart';
 import '../../models/launch_environment.dart';
 import '../../models/model_icons.dart';
@@ -46,6 +47,7 @@ import '../kernel_types.dart';
 import '../transcript.dart';
 import '../queued_messages.dart';
 import 'claude_code_transport.dart';
+import 'claude_core_setting.dart';
 import 'claude_code_translator.dart';
 import 'claude_elicitation.dart';
 import 'claude_goal.dart';
@@ -131,6 +133,7 @@ class ClaudeCodeKernel
     implements
         AgentKernel,
         InspectsLocalPrompt,
+        SelectsEngine,
         SelectsModel,
         SelectsMode,
         StartsPlans,
@@ -192,6 +195,13 @@ class ClaudeCodeKernel
     _live.add(this);
     _sessionId = _context.resume?.id;
     final settings = _context.settings;
+    _engine =
+        ModelEngine.parse(settings[SelectsEngine.engineKey]) ??
+        ModelEngine.auto;
+    final savedRules = settings[SelectsEngine.rulesKey];
+    if (savedRules != null && SelectsEngine.profiles.contains(savedRules)) {
+      _profile = savedRules;
+    }
     _work = _pick(settings[KernelChoiceKind.mode.name], _works, 'agent');
     _approval = _pick(
       settings[KernelChoiceKind.permission.name],
@@ -792,7 +802,124 @@ class ClaudeCodeKernel
     );
   }
 
+  ModelEngine _engine = ModelEngine.auto;
+  String _profile = 'auto';
+
+  bool get _localInteractive =>
+      !RemoteLocation.isRemote(_cwd) &&
+      _workspace?.ownPrompt != true &&
+      _workspace?.tools == null;
+
+  @override
+  ModelEngine get engineChoice => _engine;
+  @override
+  String get rulesChoice => _profile;
+  @override
+  bool get canSelectEngine =>
+      _localInteractive &&
+      !_disposed &&
+      _turn == null &&
+      !_cliWorking &&
+      _queued.isEmpty &&
+      _permissions.isEmpty &&
+      !_translator.workingInBackground;
+  @override
+  List<ModelEngine> enginesFor(String? model) => _compatible(model);
+  @override
+  List<ModelEngine> get availableEngines => _compatible(_model);
+
+  List<ModelEngine> _compatible(String? model) {
+    final custom = _resolveCustom(model);
+    return ModelEngine.compatible(
+      custom?.$1.protocolOf(custom.$2),
+      builtinOnly: custom != null && _providers.builtinCoreOnly(custom.$1),
+      restricted: !_localInteractive,
+    );
+  }
+
+  bool _prefersCodex(ModelProvider provider, ProviderModel info) {
+    final protocol = provider.protocolOf(info);
+    return protocol == ProviderProtocol.codex ||
+        (protocol == ProviderProtocol.openaiResponses &&
+            GlobalRules.family(info.id, protocol) == 'GPT');
+  }
+
+  ModelEngine _route(String? model) {
+    final custom = _resolveCustom(model);
+    if (custom == null) return ModelEngine.auto;
+    final (provider, info) = custom;
+    if (provider.protocolOf(info) == ProviderProtocol.agy) {
+      return ModelEngine.agy;
+    }
+    if (!_localInteractive) return ModelEngine.auto;
+    final options = _compatible(model);
+    final preference = _engine != ModelEngine.auto && options.contains(_engine)
+        ? _engine
+        : _providers.engineFor(provider, info);
+    if (preference != ModelEngine.auto && options.contains(preference)) {
+      return preference;
+    }
+    if (_providers.autoEngine &&
+        _prefersCodex(provider, info) &&
+        _providers.codexExecutable != null) {
+      return ModelEngine.codex;
+    }
+    // Honour the user's existing Claude Code / built-in preference.
+    return ModelEngine.auto;
+  }
+
+  @override
+  bool get codexUnavailable {
+    final custom = _custom;
+    return custom != null &&
+        _localInteractive &&
+        (_route(_model) == ModelEngine.codex ||
+            (_engine == ModelEngine.auto &&
+                _providers.autoEngine &&
+                _providers.engineFor(custom.$1, custom.$2) ==
+                    ModelEngine.auto &&
+                _prefersCodex(custom.$1, custom.$2))) &&
+        _providers.codexExecutable == null;
+  }
+
+  @override
+  ModelEngine get effectiveEngine {
+    final engine = _route(_model);
+    if (engine != ModelEngine.auto) return engine;
+    final custom = _custom;
+    if (custom == null) return ModelEngine.claude;
+    if (_providers.builtinCoreOnly(custom.$1)) return ModelEngine.builtin;
+    return ClaudeCore.current() == ClaudeCore.cli
+        ? ModelEngine.claude
+        : ModelEngine.builtin;
+  }
+
+  @override
+  void selectEngine({ModelEngine? engine, String? rules}) {
+    if (!canSelectEngine) {
+      throw StateError('Wait for the session to become idle.');
+    }
+    if (engine != null && !availableEngines.contains(engine)) {
+      throw ArgumentError('This model cannot use ${engine.label}.');
+    }
+    if (rules != null && !SelectsEngine.profiles.contains(rules)) {
+      throw ArgumentError('Unknown rule profile.');
+    }
+    _engine = engine ?? _engine;
+    _profile = rules ?? _profile;
+    if (_running && !_conversationStarted) {
+      restart();
+    } else {
+      emitInfoChanged();
+    }
+  }
+
   String _rulePathFor(String? model) {
+    if (_localInteractive && _profile != 'auto') {
+      if (_profile == 'none') return '';
+      return _providers.globalRules[_profile] ??
+          GlobalRules.automatic(_profile);
+    }
     if ((!_providers.autoRules && _providers.globalRules.isEmpty) ||
         RemoteLocation.isRemote(_cwd) ||
         _workspace?.ownPrompt == true) {
@@ -824,6 +951,8 @@ class ClaudeCodeKernel
     final source = live ? _loadedRule : await GlobalRules.load(next);
     final view = <String, Object?>{
       'selected': label,
+      'engineName': effectiveEngine.label,
+      'ruleProfile': _profile,
       'pending': changed,
       'live': live,
       'path': GlobalRules.expand(live ? _loadedPath : next),
@@ -873,11 +1002,16 @@ class ClaudeCodeKernel
       // the model's window.
       final custom = _custom;
       final target = _launchTarget;
+      final route = _route(_model);
+      final useCodex = route == ModelEngine.codex && custom != null;
       final rulePath = _rulePathFor(_model);
       _ruleStamp = GlobalRules.stamp(rulePath);
-      final rules = rulePath.isEmpty
+      final loaded = rulePath.isEmpty
           ? const RuleSource()
           : await GlobalRules.load(rulePath);
+      final rules = useCodex && loaded.native
+          ? RuleSource(text: loaded.text, problem: loaded.problem)
+          : loaded;
       final (:model, :effort, provider: _, window: _) = target;
       // Through the proxy, the effort goes with the model's name; to
       // Anthropic's API, as Claude Code's own, if it is one of its.
@@ -887,7 +1021,8 @@ class ClaudeCodeKernel
           custom != null &&
           custom.$1.protocolOf(custom.$2) == ProviderProtocol.agy;
       Map<String, String>? env;
-      if ((custom, model) case ((final provider, _), final model?) when !agy) {
+      if ((custom, model) case ((final provider, _), final model?)
+          when !agy && !useCodex) {
         try {
           env = {
             // The window picked, as the model's own: else the CLI holds
@@ -933,8 +1068,20 @@ class ClaudeCodeKernel
           env: env,
           // Antigravity's models on BaoCode's own core alone: the session's,
           // or those its roles pick (a subagent's).
-          builtinCore: custom != null && _providers.builtinCoreOnly(custom.$1),
+          builtinCore:
+              route == ModelEngine.builtin ||
+              (custom != null && _providers.builtinCoreOnly(custom.$1)),
           agy: agy,
+          claudeCli: route == ModelEngine.claude,
+          codex: useCodex
+              ? (
+                  providerId: custom.$1.id,
+                  modelId: custom.$2.id,
+                  effort: effort,
+                  fast: _pickedFast[_model] ?? false,
+                )
+              : null,
+          codexExecutable: useCodex ? _providers.codexExecutable : null,
           directories: [...?workspace?.folders, ...?workspace?.reaches],
           folderInstructions: workspace?.folders.isNotEmpty ?? false,
           // Long pastes are kept on this machine: only its agent reads them.
@@ -943,7 +1090,9 @@ class ClaudeCodeKernel
               ? RemoteDrops.folders
               : [?PasteStore.directory],
           instructions: rules.appendTo(workspace?.instructions),
-          ruleExcludes: rulePath.isNotEmpty && !rules.native
+          ruleExcludes:
+              (_profile == 'none' && _localInteractive) ||
+                  (rulePath.isNotEmpty && !rules.native)
               ? GlobalRules.excludes
               : const [],
           ruleDigest: rulePath.isEmpty ? null : rules.digest(rulePath),
@@ -1189,7 +1338,12 @@ class ClaudeCodeKernel
                 NoticeItem(NoticeKind.error, _health.message ?? '$error'),
               ),
             );
-            if (_transport == null) _parkQueue();
+            if (_transport == null) {
+              _parkQueue();
+              if (_route(_model) == ModelEngine.codex) {
+                _park(turn, interrupted: true);
+              }
+            }
             _endTurn(interrupted: true);
           }
         });
@@ -4417,10 +4571,9 @@ class ClaudeCodeKernel
   };
 
   /// The kernel endpoint id that [model] runs on.
-  String _kernelIdOf(String? model) => switch (_resolveCustom(model)) {
-    (final provider, final info)
-        when provider.protocolOf(info) == ProviderProtocol.agy =>
-      ClaudeTranslator.antigravityKernelId,
+  String _kernelIdOf(String? model) => switch (_route(model)) {
+    ModelEngine.agy => ClaudeTranslator.antigravityKernelId,
+    ModelEngine.codex => ClaudeTranslator.codexKernelId,
     _ => ClaudeTranslator.claudeCodeKernelId,
   };
 
@@ -4432,10 +4585,22 @@ class ClaudeCodeKernel
 
   /// What a session on [model] is started on: '' for Claude Code as the
   /// user set it up, else the provider and its setup.
-  String _providerKeyOf(String? model) => switch (_resolveCustom(model)) {
-    (final provider, _) => '${provider.id}|${provider.launchFingerprint}',
-    null => '',
-  };
+  String _providerKeyOf(String? model) {
+    final custom = _resolveCustom(model);
+    if (custom == null) return '';
+    final (provider, info) = custom;
+    final route = _route(model);
+    // Each native connection is scoped to a single model and speed.
+    final native = route == ModelEngine.codex
+        ? jsonEncode([
+            info.id,
+            _effortFor(provider, info),
+            _pickedFast[model] ?? false,
+            _providers.codexExecutable,
+          ])
+        : '';
+    return '${provider.id}|${provider.launchFingerprint}|${route.name}|$_profile|$native';
+  }
 
   String get _providerKey => _providerKeyOf(_model);
 
@@ -4514,6 +4679,7 @@ class ClaudeCodeKernel
   /// which resumes it there).
   void _selectModel(String id, {bool keep = true}) {
     if (keep) _keepModelSettings();
+    if (!_compatible(id).contains(_engine)) _engine = ModelEngine.auto;
     // Picked again over the one answering in its place: switched back to.
     final again = _fallback != null;
     _fallback = null;

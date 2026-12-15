@@ -11,6 +11,7 @@ import 'package:flutter/foundation.dart';
 import '../../network/tls.dart';
 import '../../usage/usage_capture.dart';
 import '../../usage/usage_ledger.dart';
+import '../../usage/usage_record.dart' show UsageClass;
 import '../../usage/usage_trace.dart';
 import '../antigravity/antigravity_accounts_io.dart';
 import '../antigravity/antigravity_api.dart';
@@ -25,12 +26,15 @@ import 'translate/antigravity_request.dart';
 import 'translate/antigravity_response.dart';
 import 'translate/antigravity_signature.dart';
 import 'translate/gemini_request.dart';
+import 'translate/json_value.dart';
 import 'translate/openai_chat_request.dart';
 import 'translate/openai_chat_response.dart';
 import 'translate/responses_request.dart';
 import 'translate/responses_response.dart';
 import 'translate/thinking.dart';
 import 'watched_socket.dart';
+
+part 'native_responses.dart';
 
 /// Anthropic's Messages API on this machine, in front of the upstreams
 /// that speak OpenAI's: Claude Code is pointed at it
@@ -129,6 +133,8 @@ class ModelProxy {
     ].join();
   }
 
+  final _native = <String, ({NativeCodexTarget target, String session})>{};
+
   Future<HttpServer>? _server;
   WatchedServerSocket? _sockets;
   HttpClient? _client;
@@ -161,6 +167,7 @@ class ModelProxy {
   }
 
   Future<void> close() async {
+    _native.clear();
     final server = await _server;
     _server = null;
     await server?.close(force: true);
@@ -254,10 +261,13 @@ class ModelProxy {
     UsageMeter? meter;
     UsageLedger? ledger;
     try {
+      final segments = request.uri.pathSegments;
+      if (segments.length >= 4 && segments[3] == 'responses') {
+        return await _nativeResponses(request);
+      }
       if (!_authorized(request)) {
         return await _fail(response, 401, 'Not this proxy\'s token');
       }
-      final segments = request.uri.pathSegments;
       if (request.method != 'POST' ||
           segments.length < 4 ||
           segments[0] != 'p' ||

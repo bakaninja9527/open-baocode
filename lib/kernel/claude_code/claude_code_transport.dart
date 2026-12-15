@@ -66,6 +66,9 @@ class ClaudeLaunch {
     this.env,
     this.builtinCore = false,
     this.agy = false,
+    this.claudeCli = false,
+    this.codex,
+    this.codexExecutable,
     this.settingsPath,
     this.promptPath,
     this.directories = const [],
@@ -198,6 +201,11 @@ class ClaudeLaunch {
   /// level, [env] none.
   final bool agy;
 
+  /// Only a local, explicitly routed launch overrides the user's core.
+  final bool claudeCli;
+  final NativeCodexTarget? codex;
+  final String? codexExecutable;
+
   /// A file the flag settings ([settings]) are written to, given in their
   /// place: so that a key in them is in no command line.
   final String? settingsPath;
@@ -256,6 +264,9 @@ class ClaudeLaunch {
     env: env ?? this.env,
     builtinCore: builtinCore,
     agy: agy,
+    claudeCli: claudeCli,
+    codex: codex,
+    codexExecutable: codexExecutable,
     settingsPath: settingsPath ?? this.settingsPath,
     promptPath: promptPath ?? this.promptPath,
     directories: directories,

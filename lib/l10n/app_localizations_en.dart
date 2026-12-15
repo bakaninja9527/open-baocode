@@ -3038,7 +3038,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String noticeKernelSwitch(String from, String to) {
-    return 'Context moved losslessly from $from to $to';
+    return 'Conversation switched from $from to $to';
   }
 
   @override
@@ -15617,4 +15617,51 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get queueRetryWarning => 'Retry (may repeat actions)';
+
+  @override
+  String get engineRulesTitle => 'Agent engines and global rules';
+
+  @override
+  String get engineMatch => 'Choose an engine automatically';
+
+  @override
+  String get engineMatchHelp =>
+      'For local chats, choose Codex for ChatGPT and GPT on Responses when installed. Claude Code or the built-in engine handles other compatible models. Antigravity CLI accounts use agy. Manual choices take priority.';
+
+  @override
+  String get engineCli => 'Codex CLI executable';
+
+  @override
+  String get engineCliMissing =>
+      'Codex CLI not found. Install it or set an absolute path. Automatic selection keeps the existing engine.';
+
+  @override
+  String get engineCliHelp =>
+      'Leave blank to search PATH and common installation folders.';
+
+  @override
+  String get engineAuto => 'Automatic';
+
+  @override
+  String get engineModel => 'Model engine';
+
+  @override
+  String get engineProvider => 'Default engine for this upstream';
+
+  @override
+  String get engineSession => 'Conversation engine';
+
+  @override
+  String get engineProfile => 'Global rules for this conversation';
+
+  @override
+  String get engineNoRules => 'Project rules only';
+
+  @override
+  String get engineNext =>
+      'Changes apply to the next message. The selected model receives the chosen rule file. Engine switches carry over a bounded history.';
+
+  @override
+  String get engineBusy =>
+      'Wait for this turn and its background tasks to finish before switching.';
 }

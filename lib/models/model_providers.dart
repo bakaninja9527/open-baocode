@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../channel/channel_setup.dart' show ChannelSetup;
 import '../kernel/claude_code/claude_core_setting.dart';
 import '../settings/user_settings.dart';
+import 'engine_route.dart';
 import 'global_rules.dart';
 import 'model_provider.dart';
 import 'secret_store.dart';
@@ -61,6 +62,52 @@ class ModelProviders extends ChangeNotifier {
 
   /// The app's; main() points it at settings.json.
   static ModelProviders current = ModelProviders.memory();
+
+  static const enginesKey = 'models.engines';
+  static const codexPathKey = 'models.codexExecutable';
+  static const autoEngineKey = 'models.autoEngine';
+  static String? Function(String? configured) findCodex = (_) => null;
+
+  bool get autoEngine => _read(autoEngineKey) != false;
+  Future<void> setAutoEngine(bool value) => _write(autoEngineKey, value);
+  String? get codexPath => switch (_read(codexPathKey)) {
+    final String value when value.trim().isNotEmpty => value.trim(),
+    _ => null,
+  };
+  String? get codexExecutable => findCodex(codexPath);
+  Future<void> setCodexPath(String path) =>
+      _write(codexPathKey, path.trim().isEmpty ? null : path.trim());
+
+  Map<String, ModelEngine> get engines => switch (_read(enginesKey)) {
+    final Map settings => {
+      for (final entry in settings.entries)
+        if (entry.key is String && entry.value is String)
+          entry.key as String: ?ModelEngine.parse(entry.value as String),
+    },
+    _ => const {},
+  };
+
+  Future<void> setEngine(String key, ModelEngine engine) {
+    final updated = {...engines};
+    if (engine == ModelEngine.auto) {
+      updated.remove(key);
+    } else {
+      updated[key] = engine;
+    }
+    return _write(
+      enginesKey,
+      updated.isEmpty
+          ? null
+          : updated.map((k, value) => MapEntry(k, value.name)),
+    );
+  }
+
+  ModelEngine engineFor(ModelProvider provider, ProviderModel model) {
+    final selected = engines;
+    return selected[modelRef(provider.id, model.id)] ??
+        selected['provider:${provider.id}'] ??
+        ModelEngine.auto;
+  }
 
   bool get autoRules => _read(GlobalRules.autoKey) != false;
   Future<void> setAutoRules(bool value) => _write(GlobalRules.autoKey, value);

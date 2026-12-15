@@ -2,7 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../ide/ide_menu.dart';
 import '../../ide/ide_modal.dart';
+import '../../models/engine_route.dart';
+import '../../settings/pages/settings_dropdown.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/workbench_theme.dart' show themeColors;
@@ -29,13 +32,17 @@ void showCurrentPrompt(BuildContext context, ChatSession session) {
   unawaited(
     showIdeModal<void>(
       context,
-      builder: (_) => PromptInspectorDialog(read: inspector.inspectPrompt),
+      builder: (_) => PromptInspectorDialog(
+        read: inspector.inspectPrompt,
+        session: session,
+      ),
     ),
   );
 }
 
 class PromptInspectorDialog extends StatefulWidget {
-  const PromptInspectorDialog({super.key, required this.read});
+  const PromptInspectorDialog({super.key, required this.read, this.session});
+  final ChatSession? session;
   final Future<Map<String, Object?>> Function() read;
   @override
   State<PromptInspectorDialog> createState() => _PromptInspectorDialogState();
@@ -43,6 +50,89 @@ class PromptInspectorDialog extends StatefulWidget {
 
 class _PromptInspectorDialogState extends State<PromptInspectorDialog> {
   late Future<Map<String, Object?>> snapshot = widget.read();
+
+  Widget _routing(ChatSession session) => ListenableBuilder(
+    listenable: session,
+    builder: (context, _) {
+      final route = session.routing;
+      if (route == null) return const SizedBox.shrink();
+      final l = context.l10n;
+      String label(ModelEngine e) => e == ModelEngine.auto
+          ? '${l.engineAuto} · ${route.effectiveEngine.label}'
+          : e.label;
+      String rules(String profile) => switch (profile) {
+        'auto' => l.engineAuto,
+        'none' => l.engineNoRules,
+        _ => profile,
+      };
+      void pick({ModelEngine? engine, String? profile}) {
+        if (!mounted || !route.canSelectEngine) return;
+        route.selectEngine(engine: engine, rules: profile);
+        setState(() => snapshot = widget.read());
+      }
+
+      final style = TextStyle(fontSize: 12, color: AppColors.textMuted);
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (route.canSelectEngine)
+              Wrap(
+                spacing: 20,
+                runSpacing: 8,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(l.engineSession, style: style),
+                      const SizedBox(height: 4),
+                      SettingsDropdown(
+                        current: label(route.engineChoice),
+                        semanticLabel: l.engineSession,
+                        entries: () => [
+                          for (final e in route.availableEngines)
+                            IdeMenuAction(
+                              label(e),
+                              checked: route.engineChoice == e,
+                              onSelected: () => pick(engine: e),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(l.engineProfile, style: style),
+                      const SizedBox(height: 4),
+                      SettingsDropdown(
+                        current: rules(route.rulesChoice),
+                        semanticLabel: l.engineProfile,
+                        entries: () => [
+                          for (final p in SelectsEngine.profiles)
+                            IdeMenuAction(
+                              rules(p),
+                              checked: route.rulesChoice == p,
+                              onSelected: () => pick(profile: p),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            const SizedBox(height: 8),
+            Text(
+              route.canSelectEngine ? l.engineNext : l.engineBusy,
+              style: style,
+            ),
+            if (route.codexUnavailable) Text(l.engineCliMissing, style: style),
+          ],
+        ),
+      );
+    },
+  );
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
@@ -95,9 +185,13 @@ class _PromptInspectorDialogState extends State<PromptInspectorDialog> {
           return ListView(
             key: ObjectKey(snapshot),
             children: [
+              if (widget.session case final session?) _routing(session),
               SelectableText(
                 [
-                  if (text('engine').isNotEmpty) text('engine'),
+                  if (text('engine').isNotEmpty)
+                    text('engine')
+                  else if (text('engineName').isNotEmpty)
+                    text('engineName'),
                   text('loadedModel'),
                 ].join('  ·  '),
                 style: TextStyle(

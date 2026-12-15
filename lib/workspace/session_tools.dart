@@ -10,6 +10,9 @@ import '../ide/git/git_service.dart';
 import '../kernel/agent_kernel.dart' show KernelChoiceKind;
 import '../kernel/claude_code/claude_sdk_tools.dart';
 import '../kernel/kernel_types.dart';
+import '../models/engine_route.dart';
+import '../models/model_providers.dart';
+import '../remote/remote_location.dart';
 import '../remote/project_host.dart';
 import '../remote/remote_services.dart' show remoteGitService;
 import '../remote/ssh_host.dart' show SshHost;
@@ -59,6 +62,78 @@ abstract interface class SessionToolsBots {
 /// wrote to reports back to it by itself ([_Reports]). The bots that look
 /// after the user's agents have them too ([SessionToolsBots]).
 abstract final class SessionTools {
+  static const _routing = {
+    'engine': {
+      'type': 'string',
+      'enum': ['auto', 'codex', 'claude', 'builtin', 'agy'],
+      'description': 'Use the configured engine by default. Choose a compatible engine only when requested. See session_models.',
+    },
+    'rules': {
+      'type': 'string',
+      'enum': SelectsEngine.profiles,
+      'description': 'Global rule profile. Defaults to model and upstream rules. A different profile requires permission. Never supply a path.',
+    },
+  };
+
+  static Future<({ModelEngine? engine, String? rules})> _route(
+    Map<String, Object?> input,
+    ClaudeSdkCall call,
+    ChatSession? session,
+    String? model,
+    String cwd,
+  ) async {
+    final name = input['engine'];
+    final profile = input['rules'];
+    if (name == null && profile == null) return (engine: null, rules: null);
+    final route = session?.routing;
+    if (route == null ||
+        RemoteLocation.isRemote(cwd) ||
+        _botAt(call.cwd) != null) {
+      throw StateError(
+        'Engine overrides require a local interactive conversation.',
+      );
+    }
+    final engine = name is String ? ModelEngine.parse(name) : null;
+    if (name != null &&
+        (engine == null || !route.enginesFor(model).contains(engine))) {
+      throw ArgumentError(
+        'Incompatible engine for this model. See session_models.',
+      );
+    }
+    if (engine == ModelEngine.codex &&
+        ModelProviders.current.codexExecutable == null) {
+      throw StateError('Codex CLI is unavailable. Check Settings → Models.');
+    }
+    if (profile != null && !SelectsEngine.profiles.contains(profile)) {
+      throw ArgumentError('Use a named rule profile from session_models.');
+    }
+    if (profile != null && profile != 'auto') {
+      final decision = await call.ask?.call(
+        ApprovalRequest(
+          id: '',
+          title: 'Change global rules for a delegated conversation?',
+          toolName: 'session_rules',
+          reason:
+              'Model ${model ?? 'default'} · Profile $profile. '
+              'The selected model may receive the contents of that rule file.',
+        ),
+      );
+      if (decision != ApprovalDecision.allowOnce &&
+          decision != ApprovalDecision.allowAlways) {
+        throw StateError(
+          'Global rule change not approved. No message delivered.',
+        );
+      }
+    }
+    return (engine: engine, rules: profile as String?);
+  }
+
+  static String _engineOf(ChatSession session) => switch (session.routing) {
+    final route? =>
+      ' · ${route.effectiveEngine.label} · rules ${route.rulesChoice}',
+    null => '',
+  };
+
   static const names = [
     'session_list',
     'session_read',
@@ -329,7 +404,7 @@ abstract final class SessionTools {
                 '${switch (_modelOf(thread)) {
                   final model? => ', on $model',
                   null => '',
-                }}.',
+                }}${_engineOf(session)}.',
             if (_waitsFor(session) case final asked?)
               '$asked Only the user can answer it.',
             for (final (_, message) in session.queued)
@@ -369,6 +444,7 @@ abstract final class SessionTools {
                 'default for new conversations if none. Pick one only for '
                 'a reason (the user asked, or the task is light or hard).',
           },
+          ..._routing,
           'worktree': {
             'type': 'string',
             'description':
@@ -390,6 +466,13 @@ abstract final class SessionTools {
             ),
             _ => null,
           };
+          final route = await _route(
+            input,
+            call,
+            caller?.session,
+            model?.id ?? workspace.newAgentModel,
+            project.path,
+          );
           final worktree = switch (input['worktree']) {
             final String branch when branch.trim().isNotEmpty =>
               await _newWorktree(workspace, project, branch.trim()),
@@ -399,6 +482,11 @@ abstract final class SessionTools {
           final session = thread.session;
           if (model != null) {
             _select(session.models, model.id);
+          }
+          if (route.engine != null || route.rules != null) {
+            final routing = session.routing;
+            if (routing == null) throw StateError('No local engine available.');
+            routing.selectEngine(engine: route.engine, rules: route.rules);
           }
           // A bot's leave (all, with no one at the computer) not passed on:
           // the user's default for new conversations.
@@ -427,7 +515,7 @@ abstract final class SessionTools {
                 '${switch (_modelOf(thread)) {
                   final model? => ', on $model',
                   null => '',
-                }}.',
+                }}${_engineOf(session)}.',
             if (worktree case (:final path, :final branch))
               'It works in $path, on the new branch $branch.',
             _toldOf(call.cwd),
@@ -449,6 +537,7 @@ abstract final class SessionTools {
         {
           'session': sessionId,
           'text': {'type': 'string'},
+          ..._routing,
           'model': {
             'type': 'string',
             'description':
@@ -477,7 +566,29 @@ abstract final class SessionTools {
             return 'Not delivered: it is at work and takes no message '
                 'until its turn ends. Try again then (session_wait).';
           }
+          final requested = switch (input['model']) {
+            final String name when name.trim().isNotEmpty => _modelNamed(
+              session.models?.options ?? const [],
+              name.trim(),
+            ).id,
+            _ => session.selected(KernelChoiceKind.model),
+          };
+          if ((input['engine'] != null || input['rules'] != null) &&
+              session.routing?.canSelectEngine != true) {
+            return 'Not delivered: wait for the local conversation to be idle before changing engines or rules.';
+          }
+          final route = await _route(
+            input,
+            call,
+            session,
+            requested,
+            thread.project.path,
+          );
           final working = session.isStreaming;
+          if ((route.engine != null || route.rules != null) &&
+              session.routing?.canSelectEngine != true) {
+            return 'Not delivered: the conversation is no longer idle.';
+          }
           if (input['model'] case final String name
               when name.trim().isNotEmpty) {
             final model = _modelNamed(
@@ -490,6 +601,12 @@ abstract final class SessionTools {
                   'ends (session_wait).';
             }
             _select(session.models, model.id);
+          }
+          if (route.engine != null || route.rules != null) {
+            session.routing!.selectEngine(
+              engine: route.engine,
+              rules: route.rules,
+            );
           }
           _hand(workspace, call, thread, text);
           _sent[key] = (text, now);
@@ -525,6 +642,10 @@ abstract final class SessionTools {
             }
             lines.add(
               '${heading == null ? '' : '  '}${option.id} | ${option.label}'
+              '${switch (caller?.session.routing) {
+                final route? => ' | engines: ${route.enginesFor(option.id).map((e) => e.name).join(', ')}',
+                null => '',
+              }}'
               '${option.id == fresh ? ' | new conversations start on it' : ''}'
               '${option.id == mine ? ' | you are on it' : ''}',
             );

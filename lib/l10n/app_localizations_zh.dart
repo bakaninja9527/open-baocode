@@ -2952,7 +2952,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String noticeKernelSwitch(String from, String to) {
-    return '上下文已从 $from 无损转到 $to';
+    return '对话已从 $from 切换至 $to';
   }
 
   @override
@@ -14753,4 +14753,47 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get queueRetryWarning => '重试（可能重复已执行的操作）';
+
+  @override
+  String get engineRulesTitle => '代理内核与全局规则';
+
+  @override
+  String get engineMatch => '自动匹配内核';
+
+  @override
+  String get engineMatchHelp =>
+      '本地对话优先用已安装的 Codex 运行 ChatGPT 和 Responses 协议的 GPT 模型。Claude 和 DeepSeek 等兼容模型沿用 Claude Code 或内置内核。Antigravity CLI 账号使用 agy。手动指定优先。';
+
+  @override
+  String get engineCli => 'Codex CLI 可执行文件';
+
+  @override
+  String get engineCliMissing => '找不到 Codex CLI。请安装或填写绝对路径。自动匹配时会沿用现有内核。';
+
+  @override
+  String get engineCliHelp => '留空时在 PATH 和常用安装目录中查找。';
+
+  @override
+  String get engineAuto => '自动';
+
+  @override
+  String get engineModel => '模型内核';
+
+  @override
+  String get engineProvider => '供应商默认内核';
+
+  @override
+  String get engineSession => '当前对话内核';
+
+  @override
+  String get engineProfile => '当前对话全局规则';
+
+  @override
+  String get engineNoRules => '仅项目规则';
+
+  @override
+  String get engineNext => '更改从下一条消息生效。所选模型会收到指定的规则内容。切换内核时会传递有长度限制的对话记录。';
+
+  @override
+  String get engineBusy => '请等当前轮次和后台任务结束后再切换。';
 }

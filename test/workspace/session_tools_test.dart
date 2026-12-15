@@ -1,4 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
+
+import 'package:bao_agent/bao_agent.dart' show SessionStore;
+import 'package:baocode/kernel/codex/codex_session.dart';
+import 'package:baocode/models/engine_route.dart';
+import 'package:baocode/models/model_provider.dart';
+import 'package:baocode/models/model_providers.dart';
+
 import 'dart:io';
 
 import 'package:baocode/chat/chat_models.dart';
@@ -14,7 +22,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
+import '../kernel/fake_codex_server.dart';
+
 void main() {
+  FakeCodexServer? native;
   final launches = <ClaudeLaunch>[];
   final processes = <_OwnSession>[];
   late KernelDescriptor kernel;
@@ -26,8 +37,26 @@ void main() {
     create: (context) => ClaudeCodeKernel(
       kernel,
       context,
+      providerEnvironment: (provider, model) async => {
+        'ANTHROPIC_BASE_URL': 'http://127.0.0.1:1',
+      },
       start: (launch) async {
         launches.add(launch);
+        if (launch.codex != null && native != null) {
+          return CodexSession(
+            launch: launch,
+            server: native!,
+            store: SessionStore(
+              sessionId: launch.resume ?? 'native-test',
+              cwd: launch.cwd,
+            ),
+            endpoint: (
+              baseUrl: 'http://127.0.0.1:1',
+              token: 'test-local',
+              close: () {},
+            ),
+          );
+        }
         final process = _OwnSession(
           await MockClaudeCodeTransport.start(launch),
           launch.resume ?? 'session-${launches.length}',
@@ -42,6 +71,7 @@ void main() {
   var on = true;
 
   setUp(() {
+    native = null;
     launches.clear();
     processes.clear();
     on = true;
@@ -232,6 +262,148 @@ void main() {
     final id = RegExp(r'Started: (\S+) in').firstMatch(answer)![1];
     return SessionTools.threadOf(workspace, id!)!;
   }
+
+  Future<FakeCodexServer> withNative() async {
+    final previous = ModelProviders.current;
+    final find = ModelProviders.findCodex;
+    final providers = ModelProviders.memory(
+      providers: const [
+        ModelProvider(
+          id: 'relay',
+          name: 'Relay',
+          protocol: ProviderProtocol.openaiResponses,
+          baseUrl: 'https://relay.invalid',
+          models: [
+            ProviderModel(id: 'gpt-6.3-astra'),
+            ProviderModel(
+              id: 'claude-opus',
+              protocol: ProviderProtocol.anthropic,
+            ),
+          ],
+        ),
+      ],
+    );
+    await providers.setAutoRules(false);
+    final gpt = File(p.join(app, 'gpt.md'))..writeAsStringSync('GPT_ONLY');
+    final claude = File(p.join(app, 'claude.md'))
+      ..writeAsStringSync('CLAUDE_ONLY');
+    await providers.setGlobalRule('GPT', gpt.path);
+    await providers.setGlobalRule('Claude', claude.path);
+    ModelProviders.current = providers;
+    ModelProviders.findCodex = (_) => '/fake/codex';
+    addTearDown(() {
+      ModelProviders.current = previous;
+      ModelProviders.findCodex = find;
+    });
+    return native = FakeCodexServer();
+  }
+
+  for (final fail in [false, true]) {
+    test(
+      'Claude coordinator receives native Codex child report (failure=$fail)',
+      () async {
+        final server = await withNative();
+        final boss = await lead(permission: 'default');
+        server.onTurn = (s) {
+          if (fail) {
+            s.complete(status: 'failed', error: 'worker disconnected');
+          } else {
+            s.text('Codex child completed');
+            s.complete();
+          }
+        };
+        final answer = await call('session_new', {
+          'text': 'check the result',
+          'title': 'Native child',
+          'model': '@relay/gpt-6.3-astra',
+          'engine': 'codex',
+          'rules': 'auto',
+        }, from: boss.id);
+        expect(answer, startsWith('Started:'));
+        final child = started(answer);
+        await until(() => fromAgents(boss).isNotEmpty);
+        expect(child.session.routing!.effectiveEngine, ModelEngine.codex);
+        expect(server.starts, hasLength(1));
+        expect(
+          launches.firstWhere((l) => l.codex != null).instructions,
+          contains('GPT_ONLY'),
+        );
+        expect(
+          launches.firstWhere((l) => l.codex != null).instructions,
+          isNot(contains('CLAUDE_ONLY')),
+        );
+        final report = fromAgents(boss).single;
+        expect(
+          report.$2,
+          contains(fail ? 'worker disconnected' : 'Codex child completed'),
+        );
+        if (fail) expect(child.session.queued.single.$2.retryOnly, isTrue);
+      },
+    );
+  }
+
+  test('Codex coordinator delegates through dynamic tools to Claude and gets the reply', () async {
+    final server = await withNative();
+    server.onTurn = (s) {
+      if (s.starts.length == 1) {
+        s.send('item/tool/call', {
+          'tool': 'session_new',
+          'callId': 'child-request',
+          'arguments': {
+            'text': 'review (quick)',
+            'model': '@relay/claude-opus',
+            'engine': 'claude',
+            'title': 'Claude child',
+          },
+        }, id: 57);
+      } else {
+        s.text('Received');
+        s.complete();
+      }
+    };
+    server.onReply = (s) {
+      s.text('Waiting');
+      s.complete();
+    };
+    final boss = workspace.startAgent(workspace.projectAt(app));
+    workspace.rename(boss, 'Codex lead');
+    final models = boss.session.models!;
+    models.onSelected(
+      models.options.firstWhere((m) => m.id == '@relay/gpt-6.3-astra'),
+    );
+    boss.session.send(const ComposerMessage(text: 'delegate'));
+    await until(() => server.replies.isNotEmpty, seconds: 4);
+    expect(jsonEncode(server.replies.single), contains('Started:'));
+    await until(() => server.starts.length == 2, seconds: 4);
+    expect(jsonEncode(server.starts.last), contains('All looked at.'));
+    expect(fromAgents(boss).single.$2, _quickReply);
+    final worker = launches.firstWhere((l) => l.claudeCli);
+    expect(worker.instructions, contains('CLAUDE_ONLY'));
+    expect(worker.instructions, isNot(contains('GPT_ONLY')));
+    expect(boss.session.routing!.effectiveEngine, ModelEngine.codex);
+  });
+
+  test(
+    'invalid child routes and unapproved rule files never start work',
+    () async {
+      final server = await withNative();
+      final boss = await lead();
+      final count = launches.length;
+      for (final options in [
+        {'engine': 'codex', 'model': '@relay/claude-opus'},
+        {'engine': 'agy', 'model': '@relay/gpt-6.3-astra'},
+        {'rules': '/tmp/private'},
+        {'rules': 'GPT', 'model': '@relay/claude-opus'},
+      ]) {
+        expect(
+          await call('session_new', {'text': 'no', ...options}, from: boss.id),
+          isNot(startsWith('Started:')),
+        );
+      }
+      expect(server.starts, isEmpty);
+      expect(launches, hasLength(count));
+    },
+  );
 
   test(
     'session_send reports a pending instruction after the worker exits',

@@ -87,7 +87,14 @@ jobs:
             $bundle = "build/windows/${{ matrix.arch }}/runner/Release"
             if ((Get-FileHash "$dest/$file").Hash -ne (Get-FileHash "$bundle/$file").Hash) { throw "Mismatch $file" }
           }
-          flutter test --no-pub test/platform/windows_desktop_tool_test.dart test/models/windows_rules_test.dart
+          flutter test --no-pub test/platform/windows_desktop_tool_test.dart test/models/windows_rules_test.dart test/models/engine_route_test.dart
+      - name: Verify native Codex and the Windows npm shim with a local test server
+        if: runner.os == 'Windows' && matrix.arch == 'x64'
+        shell: pwsh
+        run: |
+          npm install --prefix "$env:RUNNER_TEMP\codex" --no-audit --no-fund --ignore-scripts @openai/codex@0.174.0
+          $env:OPEN_BAOCODE_CODEX_SMOKE = "$env:RUNNER_TEMP\codex\node_modules\.bin\codex.cmd"
+          flutter test --no-pub test/kernel/native_codex_cli_test.dart
       - if: runner.os == 'macOS'
         run: |
           dart run tool/build_macos.dart --remote-built

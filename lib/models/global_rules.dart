@@ -216,8 +216,8 @@ class RuleSource {
   final String? problem;
 
   // For the normal Claude path defer to its loader, including @imports.
-  String? appendTo(String? instructions) {
-    if (native || text.isEmpty) return instructions;
+  String? appendTo(String? instructions, {bool nativeLoader = true}) {
+    if ((native && nativeLoader) || text.isEmpty) return instructions;
     return [
       'Global user instructions for the current model (project-specific rules take precedence):\n$text',
       if (instructions != null && instructions.isNotEmpty) instructions,

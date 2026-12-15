@@ -28,6 +28,12 @@ jobs:
       - uses: ./.github/actions/bao-iroh-prebuilt
         with:
           image: ubuntu-24.04
+      - name: Exercise real Codex app-server with an isolated, loopback-only test upstream
+        run: |
+          npm install --prefix "$RUNNER_TEMP/codex" --no-audit --no-fund --ignore-scripts @openai/codex@0.174.0
+          export OPEN_BAOCODE_CODEX_SMOKE="$RUNNER_TEMP/codex/node_modules/.bin/codex"
+          "$OPEN_BAOCODE_CODEX_SMOKE" --version
+          flutter test --no-pub test/kernel/native_codex_{cli,session}_test.dart test/models/engine_route_test.dart
       - name: Run core regression tests
         run: |
           flutter test --no-pub \
@@ -47,7 +53,7 @@ jobs:
       - name: Check settings, model switching, desktop integration and translations
         run: |
           flutter test --no-pub \
-            test/kernel/agy_transport_test.dart test/chat/{retry_turn,limit_reset_panel}_test.dart \
+            test/kernel/agy_transport_test.dart test/chat/{retry_turn,limit_reset_panel,kernel_switch_shot}_test.dart \
             test/settings/models_page_test.dart test/l10n_test.dart test/window/{code_args,app_windows}_test.dart \
             test/models/{kernel_models,models,featured_upstreams_io,upstream_import}_test.dart \
             test/bash_exe/bao_bash_test.dart test/link/virtual_display_manager_test.dart \

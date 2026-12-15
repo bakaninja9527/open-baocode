@@ -19,6 +19,7 @@ import '../kernel/agent_kernel.dart';
 import '../kernel/kernel_registry.dart';
 import '../kernel/kernel_types.dart';
 import '../l10n/l10n.dart';
+import '../models/engine_route.dart';
 import '../models/model_providers.dart';
 import '../theme/workbench_theme.dart' show ColorThemeStorage;
 import '../remote/remote_location.dart';
@@ -3536,6 +3537,7 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
     final id = thread.isOpen ? thread.session.sessionId : thread.record?.id;
     if (id == null) return false;
     final choices = {
+      if (thread.isOpen) ...?thread.session.routing?.savedChoices,
       for (final (kind, value) in [
         (KernelChoiceKind.mode, snapshot.mode),
         (KernelChoiceKind.permission, snapshot.permission),
@@ -3547,7 +3549,9 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
         kind.name: ?value,
       for (final entry
           in _agentSettings[id]?.entries ?? <String, String>{}.entries)
-        if (entry.key.startsWith('${KernelChoiceKind.fast.name}@'))
+        if (entry.key.startsWith('${KernelChoiceKind.fast.name}@') ||
+            (!thread.isOpen &&
+                const {SelectsEngine.engineKey, SelectsEngine.rulesKey}.contains(entry.key)))
           entry.key: entry.value,
       if (snapshot.model case final model? when snapshot.fast != null)
         modelSettingKey(KernelChoiceKind.fast, model): snapshot.fast!,
@@ -4200,6 +4204,7 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
     final record = await session.fork(title: title, before: before);
     if (record == null || _disposed) return null;
     final settings = {
+      ...?session.routing?.savedChoices,
       for (final kind in KernelChoiceKind.values)
         if (kind != KernelChoiceKind.fast) kind.name: ?session.selected(kind),
     };

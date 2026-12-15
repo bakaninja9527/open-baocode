@@ -5299,7 +5299,7 @@ abstract class AppLocalizations {
   /// Shown on the inline pill when a conversation switches between kernels (e.g. Claude Code to Antigravity ACP or back).
   ///
   /// In en, this message translates to:
-  /// **'Context moved losslessly from {from} to {to}'**
+  /// **'Conversation switched from {from} to {to}'**
   String noticeKernelSwitch(String from, String to);
 
   /// Shown on the inline divider when a runtime switches accounts mid-conversation (e.g. remote SSH Antigravity account switch), with a masked email.
@@ -25322,6 +25322,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Retry (may repeat actions)'**
   String get queueRetryWarning;
+
+  /// No description provided for @engineRulesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent engines and global rules'**
+  String get engineRulesTitle;
+
+  /// No description provided for @engineMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose an engine automatically'**
+  String get engineMatch;
+
+  /// No description provided for @engineMatchHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'For local chats, choose Codex for ChatGPT and GPT on Responses when installed. Claude Code or the built-in engine handles other compatible models. Antigravity CLI accounts use agy. Manual choices take priority.'**
+  String get engineMatchHelp;
+
+  /// No description provided for @engineCli.
+  ///
+  /// In en, this message translates to:
+  /// **'Codex CLI executable'**
+  String get engineCli;
+
+  /// No description provided for @engineCliMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Codex CLI not found. Install it or set an absolute path. Automatic selection keeps the existing engine.'**
+  String get engineCliMissing;
+
+  /// No description provided for @engineCliHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave blank to search PATH and common installation folders.'**
+  String get engineCliHelp;
+
+  /// No description provided for @engineAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic'**
+  String get engineAuto;
+
+  /// No description provided for @engineModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Model engine'**
+  String get engineModel;
+
+  /// No description provided for @engineProvider.
+  ///
+  /// In en, this message translates to:
+  /// **'Default engine for this upstream'**
+  String get engineProvider;
+
+  /// No description provided for @engineSession.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversation engine'**
+  String get engineSession;
+
+  /// No description provided for @engineProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Global rules for this conversation'**
+  String get engineProfile;
+
+  /// No description provided for @engineNoRules.
+  ///
+  /// In en, this message translates to:
+  /// **'Project rules only'**
+  String get engineNoRules;
+
+  /// No description provided for @engineNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes apply to the next message. The selected model receives the chosen rule file. Engine switches carry over a bounded history.'**
+  String get engineNext;
+
+  /// No description provided for @engineBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait for this turn and its background tasks to finish before switching.'**
+  String get engineBusy;
 }
 
 class _AppLocalizationsDelegate

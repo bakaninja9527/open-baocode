@@ -3073,7 +3073,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String noticeKernelSwitch(String from, String to) {
-    return 'Đã chuyển nguyên vẹn ngữ cảnh từ $from sang $to';
+    return 'Đã chuyển cuộc trò chuyện từ $from sang $to';
   }
 
   @override
@@ -15691,4 +15691,51 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get queueRetryWarning => 'Thử lại (có thể lặp lại thao tác)';
+
+  @override
+  String get engineRulesTitle => 'Bộ máy tác nhân và quy tắc chung';
+
+  @override
+  String get engineMatch => 'Tự chọn bộ máy';
+
+  @override
+  String get engineMatchHelp =>
+      'Ưu tiên Codex đã cài cho ChatGPT và GPT qua Responses. Các mô hình tương thích khác dùng Claude Code hoặc bộ máy tích hợp. Tài khoản Antigravity CLI dùng agy. Ưu tiên lựa chọn thủ công.';
+
+  @override
+  String get engineCli => 'Tệp thực thi Codex CLI';
+
+  @override
+  String get engineCliMissing =>
+      'Không tìm thấy Codex CLI. Hãy cài đặt hoặc nhập đường dẫn tuyệt đối. Chế độ tự động giữ bộ máy hiện tại.';
+
+  @override
+  String get engineCliHelp =>
+      'Để trống để tìm trong PATH và các thư mục cài đặt phổ biến.';
+
+  @override
+  String get engineAuto => 'Tự động';
+
+  @override
+  String get engineModel => 'Bộ máy của mô hình';
+
+  @override
+  String get engineProvider => 'Bộ máy mặc định của nhà cung cấp';
+
+  @override
+  String get engineSession => 'Bộ máy cuộc trò chuyện';
+
+  @override
+  String get engineProfile => 'Quy tắc chung của cuộc trò chuyện';
+
+  @override
+  String get engineNoRules => 'Chỉ quy tắc dự án';
+
+  @override
+  String get engineNext =>
+      'Thay đổi có hiệu lực từ tin tiếp theo. Mô hình sẽ nhận nội dung quy tắc đã chọn. Lịch sử chuyển giữa các bộ máy có giới hạn.';
+
+  @override
+  String get engineBusy =>
+      'Chờ lượt hiện tại và các tác vụ nền hoàn tất trước khi chuyển.';
 }

@@ -1819,7 +1819,7 @@
   "@noticeCompactedTokens": {"placeholders": {"tokens": {"type": "String"}}},
   "noticeCompactedFromTo": "{before} → {after} tokens",
   "@noticeCompactedFromTo": {"placeholders": {"before": {"type": "String"}, "after": {"type": "String"}}},
-  "noticeKernelSwitch": "Context moved losslessly from {from} to {to}",
+  "noticeKernelSwitch": "Conversation switched from {from} to {to}",
   "@noticeKernelSwitch": {
     "description": "Shown on the inline pill when a conversation switches between kernels (e.g. Claude Code to Antigravity ACP or back).",
     "placeholders": {
@@ -9782,5 +9782,19 @@
   "remoteOpenSshConfig": "Open ~/.ssh/config",
   "remoteDialogShortcutHint": "↑↓ Switch · ↵ Connect",
   "queueNeedsRetry": "Interrupted · Retry manually",
-  "queueRetryWarning": "Retry (may repeat actions)"
+  "queueRetryWarning": "Retry (may repeat actions)",
+  "engineRulesTitle": "Agent engines and global rules",
+  "engineMatch": "Choose an engine automatically",
+  "engineMatchHelp": "For local chats, choose Codex for ChatGPT and GPT on Responses when installed. Claude Code or the built-in engine handles other compatible models. Antigravity CLI accounts use agy. Manual choices take priority.",
+  "engineCli": "Codex CLI executable",
+  "engineCliMissing": "Codex CLI not found. Install it or set an absolute path. Automatic selection keeps the existing engine.",
+  "engineCliHelp": "Leave blank to search PATH and common installation folders.",
+  "engineAuto": "Automatic",
+  "engineModel": "Model engine",
+  "engineProvider": "Default engine for this upstream",
+  "engineSession": "Conversation engine",
+  "engineProfile": "Global rules for this conversation",
+  "engineNoRules": "Project rules only",
+  "engineNext": "Changes apply to the next message. The selected model receives the chosen rule file. Engine switches carry over a bounded history.",
+  "engineBusy": "Wait for this turn and its background tasks to finish before switching."
 }

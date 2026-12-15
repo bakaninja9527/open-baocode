@@ -6,6 +6,21 @@ import 'upstream.dart';
 /// asks for.
 typedef ProxyEndpoint = ({String baseUrl, String token});
 
+/// One local Codex app-server connection. It can reach only this
+/// provider/model, and never carries the provider's actual credentials.
+typedef NativeCodexTarget = ({
+  String providerId,
+  String modelId,
+  String? effort,
+  bool fast,
+});
+
+typedef NativeCodexEndpoint = ({
+  String baseUrl,
+  String token,
+  void Function() close,
+});
+
 /// The base URL on which BaoCode routes provider-qualified model names.
 Uri modelProxyUrl(int port, String providerId) => Uri(
   scheme: 'http',

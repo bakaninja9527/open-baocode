@@ -6,6 +6,8 @@ Open-BaoCode is an independent community fork of [BaoCode](https://github.com/ba
 
 ## What changes here
 
+- [Use native Codex and delegate across engines](docs/community-engines.md). Configure defaults by provider or model and switch local conversations independently. Codex CLI is a separate installation.
+
 - ChatGPT users can opt in to spending available credits after the five-hour window fills. Server limits and weekly restrictions still apply.
 - Select global instructions by model, provider or family. Review detected files in Settings → Models before sending project context to a provider. The prompt viewer shows local instructions available to the active engine.
 - The community app has its own installation identity and data directory. Back up existing data first. Sign in again in the new app. Avoid pointing both applications at a live shared database.

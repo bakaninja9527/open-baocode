@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../ide/ide_button.dart';
 import '../../ide/ide_menu.dart';
 import '../../l10n/l10n.dart';
+import '../../models/engine_route.dart';
 import '../../models/global_rules.dart';
 import '../../models/model_provider.dart';
 import '../../models/model_providers.dart';
@@ -34,6 +35,55 @@ class _GlobalRulesGroupState extends State<GlobalRulesGroup> {
     } on Object catch (e) {
       if (mounted) setState(() => error = e.toString());
     }
+  }
+
+  Future<void> _update(Future<void> Function() save) async {
+    try {
+      await save();
+      if (mounted) setState(() => error = null);
+    } on Object catch (e) {
+      if (mounted) setState(() => error = e.toString());
+    }
+  }
+
+  Widget _engine(
+    String key,
+    String label,
+    ProviderProtocol protocol, {
+    bool inherit = false,
+  }) {
+    final l = context.l10n;
+    final store = widget.store;
+    final provider = widget.provider!;
+    final choices = ModelEngine.compatible(
+      protocol,
+      builtinOnly: store.builtinCoreOnly(provider),
+    );
+    final value = store.engines[key];
+    final selected = choices.contains(value) ? value! : ModelEngine.auto;
+    String name(ModelEngine engine) => engine == ModelEngine.auto
+        ? (inherit ? l.ruleInherited : l.engineAuto)
+        : engine.label;
+    return SettingsRow(
+      label: label,
+      description:
+          selected == ModelEngine.codex && store.codexExecutable == null
+          ? l.engineCliMissing
+          : null,
+      trailing: SettingsDropdown(
+        current: name(selected),
+        semanticLabel: label,
+        entries: () => [
+          for (final engine in choices)
+            IdeMenuAction(
+              name(engine),
+              checked: selected == engine,
+              onSelected: () =>
+                  unawaited(_update(() => store.setEngine(key, engine))),
+            ),
+        ],
+      ),
+    );
   }
 
   Widget editor(
@@ -125,7 +175,7 @@ class _GlobalRulesGroupState extends State<GlobalRulesGroup> {
               )
               .length;
     return SettingsFolding(
-      title: l.ruleTitle,
+      title: l.engineRulesTitle,
       open: open,
       summary: count == 0
           ? (provider == null ? l.ruleByFamily : l.ruleByProvider)
@@ -137,6 +187,59 @@ class _GlobalRulesGroupState extends State<GlobalRulesGroup> {
           : [
               if (error case final message?) SettingsRow(label: message),
               if (provider == null) ...[
+                SettingsSwitchRow(
+                  label: l.engineMatch,
+                  description: l.engineMatchHelp,
+                  value: widget.store.autoEngine,
+                  onChanged: (value) =>
+                      _update(() => widget.store.setAutoEngine(value)),
+                ),
+                SettingsRow(
+                  label: l.engineCli,
+                  description:
+                      widget.store.codexExecutable ?? l.engineCliMissing,
+                  below: [
+                    LayoutBuilder(
+                      builder: (context, box) => SettingsTextField(
+                        key: ValueKey(('codex', widget.store.codexPath)),
+                        value: widget.store.codexPath ?? '',
+                        semanticLabel: l.engineCli,
+                        hint: l.engineCliHelp,
+                        width: box.maxWidth,
+                        onSubmitted: (value) => unawaited(
+                          _update(() => widget.store.setCodexPath(value)),
+                        ),
+                      ),
+                    ),
+                    Wrap(
+                      spacing: 6,
+                      children: [
+                        IdeButton(
+                          label: l.ruleBrowse,
+                          secondary: true,
+                          onPressed: () async {
+                            final paths = await WindowControls.pickOpenFiles(
+                              multiple: false,
+                            );
+                            if (mounted && paths.isNotEmpty) {
+                              await _update(
+                                () => widget.store.setCodexPath(paths.first),
+                              );
+                            }
+                          },
+                        ),
+                        if (widget.store.codexPath != null)
+                          IdeButton(
+                            label: l.ruleClear,
+                            secondary: true,
+                            onPressed: () => unawaited(
+                              _update(() => widget.store.setCodexPath('')),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
                 SettingsSwitchRow(
                   label: l.ruleAuto,
                   description: l.ruleAutoHelp,
@@ -162,6 +265,7 @@ class _GlobalRulesGroupState extends State<GlobalRulesGroup> {
                   suggestion: GlobalRules.gemini,
                 ),
               ] else ...[
+                _engine(providerKey, l.engineProvider, provider.protocol),
                 editor(providerKey, l.ruleProviderDefault),
                 if (selected != null) ...[
                   SettingsRow(
@@ -180,6 +284,12 @@ class _GlobalRulesGroupState extends State<GlobalRulesGroup> {
                           ),
                       ],
                     ),
+                  ),
+                  _engine(
+                    modelRef(provider.id, selected.id),
+                    l.engineModel,
+                    provider.protocolOf(selected),
+                    inherit: true,
                   ),
                   editor(
                     modelRef(provider.id, selected.id),
