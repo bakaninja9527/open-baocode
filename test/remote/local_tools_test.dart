@@ -1,6 +1,7 @@
 @TestOn('mac-os || linux')
 library;
 
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' show Locale;
 
@@ -217,6 +218,51 @@ void main() {
     );
     expect(text, contains('timed out after 1s'));
     expect(text, contains('start'));
+  });
+
+  test(
+    'a cancelled shell with a pipe held by its child returns promptly',
+    () async {
+      final cancel = Completer<void>();
+      final result = LocalTools.runHere(
+        'echo ready; sleep 3; echo never',
+        cwd: dir.path,
+        cancelled: cancel.future,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+      cancel.complete();
+      final output = await result.timeout(const Duration(seconds: 2));
+      expect(output, contains('stopped'));
+      expect(output, contains('ready'));
+      expect(output, isNot(contains('never')));
+    },
+  );
+
+  test('a normal shell exit preserves independent work and late cancellation is ignored', () async {
+    final cancel = Completer<void>();
+    final result = await LocalTools.runHere(
+      '(sleep 1; echo done > finished.txt) & echo launched',
+      cwd: dir.path,
+      cancelled: cancel.future,
+    );
+    expect(result, contains('Exit code: 0'));
+    expect(result, contains('launched'));
+    cancel.complete();
+    final file = File(p.join(dir.path, 'finished.txt'));
+    await until(
+      () => file.existsSync() && file.readAsStringSync().trim() == 'done',
+    );
+  });
+
+  test('large command output retains its status and Unicode tail', () async {
+    final result = await LocalTools.runHere(
+      "awk 'BEGIN {for (i=0;i<50000;i++) printf \"1234\"}'; echo 中文😀",
+      cwd: dir.path,
+    );
+    expect(result, contains('Exit code: 0'));
+    expect(result, contains('characters left out'));
+    expect(result, endsWith('中文😀'));
+    expect(result.length, lessThan(LocalTools.maxOutput + 100));
   });
 
   test('local_push and local_pull copy files and folders both ways', () async {
