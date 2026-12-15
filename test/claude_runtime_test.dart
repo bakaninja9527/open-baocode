@@ -13,6 +13,8 @@ import 'package:baocode/kernel/claude_code/local_claude_io.dart';
 import 'package:baocode/l10n/l10n.dart';
 import 'package:baocode/remote/remote_status.dart';
 import 'package:baocode/settings/pages/builtin_core_page.dart';
+import 'package:baocode/settings/pages/global_rules_group.dart';
+import 'package:baocode/settings/pages/settings_widgets.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -320,8 +322,17 @@ void main() {
     await show(const LocalClaudeFound('/usr/local/bin/claude', '2.1.3'));
     expect(find.text('Claude Code CLI'), findsOneWidget);
     expect(find.text('Built-in'), findsNothing);
-    // The Claude and Codex executable paths both default to discovery.
-    expect(find.text('Automatic'), findsNWidgets(2));
+    // Executable lookup belongs to its own row, independent of the rules.
+    for (final row in [
+      find.widgetWithText(SettingsRow, 'Claude Code CLI path'),
+      find.widgetWithText(EngineFileRow, 'Codex CLI path'),
+      find.widgetWithText(EngineFileRow, 'Oh My Pi'),
+    ]) {
+      expect(
+        find.descendant(of: row, matching: find.text('Automatic')),
+        findsOneWidget,
+      );
+    }
     expect(find.text('In use: /usr/local/bin/claude (2.1.3)'), findsOneWidget);
     await show(
       const LocalClaudeFound('/data/claude-2.1.4', '2.1.4', downloaded: true),
