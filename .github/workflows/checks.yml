@@ -73,6 +73,7 @@ jobs:
             test/bash_exe/bao_bash_test.dart test/link/{link_host,virtual_display_manager}_test.dart test/settings/mobile_page_test.dart \
             test/platform/child_process_registry_test.dart \
             test/diagnostics/{diagnostics_bundle,diagnostics_upload}_test.dart
+          flutter test --no-pub test/claude_runtime_test.dart --name 'Settings → Engines'
       - name: Check chat selection, linked content and recycled editor rows
         run: |
           flutter test --no-pub test/chat/{selection_copy_parity,composer_embeds,chat_find}_test.dart

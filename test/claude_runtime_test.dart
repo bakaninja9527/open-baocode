@@ -284,7 +284,16 @@ void main() {
 
   testWidgets('Settings → Engines: the path set, and the one in use under '
       'it', (tester) async {
-    // Tall enough for the Claude Code group, below the chat's.
+    // The shared test setup pins the CLI. This screen needs the app's
+    // automatic choice for both values of the installation probe.
+    final previous = ClaudeCore.current;
+    final installed = ClaudeCore.cliInstalled;
+    addTearDown(() {
+      ClaudeCore.current = previous;
+      ClaudeCore.cliInstalled = installed;
+    });
+    ClaudeCore.current = () => ClaudeCore.fallback;
+    ClaudeCore.cliInstalled = () => false;
     tester.view.physicalSize = const Size(1200, 3000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -308,7 +317,6 @@ void main() {
     expect(find.text('Built-in'), findsOneWidget);
     // With one installed: the CLI.
     ClaudeCore.cliInstalled = () => true;
-    addTearDown(() => ClaudeCore.cliInstalled = () => false);
     await show(const LocalClaudeFound('/usr/local/bin/claude', '2.1.3'));
     expect(find.text('Claude Code CLI'), findsOneWidget);
     expect(find.text('Built-in'), findsNothing);
