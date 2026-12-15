@@ -12,8 +12,11 @@ import 'package:baocode/bash_exe/bao_bash_view.dart';
 import 'package:baocode/tips/feature_tip.dart';
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:flutter/material.dart';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+
+import '../../tool/bundle_bash.dart';
 
 class _Storage implements TipStorage {
   final Map<String, Object?> values = {};
@@ -278,24 +281,30 @@ void main() {
       expect(BaoBash.cliEnvironment(const {}), isEmpty);
     });
 
-    test('the built-in core: the shell in use, Open-BaoCode Bash told', () async {
-      final host = _Host(latest: _latest('0.2.1'));
-      final bash = BaoBash.current = BaoBash(host: host, settings: _Settings());
-      expect(BaoBash.coreEnvironment(), {
-        'BAOCODE_SHELL': r'C:\Windows\system32\cmd.exe',
-      });
-      await bash.install();
-      final installed = bash.installed!.executable;
-      expect(BaoBash.coreEnvironment(), {
-        'BAOCODE_BASH': installed,
-        'BAOCODE_SHELL': installed,
-      });
-      await bash.choose(WindowsShell.powershell);
-      expect(
-        BaoBash.coreEnvironment()['BAOCODE_SHELL'],
-        endsWith('powershell.exe'),
-      );
-    });
+    test(
+      'the built-in core: the shell in use, Open-BaoCode Bash told',
+      () async {
+        final host = _Host(latest: _latest('0.2.1'));
+        final bash = BaoBash.current = BaoBash(
+          host: host,
+          settings: _Settings(),
+        );
+        expect(BaoBash.coreEnvironment(), {
+          'BAOCODE_SHELL': r'C:\Windows\system32\cmd.exe',
+        });
+        await bash.install();
+        final installed = bash.installed!.executable;
+        expect(BaoBash.coreEnvironment(), {
+          'BAOCODE_BASH': installed,
+          'BAOCODE_SHELL': installed,
+        });
+        await bash.choose(WindowsShell.powershell);
+        expect(
+          BaoBash.coreEnvironment()['BAOCODE_SHELL'],
+          endsWith('powershell.exe'),
+        );
+      },
+    );
 
     test('nothing where it is not offered', () {
       expect(BaoBash.cliEnvironment(const {}), isEmpty);
@@ -336,6 +345,46 @@ void main() {
       size: served.length,
       sha256: sha256 ?? '${crypto.sha256.convert(served)}',
       unpacked: exe.length,
+    );
+
+    test(
+      'Windows installer carries an offline optional Bash with verified source',
+      () async {
+        final src = Directory(p.join(root.path, 'source'))..createSync();
+        for (final name in [
+          'LICENSE',
+          'LICENSE-MIT',
+          'README.md',
+          'source.tar.gz',
+        ]) {
+          File(p.join(src.path, name)).writeAsStringSync('fixture $name');
+        }
+        File(p.join(src.path, 'Cargo.toml'))
+            .writeAsStringSync('version = "0.3.0"');
+        File(p.join(src.path, 'bash.exe')).writeAsBytesSync(exe);
+        final bundled = Directory(p.join(root.path, 'bundle'));
+        bundleBash(src, bundled);
+        final path = p.join(bundled.path, 'bash-exe');
+        final host = IoBaoBashHost(
+          p.join(root.path, 'installed'),
+          bundled: path,
+          environment: {'PROCESSOR_ARCHITECTURE': 'AMD64'},
+          client: () => throw StateError('No network expected'),
+        );
+        final release = BaoBashRelease.parse(
+          await host.fetchLatest(),
+          host.arch!,
+        )!;
+        final installed = await host.install(release, (_) {});
+        expect(await File(installed.executable).readAsBytes(), exe);
+        expect(installed.version, '0.3.0');
+        expect(File(p.join(path, 'source.tar.gz')).existsSync(), isTrue);
+        await host.uninstall();
+        expect(host.installed(), isNull);
+        File(p.join(path, 'bash.exe.gz')).writeAsBytesSync([1, 2, 3]);
+        await expectLater(host.install(release, (_) {}), throwsA(anything));
+        expect(host.installed(), isNull);
+      },
     );
 
     test('each version in its folder, the one before removed', () async {
@@ -425,46 +474,49 @@ void main() {
       expect(later.hintDismissed, isTrue);
     });
 
-    testWidgets('Command Line: the shells to pick, Open-BaoCode Bash under it', (
-      tester,
-    ) async {
-      final host = _Host(latest: _latest('0.1.0'));
-      final opened = <Uri>[];
-      final bash = BaoBash(host: host, settings: _Settings());
-      await pump(
-        tester,
-        SizedBox(
-          width: 900,
-          child: CommandLineSettings(bash: bash, open: opened.add),
-        ),
-      );
-      await tester.pump();
-      // cmd in use: no Git Bash here.
-      expect(find.text(r'In use: C:\Windows\system32\cmd.exe'), findsOne);
-      await tester.tap(find.text('cmd'));
-      await tester.pumpAndSettle();
-      expect(find.text('Git Bash'), findsNothing);
-      expect(find.text('PowerShell'), findsOne);
-      await tester.tap(find.text('Open-BaoCode Bash (recommended)'));
-      await tester.pumpAndSettle();
-      expect(find.text('Version 0.1.0 installed.'), findsOne);
-      expect(find.text('Uninstall'), findsOne);
-      expect(find.text('Update'), findsNothing);
+    testWidgets(
+      'Command Line: the shells to pick, Open-BaoCode Bash under it',
+      (tester) async {
+        final host = _Host(latest: _latest('0.1.0'));
+        final opened = <Uri>[];
+        final bash = BaoBash(host: host, settings: _Settings());
+        await pump(
+          tester,
+          SizedBox(
+            width: 900,
+            child: CommandLineSettings(bash: bash, open: opened.add),
+          ),
+        );
+        await tester.pump();
+        // cmd in use: no Git Bash here.
+        expect(find.text(r'In use: C:\Windows\system32\cmd.exe'), findsOne);
+        await tester.tap(find.text('cmd'));
+        await tester.pumpAndSettle();
+        expect(find.text('Git Bash'), findsNothing);
+        expect(find.text('PowerShell'), findsOne);
+        await tester.tap(find.text('Open-BaoCode Bash (recommended)'));
+        await tester.pumpAndSettle();
+        expect(find.text('Version 0.1.0 installed.'), findsOne);
+        expect(find.text('Uninstall'), findsOne);
+        expect(find.text('Update'), findsNothing);
 
-      host.latest = _latest('0.2.0');
-      await bash.check(force: true);
-      await tester.pump();
-      expect(
-        find.text('Version 0.1.0 installed. Version 0.2.0 is out.'),
-        findsOne,
-      );
-      expect(find.text('Update'), findsOne);
+        host.latest = _latest('0.2.0');
+        await bash.check(force: true);
+        await tester.pump();
+        expect(
+          find.text('Version 0.1.0 installed. Version 0.2.0 is out.'),
+          findsOne,
+        );
+        expect(find.text('Update'), findsOne);
 
-      await tester.tap(find.textContaining('github.com/baocode-dev/bash-exe'));
-      expect(
-        opened.single.toString(),
-        'https://github.com/baocode-dev/bash-exe',
-      );
-    });
+        await tester.tap(
+          find.textContaining('github.com/baocode-dev/bash-exe'),
+        );
+        expect(
+          opened.single.toString(),
+          'https://github.com/baocode-dev/bash-exe',
+        );
+      },
+    );
   });
 }

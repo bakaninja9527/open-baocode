@@ -274,6 +274,9 @@ class CodexSession
           },
         },
         'model_context_window': ?launch.autocompact,
+        // Keep native AGENTS.md precedence. Projects from other engines
+        // can supply the instruction file they already maintain.
+        'project_doc_fallback_filenames': ['CLAUDE.md', 'GEMINI.md'],
         'check_for_update_on_startup': false,
         'analytics.enabled': false,
       },

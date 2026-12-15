@@ -11,6 +11,7 @@ import '../kernel/agent_kernel.dart' show KernelChoiceKind;
 import '../kernel/claude_code/claude_sdk_tools.dart';
 import '../kernel/kernel_types.dart';
 import '../models/engine_route.dart';
+import '../models/model_provider.dart';
 import '../models/model_providers.dart';
 import '../remote/remote_location.dart';
 import '../remote/project_host.dart';
@@ -423,8 +424,8 @@ abstract final class SessionTools {
         'Starts a new conversation on a task, its first message [text] as '
             "from the user: in a project of theirs (this one's if none), "
             'with their approvals as yours are, on the model given '
-            "(session_models lists them) or else the user's default for new "
-            'conversations. It reports back to you by '
+            "(session_models lists them), the user's subagent model, or the "
+            'default for new conversations. It reports back to you by '
             'itself once it is done, fails or waits on the user. Only for '
             'work the user has you hand out.',
         {
@@ -459,8 +460,12 @@ abstract final class SessionTools {
           final project = projectNamed(input['project'], call);
           final caller = _callerOf(workspace, call);
           // Checked before anything is made.
-          final model = switch (input['model']) {
-            final String name when name.trim().isNotEmpty => _modelNamed(
+          final requested = switch (input['model']) {
+            final String name when name.trim().isNotEmpty => name.trim(),
+            _ => _delegatedModel(caller),
+          };
+          final model = switch (requested) {
+            final String name => _modelNamed(
               caller?.session.models?.options ?? const [],
               name.trim(),
             ),
@@ -632,6 +637,7 @@ abstract final class SessionTools {
           if (options.isEmpty) return 'No models known yet.';
           final mine = caller?.session.selected(KernelChoiceKind.model);
           final fresh = workspace.newAgentModel;
+          final delegated = _delegatedModel(caller);
           final lines = <String>[];
           String? group;
           for (final option in options) {
@@ -646,6 +652,7 @@ abstract final class SessionTools {
                 final route? => ' | engines: ${route.enginesFor(option.id).map((e) => e.name).join(', ')}',
                 null => '',
               }}'
+              '${option.id == delegated ? ' | default for delegated tasks' : ''}'
               '${option.id == fresh ? ' | new conversations start on it' : ''}'
               '${option.id == mine ? ' | you are on it' : ''}',
             );
@@ -918,6 +925,16 @@ abstract final class SessionTools {
   }
 
   static final _started = RegExp(r'^Started: (\S+)');
+
+  // Session tools use the same delegated-model preference as the native
+  // subagent role. Preserve qualified references across upstreams.
+  static String? _delegatedModel(AgentThread? caller) {
+    final current = caller?.session.selected(KernelChoiceKind.model);
+    final provider = ModelProviders.current.resolve(current)?.$1;
+    final role = provider?.roles.subagent;
+    if (provider == null || role == null || role.isEmpty) return null;
+    return parseModelRef(role) == null ? modelRef(provider.id, role) : role;
+  }
 
   static KernelOption _modelNamed(List<KernelOption> options, String name) {
     final wanted = name.toLowerCase();

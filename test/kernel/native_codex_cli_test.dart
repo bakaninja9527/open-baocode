@@ -164,124 +164,130 @@ void main() {
   });
 
   final cli = Platform.environment['OPEN_BAOCODE_CODEX_SMOKE'];
-  test(
-    'real app-server drives two loopback Responses calls and a session tool',
-    () async {
-      final dir = await Directory.systemTemp.createTemp('open-baocode-codex-');
-      addTearDown(() async => dir.delete(recursive: true));
-      final cwd = await Directory('${dir.path}/project').create();
-      final home = await Directory('${dir.path}/home').create();
-      await Directory('${cwd.path}/.git').create();
-      await File('${cwd.path}/AGENTS.md').writeAsString('PROJECT_RULE_MARKER');
-      await File('${home.path}/AGENTS.md').writeAsString('OTHER_HOME_MARKER');
-      var calls = 0;
-      ClaudeSdkTools.register(
-        ClaudeSdkTool(
-          name: 'session_wait',
-          description: 'Read child session result',
-          inputSchema: const {
-            'type': 'object',
-            'properties': {
-              'session': {'type': 'string'},
+  for (final file in ['AGENTS.md', 'CLAUDE.md']) {
+    test(
+      'real app-server drives two loopback Responses calls and a session tool ($file)',
+      () async {
+        final dir = await Directory.systemTemp.createTemp(
+          'open-baocode-codex-',
+        );
+        addTearDown(() async => dir.delete(recursive: true));
+        final cwd = await Directory('${dir.path}/project').create();
+        final home = await Directory('${dir.path}/home').create();
+        await Directory('${cwd.path}/.git').create();
+        await File('${cwd.path}/$file').writeAsString('PROJECT_RULE_MARKER');
+        await File('${home.path}/AGENTS.md').writeAsString('OTHER_HOME_MARKER');
+        var calls = 0;
+        ClaudeSdkTools.register(
+          ClaudeSdkTool(
+            name: 'session_wait',
+            description: 'Read child session result',
+            inputSchema: const {
+              'type': 'object',
+              'properties': {
+                'session': {'type': 'string'},
+              },
             },
-          },
-          run: (input, call) async {
-            calls++;
-            return 'child finished ${input['session']} for ${call.sessionId}';
-          },
-        ),
-      );
-      addTearDown(() => ClaudeSdkTools.unregister('session_wait'));
-      upstream.reply = (_) =>
-          (200, _events(tool: upstream.requests.length == 1));
-      final server = await CodexProcess.start(
-        executable: cli!,
-        cwd: cwd.path,
-        home: '${home.path}/isolated-codex',
-        environment: {
-          'HOME': home.path,
-          if (Platform.isWindows) ...{
-            for (final name in [
-              'SYSTEMROOT',
-              'WINDIR',
-              'COMSPEC',
-              'PATHEXT',
-              'TEMP',
-              'TMP',
-            ])
-              name: ?Platform.environment[name],
-            'USERPROFILE': home.path,
-            'LOCALAPPDATA': home.path,
-            'APPDATA': home.path,
-          },
-          'PATH': Platform.environment['PATH'] ?? '',
-          'HTTP_PROXY': 'http://127.0.0.1:1',
-          'HTTPS_PROXY': 'http://127.0.0.1:1',
-        },
-      );
-      final store = SessionStore(sessionId: 'suite', cwd: cwd.path);
-      final session = CodexSession(
-        launch: ClaudeLaunch(
+            run: (input, call) async {
+              calls++;
+              return 'child finished ${input['session']} for ${call.sessionId}';
+            },
+          ),
+        );
+        addTearDown(() => ClaudeSdkTools.unregister('session_wait'));
+        upstream.reply = (_) =>
+            (200, _events(tool: upstream.requests.length == 1));
+        final server = await CodexProcess.start(
+          executable: cli!,
           cwd: cwd.path,
-          codex: _target,
-          model: _target.modelId,
-          sdkServers: const [ClaudeSdkTools.server],
-          instructions: 'GLOBAL_RULE_MARKER',
-          autocompact: 128000,
-        ),
-        store: store,
-        server: server,
-        endpoint: endpoint,
-      );
-      addTearDown(() async {
-        session.close();
-        await session.exited.timeout(const Duration(seconds: 8));
-      });
-      final control = ControlChannel(session.write);
-      final done = Completer<_Json>();
-      session.messages.listen((e) async {
-        if (control.receive(e)) return;
-        if (e['type'] == 'control_request') {
-          final request = e['request'] as Map;
-          expect(request['subtype'], 'mcp_message');
-          final answer = await ClaudeSdkTools.handle(
-            request['message'] as _Json,
-            ClaudeSdkCall(cwd: cwd.path, sessionId: 'suite'),
-          );
-          control.respond(e['request_id'] as String, {'mcp_response': answer});
-        }
-        if ((e['type'] == 'result' || e['type'] == ClaudeExit.type) &&
-            !done.isCompleted) {
-          done.complete(e);
-        }
-      });
-      await control.request('initialize', {}, const Duration(seconds: 15));
-      session.write({
-        'type': 'user',
-        'uuid': 'first',
-        'message': {'content': 'demo'},
-      });
-      final result = await done.future.timeout(const Duration(seconds: 30));
-      expect(result['subtype'], 'success', reason: '$result');
-      expect(calls, 1);
-      expect(upstream.requests, hasLength(2));
-      final first = upstream.requests.first.body as Map;
-      expect(first['model'], _target.modelId);
-      expect(first['service_tier'], 'priority');
-      expect((first['reasoning'] as Map)['effort'], 'high');
-      expect(jsonEncode(first), contains('PROJECT_RULE_MARKER'));
-      expect(jsonEncode(first), contains('GLOBAL_RULE_MARKER'));
-      expect(jsonEncode(first), isNot(contains('OTHER_HOME_MARKER')));
-      expect(jsonEncode(first), isNot(contains(endpoint.token)));
-      expect(
-        jsonEncode(upstream.requests.last.body),
-        contains('child finished fake-child for suite'),
-      );
-      expect(jsonEncode(store.chain), contains('NATIVE_OK'));
-      expect(jsonEncode(store.chain), isNot(contains('GLOBAL_RULE_MARKER')));
-    },
-    skip: cli == null
-        ? 'Set OPEN_BAOCODE_CODEX_SMOKE to a Codex executable.'
-        : false,
-  );
+          home: '${home.path}/isolated-codex',
+          environment: {
+            'HOME': home.path,
+            if (Platform.isWindows) ...{
+              for (final name in [
+                'SYSTEMROOT',
+                'WINDIR',
+                'COMSPEC',
+                'PATHEXT',
+                'TEMP',
+                'TMP',
+              ])
+                name: ?Platform.environment[name],
+              'USERPROFILE': home.path,
+              'LOCALAPPDATA': home.path,
+              'APPDATA': home.path,
+            },
+            'PATH': Platform.environment['PATH'] ?? '',
+            'HTTP_PROXY': 'http://127.0.0.1:1',
+            'HTTPS_PROXY': 'http://127.0.0.1:1',
+          },
+        );
+        final store = SessionStore(sessionId: 'suite', cwd: cwd.path);
+        final session = CodexSession(
+          launch: ClaudeLaunch(
+            cwd: cwd.path,
+            codex: _target,
+            model: _target.modelId,
+            sdkServers: const [ClaudeSdkTools.server],
+            instructions: 'GLOBAL_RULE_MARKER',
+            autocompact: 128000,
+          ),
+          store: store,
+          server: server,
+          endpoint: endpoint,
+        );
+        addTearDown(() async {
+          session.close();
+          await session.exited.timeout(const Duration(seconds: 8));
+        });
+        final control = ControlChannel(session.write);
+        final done = Completer<_Json>();
+        session.messages.listen((e) async {
+          if (control.receive(e)) return;
+          if (e['type'] == 'control_request') {
+            final request = e['request'] as Map;
+            expect(request['subtype'], 'mcp_message');
+            final answer = await ClaudeSdkTools.handle(
+              request['message'] as _Json,
+              ClaudeSdkCall(cwd: cwd.path, sessionId: 'suite'),
+            );
+            control.respond(e['request_id'] as String, {
+              'mcp_response': answer,
+            });
+          }
+          if ((e['type'] == 'result' || e['type'] == ClaudeExit.type) &&
+              !done.isCompleted) {
+            done.complete(e);
+          }
+        });
+        await control.request('initialize', {}, const Duration(seconds: 15));
+        session.write({
+          'type': 'user',
+          'uuid': 'first',
+          'message': {'content': 'demo'},
+        });
+        final result = await done.future.timeout(const Duration(seconds: 30));
+        expect(result['subtype'], 'success', reason: '$result');
+        expect(calls, 1);
+        expect(upstream.requests, hasLength(2));
+        final first = upstream.requests.first.body as Map;
+        expect(first['model'], _target.modelId);
+        expect(first['service_tier'], 'priority');
+        expect((first['reasoning'] as Map)['effort'], 'high');
+        expect(jsonEncode(first), contains('PROJECT_RULE_MARKER'));
+        expect(jsonEncode(first), contains('GLOBAL_RULE_MARKER'));
+        expect(jsonEncode(first), isNot(contains('OTHER_HOME_MARKER')));
+        expect(jsonEncode(first), isNot(contains(endpoint.token)));
+        expect(
+          jsonEncode(upstream.requests.last.body),
+          contains('child finished fake-child for suite'),
+        );
+        expect(jsonEncode(store.chain), contains('NATIVE_OK'));
+        expect(jsonEncode(store.chain), isNot(contains('GLOBAL_RULE_MARKER')));
+      },
+      skip: cli == null
+          ? 'Set OPEN_BAOCODE_CODEX_SMOKE to a Codex executable.'
+          : false,
+    );
+  }
 }

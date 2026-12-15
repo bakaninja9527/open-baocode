@@ -73,8 +73,32 @@ jobs:
         with:
           name: remote
           path: build/remote
+      - name: Check out the pinned Bash helper source
+        if: runner.os == 'Windows'
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          repository: baocode-dev/bash-exe
+          ref: b649c538a09ca54da11ea3e646852b8089d54314
+          path: build/community-bash
       - if: runner.os == 'Windows'
-        run: dart run tool/build_windows.dart --remote-built --arch ${{ matrix.arch }}
+        uses: ./.github/actions/setup-rust
+        with:
+          dir: build/community-bash
+      - name: Build and exercise the optional offline Bash
+        if: runner.os == 'Windows'
+        shell: pwsh
+        working-directory: build/community-bash
+        run: |
+          $target = if ($env:RUNNER_ARCH -eq "ARM64") { "aarch64-pc-windows-msvc" } else { "x86_64-pc-windows-msvc" }
+          cargo build --locked --release -p bash-exe --target $target
+          if ($LASTEXITCODE -ne 0) { throw "Bash build failed" }
+          git archive --format=tar.gz --prefix=bash-exe/ --output=source.tar.gz HEAD
+          if ($LASTEXITCODE -ne 0) { throw "Bash source archive failed" }
+          Copy-Item "target/$target/release/bash.exe" bash.exe
+          & "$env:GITHUB_WORKSPACE/tool/test_bash_exe.ps1" ./bash.exe
+      - if: runner.os == 'Windows'
+        run: dart run tool/build_windows.dart --remote-built --bundled-bash --arch ${{ matrix.arch }}
       - name: Smoke-test Windows installer and installed payload
         if: runner.os == 'Windows'
         shell: pwsh
@@ -83,7 +107,7 @@ jobs:
           $dest = "$env:RUNNER_TEMP\Open-BaoCode"
           $setup = Start-Process -FilePath $exe -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER /DIR=`"$dest`"" -PassThru -Wait
           if ($setup.ExitCode -ne 0) { throw "Setup failed $($setup.ExitCode)" }
-          foreach ($file in @("baocode.exe", "data/app.so", "flutter_windows.dll", "remote/servers.json", "io.github.bakaninja9527.openbaocode.browser.json")) {
+          foreach ($file in @("baocode.exe", "bash-exe/bash.exe.gz", "bash-exe/source.tar.gz", "bash-exe/manifest.json", "data/app.so", "flutter_windows.dll", "remote/servers.json", "io.github.bakaninja9527.openbaocode.browser.json")) {
             $bundle = "build/windows/${{ matrix.arch }}/runner/Release"
             if ((Get-FileHash "$dest/$file").Hash -ne (Get-FileHash "$bundle/$file").Hash) { throw "Mismatch $file" }
           }

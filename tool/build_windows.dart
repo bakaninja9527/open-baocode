@@ -57,6 +57,8 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 
+import 'bundle_bash.dart';
+
 /// Where the bundle flutter leaves behind goes (for [arch]), and where the
 /// installer is written. Under build/, which the repository already ignores
 /// and flutter clean already removes.
@@ -246,6 +248,10 @@ Future<void> main(List<String> arguments) async {
   _step('Putting in OpenSSH for Windows $_openSshRelease ($arch)');
   await _putOpenSsh(root, bundle, arch);
   _checkBundle(bundle, [for (final name in _openSshFiles) 'openssh\\$name']);
+
+  if (arguments.contains('--bundled-bash')) {
+    bundleBash(Directory('${root.path}/build/community-bash'), bundle);
+  }
 
   _step('Compiling the installer');
   final iscc = _findIscc();

@@ -15,7 +15,10 @@ import 'bao_bash.dart';
 
 /// Windows': in the data directory's `tools/bash-exe/`.
 BaoBashHost? baoBashHost() => Platform.isWindows
-    ? IoBaoBashHost(p.join(DataDirectory.current.path, 'tools', 'bash-exe'))
+    ? IoBaoBashHost(
+        p.join(DataDirectory.current.path, 'tools', 'bash-exe'),
+        bundled: p.join(p.dirname(Platform.resolvedExecutable), 'bash-exe'),
+      )
     : null;
 
 /// BaoCode Bash in [root]: each version in a folder of its own
@@ -24,6 +27,7 @@ BaoBashHost? baoBashHost() => Platform.isWindows
 class IoBaoBashHost implements BaoBashHost {
   IoBaoBashHost(
     this.root, {
+    this.bundled,
     Map<String, String>? environment,
     HttpClient Function()? client,
     this.timeout = const Duration(seconds: 30),
@@ -34,6 +38,8 @@ class IoBaoBashHost implements BaoBashHost {
       HttpClient()..findProxy = NetworkProxy.instance.findProxy;
 
   final String root;
+  final String? bundled;
+  static final _embedded = Uri.parse('open-baocode-bundle:windows-bash');
   final Map<String, String> _environment;
   final HttpClient Function() _client;
 
@@ -74,6 +80,23 @@ class IoBaoBashHost implements BaoBashHost {
 
   @override
   Future<Object?> fetchLatest() async {
+    if (bundled case final dir?) {
+      final file = File(p.join(dir, 'manifest.json'));
+      if (await file.exists()) {
+        final data = jsonDecode(await file.readAsString()) as Map;
+        return {
+          'version': data['version'],
+          'files': {
+            arch: {
+              'url': _embedded.toString(),
+              'size': data['size'],
+              'sha256': data['sha256'],
+              'unpacked': data['unpacked'],
+            },
+          },
+        };
+      }
+    }
     final client = _client()..connectionTimeout = timeout;
     try {
       final request = await client.getUrl(BaoBashRelease.latestUrl);
@@ -121,6 +144,11 @@ class IoBaoBashHost implements BaoBashHost {
     BaoBashRelease release,
     void Function(double done) progress,
   ) async {
+    if (release.url == _embedded && bundled != null) {
+      final packed = await File(p.join(bundled!, 'bash.exe.gz')).readAsBytes();
+      progress(1);
+      return packed;
+    }
     final client = _client()..connectionTimeout = timeout;
     try {
       final request = await client.getUrl(release.url);

@@ -109,7 +109,7 @@ abstract interface class ShellSettings implements Listenable {
 }
 
 /// Where BaoCode Bash is installed, and what fetches it: the data
-/// directory's `tools/bash-exe/` and dl.baocode.dev (bao_bash_io.dart);
+/// directory's `tools/bash-exe/` and the installer payload (bao_bash_io.dart);
 /// replaceable under test. It also finds the other shells to pick from.
 abstract interface class BaoBashHost {
   /// This machine's architecture as the builds are named (`x64`,

@@ -342,46 +342,60 @@ void main() {
     );
   }
 
-  test('Codex coordinator delegates through dynamic tools to Claude and gets the reply', () async {
-    final server = await withNative();
-    server.onTurn = (s) {
-      if (s.starts.length == 1) {
-        s.send('item/tool/call', {
-          'tool': 'session_new',
-          'callId': 'child-request',
-          'arguments': {
-            'text': 'review (quick)',
-            'model': '@relay/claude-opus',
-            'engine': 'claude',
-            'title': 'Claude child',
-          },
-        }, id: 57);
-      } else {
-        s.text('Received');
-        s.complete();
-      }
-    };
-    server.onReply = (s) {
-      s.text('Waiting');
-      s.complete();
-    };
-    final boss = workspace.startAgent(workspace.projectAt(app));
-    workspace.rename(boss, 'Codex lead');
-    final models = boss.session.models!;
-    models.onSelected(
-      models.options.firstWhere((m) => m.id == '@relay/gpt-6.3-astra'),
+  for (final useRole in [true, false]) {
+    test(
+      'Codex coordinator delegates through dynamic tools to Claude and gets the reply (role=$useRole)',
+      () async {
+        final server = await withNative();
+        if (useRole) {
+          final providers = ModelProviders.current;
+          await providers.save(
+            providers
+                .provider('relay')!
+                .copyWith(roles: const ProviderRoles(subagent: 'claude-opus')),
+          );
+          await providers.setEngine('@relay/claude-opus', ModelEngine.claude);
+        }
+        server.onTurn = (s) {
+          if (s.starts.length == 1) {
+            s.send('item/tool/call', {
+              'tool': 'session_new',
+              'callId': 'child-request',
+              'arguments': {
+                'text': 'review (quick)',
+                if (!useRole) 'model': '@relay/claude-opus',
+                if (!useRole) 'engine': 'claude',
+                'title': 'Claude child',
+              },
+            }, id: 57);
+          } else {
+            s.text('Received');
+            s.complete();
+          }
+        };
+        server.onReply = (s) {
+          s.text('Waiting');
+          s.complete();
+        };
+        final boss = workspace.startAgent(workspace.projectAt(app));
+        workspace.rename(boss, 'Codex lead');
+        final models = boss.session.models!;
+        models.onSelected(
+          models.options.firstWhere((m) => m.id == '@relay/gpt-6.3-astra'),
+        );
+        boss.session.send(const ComposerMessage(text: 'delegate'));
+        await until(() => server.replies.isNotEmpty, seconds: 4);
+        expect(jsonEncode(server.replies.single), contains('Started:'));
+        await until(() => server.starts.length == 2, seconds: 4);
+        expect(jsonEncode(server.starts.last), contains('All looked at.'));
+        expect(fromAgents(boss).single.$2, _quickReply);
+        final worker = launches.firstWhere((l) => l.claudeCli);
+        expect(worker.instructions, contains('CLAUDE_ONLY'));
+        expect(worker.instructions, isNot(contains('GPT_ONLY')));
+        expect(boss.session.routing!.effectiveEngine, ModelEngine.codex);
+      },
     );
-    boss.session.send(const ComposerMessage(text: 'delegate'));
-    await until(() => server.replies.isNotEmpty, seconds: 4);
-    expect(jsonEncode(server.replies.single), contains('Started:'));
-    await until(() => server.starts.length == 2, seconds: 4);
-    expect(jsonEncode(server.starts.last), contains('All looked at.'));
-    expect(fromAgents(boss).single.$2, _quickReply);
-    final worker = launches.firstWhere((l) => l.claudeCli);
-    expect(worker.instructions, contains('CLAUDE_ONLY'));
-    expect(worker.instructions, isNot(contains('GPT_ONLY')));
-    expect(boss.session.routing!.effectiveEngine, ModelEngine.codex);
-  });
+  }
 
   test(
     'invalid child routes and unapproved rule files never start work',

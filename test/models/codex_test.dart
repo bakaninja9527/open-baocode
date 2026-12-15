@@ -1868,6 +1868,98 @@ void main() {
         }
       }
 
+      test('native Responses honors the opt-in and a real 429 even with a funded plan', () async {
+        const path = '/backend-api/codex/responses';
+        var limited = false;
+        openai.reply = (url, _, _) => switch (url) {
+          '/oauth/token' => tokens('test-access'),
+          '/backend-api/wham/usage' => (
+            200,
+            const {},
+            [
+              jsonEncode({
+                'rate_limit': {
+                  'allowed': false,
+                  'limit_reached': true,
+                  'primary_window': {
+                    'used_percent': 100,
+                    'limit_window_seconds': 18000,
+                    'reset_after_seconds': 3600,
+                  },
+                  'secondary_window': {
+                    'used_percent': 12,
+                    'limit_window_seconds': 604800,
+                    'reset_after_seconds': 86400,
+                  },
+                },
+                'credits': {'has_credits': true, 'balance': '7.50'},
+              }),
+            ],
+          ),
+          path when limited => (
+            429,
+            const {},
+            ['{"error":{"type":"usage_limit_reached","resets_in_seconds":180}}'],
+          ),
+          path => (200, const {'content-type': 'text/event-stream'}, _stream),
+          _ => (404, const {}, const []),
+        };
+        await accounts.refreshUsage(provider());
+        final endpoint = await proxy.openCodexEndpoint((
+          providerId: 'cx',
+          modelId: 'gpt-5',
+          effort: 'high',
+          fast: true,
+        ), 'session-native');
+        addTearDown(endpoint.close);
+        Future<int> request() async {
+          final client = HttpClient();
+          try {
+            final req = await client.postUrl(
+              Uri.parse('${endpoint.baseUrl}/responses'),
+            );
+            req.headers
+              ..contentType = ContentType.json
+              ..set('authorization', 'Bearer ${endpoint.token}');
+            req.write(
+              jsonEncode({
+                'model': 'gpt-5',
+                'stream': true,
+                'input': [
+                  {'role': 'user', 'content': 'test'},
+                ],
+              }),
+            );
+            final response = await req.close();
+            await response.drain<void>();
+            return response.statusCode;
+          } finally {
+            client.close(force: true);
+          }
+        }
+
+        expect(await request(), 429);
+        expect(openai.to(path), isEmpty);
+        await providers.save(provider().copyWith(useFiveHourCredits: true));
+        expect(await request(), 200);
+        final sent = openai.to(path).single;
+        expect(sent.headers['authorization'], 'Bearer test-access');
+        final payload = jsonDecode(sent.body) as Map;
+        expect(payload['service_tier'], 'priority');
+        expect(payload['store'], isFalse);
+        expect((payload['reasoning'] as Map)['effort'], 'high');
+        limited = true;
+        expect(await request(), 429);
+        expect(openai.to(path), hasLength(3));
+        await accounts.refreshUsage(provider());
+        expect(await request(), 429);
+        expect(openai.to(path), hasLength(3));
+        expect(
+          openai.to('/backend-api/wham/rate-limit-reset-credits/consume'),
+          isEmpty,
+        );
+      });
+
       test('goes as the Codex CLI, its quota learned from the reply', () async {
         openai.reply = (path, _, _) => switch (path) {
           '/oauth/token' => tokens('access-a'),
