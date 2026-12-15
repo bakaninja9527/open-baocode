@@ -69,13 +69,16 @@ class _PromptInspectorDialogState extends State<PromptInspectorDialog> {
       child: FutureBuilder<Map<String, Object?>>(
         future: snapshot,
         builder: (context, result) {
-          if (result.connectionState != ConnectionState.done)
+          if (result.connectionState != ConnectionState.done) {
             return const Center(child: CircularProgressIndicator());
+          }
           final data = result.data;
-          if (data == null || data['stale'] == true)
+          if (data == null || data['stale'] == true) {
             return Center(child: Text(l.promptStale, style: muted));
-          if (data['remote'] == true)
+          }
+          if (data['remote'] == true) {
             return Center(child: Text(l.promptRemote, style: muted));
+          }
           final live = data['live'] == true;
           final external = data['external'] == true;
           String text(String k) => data[k]?.toString() ?? '';

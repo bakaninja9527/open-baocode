@@ -646,12 +646,12 @@ class ManagedAgy {
 
 /// Resolves the BaoCode GUI's user data directory using the same precedence as
 /// `DataDirectory` (`lib/platform/data_dir.dart`):
-/// 1. Non-empty `BAOCODE_DATA_DIR` environment variable.
-/// 2. Valid non-empty `dataDir` in `~/.baocode/config-dir.json`.
+/// 1. Non-empty `OPEN_BAOCODE_DATA_DIR` environment variable.
+/// 2. Valid non-empty `dataDir` in `~/.open-baocode/config-dir.json`.
 /// 3. Platform default from [AppPaths.dataDir].
 String resolveGuiDataDir(Map<String, String> environment) {
   final home = AppPaths.home(environment);
-  final envDir = environment['BAOCODE_DATA_DIR']?.trim();
+  final envDir = environment['OPEN_BAOCODE_DATA_DIR']?.trim();
   if (envDir != null && envDir.isNotEmpty) {
     final expanded = _expandLeadingTilde(envDir, home);
     return p.isAbsolute(expanded)
@@ -659,7 +659,7 @@ String resolveGuiDataDir(Map<String, String> environment) {
         : p.normalize(p.absolute(expanded));
   }
   if (home.isNotEmpty) {
-    final pointerFile = File(p.join(home, '.baocode', 'config-dir.json'));
+    final pointerFile = File(p.join(home, '.open-baocode', 'config-dir.json'));
     try {
       if (pointerFile.existsSync()) {
         final decoded = jsonDecode(pointerFile.readAsStringSync());

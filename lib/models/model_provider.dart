@@ -259,8 +259,9 @@ class ProviderModel {
   List<String> levelsFor(ProviderProtocol transport) {
     if (!isAstraModel(id) ||
         (transport != ProviderProtocol.openaiResponses &&
-            transport != ProviderProtocol.codex))
+            transport != ProviderProtocol.codex)) {
       return effortLevels;
+    }
     final levels = efforts ?? const ['low', 'medium', 'high', 'xhigh', 'max'];
     return [
       for (final level in levels)

@@ -9348,6 +9348,8 @@
   "ustatUpstreamRatesDetail": "The models of these upstreams without a price of their own: the same model's price elsewhere, times the rate.",
   "ustatUpstreamRateClear": "Clear the rate",
   "ustatContextUnpickHint": "Click again to unpick: back to the context as it is now",
+  "desktopOpenTitle": "Open on the Windows desktop",
+  "desktopOpenReason": "The browser or app can stay open after this task ends. Only approve executables you trust.",
   "localRunTitle": "Run on this computer",
   "localRunReason": "The agent on {host} wants to run this command on your computer ({system}), not on {host}.",
   "@localRunReason": {

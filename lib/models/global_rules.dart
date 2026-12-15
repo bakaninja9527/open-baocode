@@ -31,8 +31,9 @@ class GlobalRules {
       for (final k in keys) {
         final raw = vars[k]?.trim() ?? '';
         if (p.isAbsolute(raw)) return p.normalize(raw);
-        if (raw.startsWith('~/') || raw.startsWith('~\\'))
+        if (raw.startsWith('~/') || raw.startsWith('~\\')) {
           return p.join(home, raw.substring(2));
+        }
       }
       return p.join(home, fallback);
     }
@@ -121,8 +122,9 @@ class GlobalRules {
     if (name.startsWith('gemini')) return 'Gemini';
     if (name.startsWith('gpt-') ||
         name.startsWith('codex') ||
-        RegExp(r'^o[1-9](?:-|$)').hasMatch(name))
+        RegExp(r'^o[1-9](?:-|$)').hasMatch(name)) {
       return 'GPT';
+    }
     return switch (protocol) {
       ProviderProtocol.codex => 'GPT',
       ProviderProtocol.gemini => 'Gemini',
@@ -172,11 +174,13 @@ class GlobalRules {
       if (stat.type != FileSystemEntityType.file) {
         return RuleSource(native: native, problem: 'missing');
       }
-      if (stat.size > maxBytes)
+      if (stat.size > maxBytes) {
         return RuleSource(native: native, problem: 'large');
+      }
       final text = (await File(file).readAsString()).trim();
-      if (text.contains('\u0000'))
+      if (text.contains('\u0000')) {
         return RuleSource(native: native, problem: 'text');
+      }
       return RuleSource(
         native: native,
         text: text,

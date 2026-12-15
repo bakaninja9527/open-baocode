@@ -23,7 +23,7 @@ ContextMenuInstaller? platformContextMenu() {
 /// should the system not have yet.
 class MacContextMenu implements ContextMenuInstaller {
   MacContextMenu({
-    this.extensionId = 'dev.baocode.desktop.FinderExtension',
+    this.extensionId = 'io.github.bakaninja9527.openbaocode.FinderExtension',
     String? extensionPath,
     ShellCommandRunner? run,
   }) : extensionPath = extensionPath ?? _bundledExtension(),
@@ -118,7 +118,8 @@ class WindowsContextMenu implements ContextMenuInstaller {
   final ShellCommandRunner _run;
 
   /// The key whose command tells the menu is there.
-  static const _probeKey = r'Software\Classes\Directory\shell\BaoCode\command';
+  static const _probeKey =
+      r'Software\Classes\Directory\shell\Open-BaoCode\command';
 
   /// The keys, named [labels]: a file's item takes the file (`%1`), a
   /// folder's and its background's the folder (`%V`).
@@ -131,12 +132,12 @@ class WindowsContextMenu implements ContextMenuInstaller {
         (r'Directory\Background', '%V'),
       ]) ...[
         (
-          key: 'Software\\Classes\\$kind\\shell\\BaoCode',
+          key: 'Software\\Classes\\$kind\\shell\\Open-BaoCode',
           label: labels.agent,
           command: '$app ${CodeArgs.windowsAgentFlag} "$target"',
         ),
         (
-          key: 'Software\\Classes\\$kind\\shell\\BaoCodeFastIde',
+          key: 'Software\\Classes\\$kind\\shell\\Open-BaoCodeFastIde',
           label: labels.ide,
           command: '$app ${CodeArgs.windowsRequestFlag} "$target" -n "$target"',
         ),

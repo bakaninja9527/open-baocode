@@ -49,7 +49,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get languageSettingsDisplayLanguage => '显示语言';
 
   @override
-  String get languageSettingsDescription => 'Open-BaoCode 的菜单、视图和消息所用的语言。更改立即生效。';
+  String get languageSettingsDescription =>
+      'Open-BaoCode 的菜单、视图和消息所用的语言。更改立即生效。';
 
   @override
   String languageSettingsFollowSystemCurrent(String language) {
@@ -7571,7 +7572,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get updatesSettingsTitle => '更新';
 
   @override
-  String get updatesSettingsDescription => 'Open-BaoCode 会在 GitHub Releases 上检查新版本。';
+  String get updatesSettingsDescription =>
+      'Open-BaoCode 会在 GitHub Releases 上检查新版本。';
 
   @override
   String get updateCurrentVersion => '当前版本';
@@ -7674,7 +7676,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get updateMode => '更新方式';
 
   @override
-  String get updateModeDescription => 'Open-BaoCode 是否自动检查新版本（设置项 update.mode）。';
+  String get updateModeDescription =>
+      'Open-BaoCode 是否自动检查新版本（设置项 update.mode）。';
 
   @override
   String updateModeLabel(String name) {
@@ -8656,7 +8659,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get networkSettingsTitle => '网络';
 
   @override
-  String get networkSettingsDescription => 'Open-BaoCode 及其启动的 Claude Code 如何访问网络。';
+  String get networkSettingsDescription =>
+      'Open-BaoCode 及其启动的 Claude Code 如何访问网络。';
 
   @override
   String get networkProxy => '代理';
@@ -10680,7 +10684,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get browserWelcomeSharedTitle => '只用你共享的标签页';
 
   @override
-  String get browserWelcomeShared => '它只在黄色的「Open-BaoCode」标签页分组里工作，其他标签页仍然只属于你。';
+  String get browserWelcomeShared =>
+      '它只在黄色的「Open-BaoCode」标签页分组里工作，其他标签页仍然只属于你。';
 
   @override
   String get browserWelcomeWatchTitle => '看着它操作';
@@ -11054,7 +11059,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get channelSetupLinkInvalid => '这不是网页上的链接，请复制网页上显示的完整链接。';
 
   @override
-  String get channelSetupLinkOther => '这个链接属于另一个 Open-BaoCode（别的电脑或重装前的），请用这里打开的网页。';
+  String get channelSetupLinkOther =>
+      '这个链接属于另一个 Open-BaoCode（别的电脑或重装前的），请用这里打开的网页。';
 
   @override
   String get channelSetupTrouble => '遇到问题？';
@@ -11187,7 +11193,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsSectionAbout => '关于';
 
   @override
-  String get aboutTagline => '好看又好用的 Claude Code 桌面应用，内置毫秒级响应的 IDE。';
+  String get aboutTagline => '独立维护的开源编程助手，欢迎提交 Issue 和 PR。';
 
   @override
   String aboutVersion(String version, int build) {
@@ -13378,10 +13384,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ruleConfigured => '已设置';
 
   @override
-  String get ruleFamilyHelp => '按模型系列指定文件。单个模型的设置优先，其次是上游，最后是这里的设置。文件内容会随对话发送给匹配的模型。';
+  String get ruleFamilyHelp =>
+      '按模型系列指定文件。单个模型的设置优先，其次是上游，最后是这里的设置。文件内容会随对话发送给匹配的模型。';
 
   @override
-  String get ruleProviderHelp => '模型设置优先于上游默认值。清除后恢复继承。新对话或切换后的下一条消息会读取原文件，项目规则仍保留。';
+  String get ruleProviderHelp =>
+      '模型设置优先于上游默认值。清除后恢复继承。新对话或切换后的下一条消息会读取原文件，项目规则仍保留。';
 
   @override
   String get ruleProviderDefault => '此上游的默认规则';
@@ -13426,7 +13434,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ruleAuto => '自动识别全局规则';
 
   @override
-  String get ruleAutoHelp => '在本机查找 Codex、Claude Code 和 Antigravity 规则，手动指定的路径优先。内容将随请求发送给匹配的模型。';
+  String get ruleAutoHelp =>
+      '在本机查找 Codex、Claude Code 和 Antigravity 规则，手动指定的路径优先。内容将随请求发送给匹配的模型。';
 
   @override
   String get promptView => '当前提示词与规则';
@@ -13489,7 +13498,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get useFiveHourCredits => '5 小时额度用尽后使用额外点数';
 
   @override
-  String get useFiveHourCreditsDescription => '适用于此上游的所有账号。5 小时额度用尽后继续请求可能消耗额外点数。自动使用重置卡需单独设置。';
+  String get useFiveHourCreditsDescription =>
+      '适用于此上游的所有账号。5 小时额度用尽后继续请求可能消耗额外点数。自动使用重置卡需单独设置。';
 
   @override
   String get autoResetCreditsToggle => '自动使用重置卡';
@@ -14009,6 +14019,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get ustatContextUnpickHint => '再次点击取消选中，回到当前上下文';
+
+  @override
+  String get desktopOpenTitle => '在 Windows 桌面打开';
+
+  @override
+  String get desktopOpenReason => '任务结束后，浏览器或程序可以继续运行。请只允许打开你信任的程序。';
 
   @override
   String get localRunTitle => '在本机执行';

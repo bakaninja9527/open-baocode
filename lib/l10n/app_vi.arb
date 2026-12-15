@@ -3908,6 +3908,8 @@
   "ustatUpstreamRatesDetail": "Các mô hình ở thượng nguồn này không có giá riêng: giá của cùng một mô hình ở nơi khác, nhân với tỷ giá.",
   "ustatUpstreamRateClear": "Xóa tỷ lệ",
   "ustatContextUnpickHint": "Bấm lần nữa để bỏ chọn: quay lại bối cảnh như hiện tại",
+  "desktopOpenTitle": "Mở trên màn hình Windows",
+  "desktopOpenReason": "Trình duyệt hoặc ứng dụng có thể tiếp tục chạy sau khi tác vụ kết thúc. Chỉ mở ứng dụng mà bạn tin tưởng.",
   "localRunTitle": "Chạy trên máy tính này",
   "localRunReason": "Tác nhân trên {host} muốn chạy lệnh này trên máy tính của bạn ({system}), không phải trên {host}.",
   "localRunAlways": "Luôn cho phép {host}",

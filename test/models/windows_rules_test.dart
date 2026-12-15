@@ -69,11 +69,12 @@ void main() {
     expect(s.ruleFor(gw, model), '~/b.md');
     await s.setGlobalRule('@p/gpt-test', '~/c.md');
     expect(s.ruleFor(gw, model), '~/c.md');
-    if (Platform.isWindows)
+    if (Platform.isWindows) {
       expect(
         GlobalRules.expand(r'%USERPROFILE%\.codex\AGENTS.md'),
         GlobalRules.expand(GlobalRules.codex),
       );
+    }
   });
   testWidgets('prompt viewer expands actual text and refreshes on demand', (
     tester,

@@ -85,7 +85,7 @@ void main() {
     final (:revealed, quits: _) = await pumpPage(tester, _FakeService());
     expect(find.text('/data/baocode'), findsOneWidget);
     expect(
-      find.text('Set in /home/me/.baocode/config-dir.json.'),
+      find.text('Set in /home/me/.open-baocode/config-dir.json.'),
       findsOneWidget,
     );
     await tester.tap(find.text('Reveal in Finder'));
@@ -110,7 +110,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(service.migrated, ['/Volumes/D/BaoCode']);
     expect(
-      find.text('Restart BaoCode to use the new data folder'),
+      find.text('Restart Open-BaoCode to use the new data folder'),
       findsOneWidget,
     );
     await tester.tap(find.text('Quit Now').last);

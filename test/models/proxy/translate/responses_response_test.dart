@@ -1096,14 +1096,14 @@ void main() {
         want: (50, 200, 800, 150),
       ),
       (
-        name: 'clamps input to zero when cache exceeds it',
+        name: 'caps the write bucket at input minus reads',
         raw: '{"input_tokens":500,"output_tokens":100,"input_tokens_details":{"cached_tokens":300,"cache_write_tokens":300}}',
-        want: (0, 100, 300, 300),
+        want: (0, 100, 300, 200),
       ),
       (
         name: 'negative cache numbers leave input alone',
         raw: '{"input_tokens":100,"output_tokens":50,"input_tokens_details":{"cached_tokens":-10,"cache_write_tokens":-5}}',
-        want: (100, 50, -10, 0),
+        want: (100, 50, 0, 0),
       ),
       (
         name: 'clamps negative input_tokens to zero',
@@ -1118,7 +1118,7 @@ void main() {
       (
         name: 'huge counts do not overflow',
         raw: '{"input_tokens":100,"output_tokens":50,"input_tokens_details":{"cached_tokens":9223372036854775800,"cache_write_tokens":100}}',
-        want: (0, 50, 9223372036854775800, 100),
+        want: (0, 50, 100, 0),
       ),
     ];
     for (final c in cases) {
@@ -1126,7 +1126,12 @@ void main() {
         final usage = c.raw.isEmpty
             ? JsonValue.missing
             : JsonValue.parse(c.raw);
-        expect(extractResponsesUsage(usage), c.want);
+        final parsed = extractResponsesUsage(usage);
+        expect(parsed, c.want);
+        final (plain, _, read, write) = parsed;
+        final input = usage.get('input_tokens').integer;
+        expect([plain, read, write], everyElement(greaterThanOrEqualTo(0)));
+        expect(plain + read + write, input < 0 ? 0 : input);
       });
     }
   });

@@ -387,7 +387,7 @@ Future<void> main(List<String> arguments) async {
       cacheDir: DataDirectory.current.cacheDir,
       storage: files.storage,
       // Claude Code's skills are the installed app's: a build run from the
-      // source, often on a data folder of its own (`BAOCODE_DATA_DIR`),
+      // source, often on a data folder of its own (`OPEN_BAOCODE_DATA_DIR`),
       // would point the user's agents at its stashes.
       installSkill: !kDebugMode,
       // The user's GitHub and GitLab accounts: their tokens in the

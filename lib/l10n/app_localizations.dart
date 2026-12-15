@@ -19260,7 +19260,7 @@ abstract class AppLocalizations {
   /// No description provided for @aboutTagline.
   ///
   /// In en, this message translates to:
-  /// **'An awesome, easy-to-use desktop UI for Claude Code, with a millisecond-fast IDE built in.'**
+  /// **'Independent community fork of BaoCode. Issues and pull requests welcome.'**
   String get aboutTagline;
 
   /// No description provided for @aboutVersion.
@@ -22983,88 +22983,256 @@ abstract class AppLocalizations {
   /// **'The calls are deleted from this computer. This cannot be undone.'**
   String get ustatClearDetail;
 
+  /// No description provided for @ruleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Global rule files'**
   String get ruleTitle;
 
+  /// No description provided for @ruleByFamily.
+  ///
+  /// In en, this message translates to:
+  /// **'By model family'**
   String get ruleByFamily;
 
+  /// No description provided for @ruleByProvider.
+  ///
+  /// In en, this message translates to:
+  /// **'By upstream or model'**
   String get ruleByProvider;
 
+  /// No description provided for @ruleConfigured.
+  ///
+  /// In en, this message translates to:
+  /// **'Configured'**
   String get ruleConfigured;
 
+  /// No description provided for @ruleFamilyHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'A model override takes priority over its upstream, then the family. The file contents are shared with matching models.'**
   String get ruleFamilyHelp;
 
+  /// No description provided for @ruleProviderHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Model overrides take priority. Clear a path to inherit again. New chats and the next message after switching read the original file. Project rules still apply.'**
   String get ruleProviderHelp;
 
+  /// No description provided for @ruleProviderDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Default for this upstream'**
   String get ruleProviderDefault;
 
+  /// No description provided for @ruleModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Model override'**
   String get ruleModel;
 
+  /// No description provided for @ruleInherited.
+  ///
+  /// In en, this message translates to:
+  /// **'Inherited'**
   String get ruleInherited;
 
+  /// No description provided for @ruleUnconfigured.
+  ///
+  /// In en, this message translates to:
+  /// **'No override. Existing rules apply.'**
   String get ruleUnconfigured;
 
+  /// No description provided for @ruleBrowse.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose file…'**
   String get ruleBrowse;
 
+  /// No description provided for @ruleSuggested.
+  ///
+  /// In en, this message translates to:
+  /// **'Use suggested path'**
   String get ruleSuggested;
 
+  /// No description provided for @ruleClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear path'**
   String get ruleClear;
 
+  /// No description provided for @rulePathHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an absolute path or a path starting with ~/'**
   String get rulePathHint;
 
+  /// No description provided for @ruleReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready. Reads the original file.'**
   String get ruleReady;
 
+  /// No description provided for @ruleEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty file. Add instructions to activate it.'**
   String get ruleEmpty;
 
+  /// No description provided for @ruleMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'File not found. Check the path. Other families’ files will not be loaded.'**
   String get ruleMissing;
 
+  /// No description provided for @ruleLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'File exceeds 1 MB and was skipped.'**
   String get ruleLarge;
 
+  /// No description provided for @ruleUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot read the file. Check permissions and UTF-8 encoding.'**
   String get ruleUnreadable;
 
+  /// No description provided for @ruleAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Detect global rules'**
   String get ruleAuto;
 
+  /// No description provided for @ruleAutoHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Find local Codex, Claude Code and Antigravity rules. Manual paths take precedence. Matching models receive the contents.'**
   String get ruleAutoHelp;
 
+  /// No description provided for @promptView.
+  ///
+  /// In en, this message translates to:
+  /// **'Current prompt and rules'**
   String get promptView;
 
+  /// No description provided for @promptReload.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
   String get promptReload;
 
+  /// No description provided for @promptStale.
+  ///
+  /// In en, this message translates to:
+  /// **'Session changed or unavailable. Refresh to retry.'**
   String get promptStale;
 
+  /// No description provided for @promptRemote.
+  ///
+  /// In en, this message translates to:
+  /// **'Prompt inspection is unavailable for remote sessions.'**
   String get promptRemote;
 
+  /// No description provided for @promptRuleText.
+  ///
+  /// In en, this message translates to:
+  /// **'Global rule source'**
   String get promptRuleText;
 
+  /// No description provided for @promptAppend.
+  ///
+  /// In en, this message translates to:
+  /// **'Prompt supplied by Open-BaoCode'**
   String get promptAppend;
 
+  /// No description provided for @promptSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System prompt'**
   String get promptSystem;
 
+  /// No description provided for @promptContext.
+  ///
+  /// In en, this message translates to:
+  /// **'Environment and skills'**
   String get promptContext;
 
+  /// No description provided for @promptReminders.
+  ///
+  /// In en, this message translates to:
+  /// **'Project rules, memory and reminders'**
   String get promptReminders;
 
+  /// No description provided for @promptFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Rule files reported by the engine'**
   String get promptFiles;
 
+  /// No description provided for @promptPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'No active engine. Preview of rules for the next turn.'**
   String get promptPreview;
 
+  /// No description provided for @promptExternal.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the content supplied by Open-BaoCode is visible. Additional CLI and server instructions are unavailable.'**
   String get promptExternal;
 
+  /// No description provided for @promptLast.
+  ///
+  /// In en, this message translates to:
+  /// **'Last main turn assembled by the built-in engine, excluding chat history and tool arguments.'**
   String get promptLast;
 
+  /// No description provided for @promptPrepared.
+  ///
+  /// In en, this message translates to:
+  /// **'Built-in engine ready. Preview only, not sent yet.'**
   String get promptPrepared;
 
+  /// No description provided for @promptActual.
+  ///
+  /// In en, this message translates to:
+  /// **'Last model'**
   String get promptActual;
 
+  /// No description provided for @promptNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next turn'**
   String get promptNext;
 
+  /// No description provided for @promptNative.
+  ///
+  /// In en, this message translates to:
+  /// **'This file is handled by the Claude rules loader.'**
   String get promptNative;
 
+  /// No description provided for @promptNoSnapshot.
+  ///
+  /// In en, this message translates to:
+  /// **'No appended prompt was captured for this external session.'**
   String get promptNoSnapshot;
 
+  /// No description provided for @promptEstimate.
+  ///
+  /// In en, this message translates to:
+  /// **'Approximate counts use four characters per token. Sections may overlap. Local inspection only, not billing data.'**
   String get promptEstimate;
 
+  /// No description provided for @useFiveHourCredits.
+  ///
+  /// In en, this message translates to:
+  /// **'Use extra credits after five hours of quota'**
   String get useFiveHourCredits;
 
+  /// No description provided for @useFiveHourCreditsDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Applies to all accounts here. Requests may spend extra credits when the five-hour allowance runs out. Automatic reset cards are configured separately.'**
   String get useFiveHourCreditsDescription;
 
   /// No description provided for @autoResetCreditsToggle.
@@ -23894,6 +24062,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Click again to unpick: back to the context as it is now'**
   String get ustatContextUnpickHint;
+
+  /// No description provided for @desktopOpenTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Open on the Windows desktop'**
+  String get desktopOpenTitle;
+
+  /// No description provided for @desktopOpenReason.
+  ///
+  /// In en, this message translates to:
+  /// **'The browser or app can stay open after this task ends. Only approve executables you trust.'**
+  String get desktopOpenReason;
 
   /// No description provided for @localRunTitle.
   ///

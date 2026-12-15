@@ -4001,6 +4001,8 @@
   "ustatUpstreamRatesDetail": "这些上游里没有单独设价的模型，按别处同名模型的价格乘以倍率计算。",
   "ustatUpstreamRateClear": "清除倍率",
   "ustatContextUnpickHint": "再次点击取消选中，回到当前上下文",
+  "desktopOpenTitle": "在 Windows 桌面打开",
+  "desktopOpenReason": "任务结束后，浏览器或程序可以继续运行。请只允许打开你信任的程序。",
   "localRunTitle": "在本机执行",
   "localRunReason": "{host} 上的 agent 要在你的电脑（{system}）上执行这条命令，不是在 {host} 上执行。",
   "localRunAlways": "这台主机一直允许",

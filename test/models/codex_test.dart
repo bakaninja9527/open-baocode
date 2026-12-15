@@ -943,8 +943,9 @@ void main() {
 
       test('five-hour credits are opt-in and respect server limits', () async {
         openai.reply = (path, _, _) {
-          if (path != usagePath)
+          if (path != usagePath) {
             return backend(path) ?? (404, const {}, const []);
+          }
           return (
             200,
             const {},
@@ -989,8 +990,9 @@ void main() {
         'funded plan exhaustion still respects an actual request cooldown',
         () async {
           openai.reply = (path, _, _) {
-            if (path != usagePath)
+            if (path != usagePath) {
               return backend(path) ?? (404, const {}, const []);
+            }
             return (
               200,
               const {},

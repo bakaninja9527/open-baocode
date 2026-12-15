@@ -20,6 +20,7 @@ import 'package:baocode/kernel/claude_code/claude_core_setting.dart';
 import 'package:baocode/kernel/kernel_registry.dart';
 import 'package:baocode/models/codex/codex_api.dart';
 import 'package:baocode/models/featured_upstreams.dart';
+import 'package:baocode/models/model_providers.dart';
 import 'package:baocode/kernel/mock/mock_kernels.dart';
 import 'package:baocode/platform/context_menu.dart';
 import 'package:baocode/platform/shell_command.dart';
@@ -49,6 +50,10 @@ import 'semantics_tree.dart';
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   checkDesktopSemantics();
   KernelRegistry.use(MockKernels.all);
+  // Scripted sessions must not read the developer's personal rule files
+  // or wait for real file I/O on the widget test's simulated clock.
+  // Rule tests construct their own store and temporary profiles.
+  await ModelProviders.current.setAutoRules(false);
   textMateWorkerLauncher = () async => TextMateInProcessWorker.create();
   MonacoLanguageAssets.defaultPacks = () => LanguagePackRegistry.instance;
   final defaultTheme = await _defaultColorTheme();

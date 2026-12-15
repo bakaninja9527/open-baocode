@@ -791,8 +791,9 @@ class ClaudeCodeKernel
   String _rulePathFor(String? model) {
     if ((!_providers.autoRules && _providers.globalRules.isEmpty) ||
         RemoteLocation.isRemote(_cwd) ||
-        _workspace?.ownPrompt == true)
+        _workspace?.ownPrompt == true) {
       return '';
+    }
     final custom = _resolveCustom(model);
     return _providers.ruleFor(custom?.$1, custom?.$2, builtin: model);
   }
@@ -1261,8 +1262,9 @@ class ClaudeCodeKernel
     final otherModel = _providerKey != _launchedProvider || _modelRefused;
     if (!otherModel &&
         _autocompact == _launchedWindow &&
-        !_rulesChanged(_model))
+        !_rulesChanged(_model)) {
       return;
+    }
     _teardown();
     _translator.endTasks();
     _setHealth(KernelHealth.idle);
@@ -1420,8 +1422,9 @@ class ClaudeCodeKernel
     _inAsk = ask;
     _whenReady((transport) {
       if (_retry.containsKey(turn.id) ||
-          (_turn != turn.id && !_queued.contains(turn.id)))
+          (_turn != turn.id && !_queued.contains(turn.id))) {
         return;
+      }
       // Queued to go now, with tasks in the background: the CLI's interrupt
       // ends those too, so the CLI stops the turn for it itself, once the
       // call under way is done.
@@ -5019,8 +5022,9 @@ class ClaudeCodeKernel
         ),
     ],
     selected: () {
-      if (_custom case (final provider, final info))
+      if (_custom case (final provider, final info)) {
         return _effortFor(provider, info);
+      }
       final levels = _currentModel?.effortLevels ?? const <String>[];
       final effort = _running ? _appliedEffort : _effort;
       return levels.contains(effort) ? effort : null;

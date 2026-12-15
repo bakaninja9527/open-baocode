@@ -1504,7 +1504,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sidePanelTerminal => 'Terminal';
 
   @override
-  String get browserOtherApp => 'Another Open-BaoCode is connected to the browser.';
+  String get browserOtherApp =>
+      'Another Open-BaoCode is connected to the browser.';
 
   @override
   String get browserWatchTitle => 'Watching you in the browser';
@@ -5935,7 +5936,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dataDirChecking => 'Checking the folder…';
 
   @override
-  String get dataDirAlreadyHolds => 'The folder already holds Open-BaoCode data';
+  String get dataDirAlreadyHolds =>
+      'The folder already holds Open-BaoCode data';
 
   @override
   String get dataDirMoveBack =>
@@ -6065,10 +6067,12 @@ class AppLocalizationsEn extends AppLocalizations {
       'Open-BaoCode\'s data folder setting cannot be read';
 
   @override
-  String get dataDirCannotWrite => 'Open-BaoCode cannot write to its data folder';
+  String get dataDirCannotWrite =>
+      'Open-BaoCode cannot write to its data folder';
 
   @override
-  String get dataDirUnavailable => 'Open-BaoCode\'s data folder is not available';
+  String get dataDirUnavailable =>
+      'Open-BaoCode\'s data folder is not available';
 
   @override
   String dataDirWhereEnv(String variable) {
@@ -11804,7 +11808,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aboutTagline =>
-      'An awesome, easy-to-use desktop UI for Claude Code, with a millisecond-fast IDE built in.';
+      'Independent community fork of BaoCode. Issues and pull requests welcome.';
 
   @override
   String aboutVersion(String version, int build) {
@@ -14100,10 +14104,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ruleConfigured => 'Configured';
 
   @override
-  String get ruleFamilyHelp => 'A model override takes priority over its upstream, then the family. The file contents are shared with matching models.';
+  String get ruleFamilyHelp =>
+      'A model override takes priority over its upstream, then the family. The file contents are shared with matching models.';
 
   @override
-  String get ruleProviderHelp => 'Model overrides take priority. Clear a path to inherit again. New chats and the next message after switching read the original file. Project rules still apply.';
+  String get ruleProviderHelp =>
+      'Model overrides take priority. Clear a path to inherit again. New chats and the next message after switching read the original file. Project rules still apply.';
 
   @override
   String get ruleProviderDefault => 'Default for this upstream';
@@ -14127,7 +14133,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ruleClear => 'Clear path';
 
   @override
-  String get rulePathHint => 'Enter an absolute path or a path starting with ~/';
+  String get rulePathHint =>
+      'Enter an absolute path or a path starting with ~/';
 
   @override
   String get ruleReady => 'Ready. Reads the original file.';
@@ -14136,19 +14143,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ruleEmpty => 'Empty file. Add instructions to activate it.';
 
   @override
-  String get ruleMissing => 'File not found. Check the path. Other families’ files will not be loaded.';
+  String get ruleMissing =>
+      'File not found. Check the path. Other families’ files will not be loaded.';
 
   @override
   String get ruleLarge => 'File exceeds 1 MB and was skipped.';
 
   @override
-  String get ruleUnreadable => 'Cannot read the file. Check permissions and UTF-8 encoding.';
+  String get ruleUnreadable =>
+      'Cannot read the file. Check permissions and UTF-8 encoding.';
 
   @override
   String get ruleAuto => 'Detect global rules';
 
   @override
-  String get ruleAutoHelp => 'Find local Codex, Claude Code and Antigravity rules. Manual paths take precedence. Matching models receive the contents.';
+  String get ruleAutoHelp =>
+      'Find local Codex, Claude Code and Antigravity rules. Manual paths take precedence. Matching models receive the contents.';
 
   @override
   String get promptView => 'Current prompt and rules';
@@ -14160,7 +14170,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get promptStale => 'Session changed or unavailable. Refresh to retry.';
 
   @override
-  String get promptRemote => 'Prompt inspection is unavailable for remote sessions.';
+  String get promptRemote =>
+      'Prompt inspection is unavailable for remote sessions.';
 
   @override
   String get promptRuleText => 'Global rule source';
@@ -14181,16 +14192,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get promptFiles => 'Rule files reported by the engine';
 
   @override
-  String get promptPreview => 'No active engine. Preview of rules for the next turn.';
+  String get promptPreview =>
+      'No active engine. Preview of rules for the next turn.';
 
   @override
-  String get promptExternal => 'Only the content supplied by Open-BaoCode is visible. Additional CLI and server instructions are unavailable.';
+  String get promptExternal =>
+      'Only the content supplied by Open-BaoCode is visible. Additional CLI and server instructions are unavailable.';
 
   @override
-  String get promptLast => 'Last main turn assembled by the built-in engine, excluding chat history and tool arguments.';
+  String get promptLast =>
+      'Last main turn assembled by the built-in engine, excluding chat history and tool arguments.';
 
   @override
-  String get promptPrepared => 'Built-in engine ready. Preview only, not sent yet.';
+  String get promptPrepared =>
+      'Built-in engine ready. Preview only, not sent yet.';
 
   @override
   String get promptActual => 'Last model';
@@ -14202,16 +14217,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get promptNative => 'This file is handled by the Claude rules loader.';
 
   @override
-  String get promptNoSnapshot => 'No appended prompt was captured for this external session.';
+  String get promptNoSnapshot =>
+      'No appended prompt was captured for this external session.';
 
   @override
-  String get promptEstimate => 'Approximate counts use four characters per token. Sections may overlap. Local inspection only, not billing data.';
+  String get promptEstimate =>
+      'Approximate counts use four characters per token. Sections may overlap. Local inspection only, not billing data.';
 
   @override
-  String get useFiveHourCredits => 'Use extra credits after five hours of quota';
+  String get useFiveHourCredits =>
+      'Use extra credits after five hours of quota';
 
   @override
-  String get useFiveHourCreditsDescription => 'Applies to all accounts here. Requests may spend extra credits when the five-hour allowance runs out. Automatic reset cards are configured separately.';
+  String get useFiveHourCreditsDescription =>
+      'Applies to all accounts here. Requests may spend extra credits when the five-hour allowance runs out. Automatic reset cards are configured separately.';
 
   @override
   String get autoResetCreditsToggle => 'Auto-Use Reset Credits';
@@ -14801,6 +14820,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Click again to unpick: back to the context as it is now';
 
   @override
+  String get desktopOpenTitle => 'Open on the Windows desktop';
+
+  @override
+  String get desktopOpenReason =>
+      'The browser or app can stay open after this task ends. Only approve executables you trust.';
+
+  @override
   String get localRunTitle => 'Run on this computer';
 
   @override
@@ -15084,7 +15110,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get baoBashNoticeTitle => 'On Windows, Open-BaoCode Bash is recommended';
+  String get baoBashNoticeTitle =>
+      'On Windows, Open-BaoCode Bash is recommended';
 
   @override
   String get baoBashNoticeBody =>

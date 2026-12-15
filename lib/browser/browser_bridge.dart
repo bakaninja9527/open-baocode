@@ -98,8 +98,9 @@ class BrowserBridge extends ChangeNotifier {
     if (socketFolder case final folder?) return folder;
     if (Platform.isWindows) {
       final local = windowsLocalAppData();
-      if (local != null && local.isNotEmpty)
+      if (local != null && local.isNotEmpty) {
         return p.join(local, 'Open-BaoCode');
+      }
     }
     if (Platform.isLinux) {
       final runtime = Platform.environment['XDG_RUNTIME_DIR'];
