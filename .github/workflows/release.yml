@@ -2,8 +2,12 @@ name: Community desktop
 on:
   push:
     tags: ['v*']
-    branches: [community/launch]
   workflow_dispatch:
+    inputs:
+      desktop_preview:
+        description: Test desktop packages without macOS SSH helpers (never publish)
+        type: boolean
+        default: false
 permissions:
   contents: read
 env:
@@ -23,6 +27,8 @@ jobs:
   remote:
     needs: version
     uses: ./.github/workflows/remote.yml
+    with:
+      desktop_preview: ${{ inputs.desktop_preview == true }}
   desktop:
     needs: remote
     strategy:
@@ -31,7 +37,8 @@ jobs:
         include:
           - {runner: windows-latest, arch: x64}
           - {runner: windows-11-arm, arch: arm64}
-          - {runner: macos-26, arch: universal}
+          - runner: ${{ inputs.desktop_preview && 'macos-26-intel' || 'macos-26' }}
+            arch: universal
           - {runner: ubuntu-22.04, arch: x64}
           - {runner: ubuntu-24.04-arm, arch: arm64}
     runs-on: ${{ matrix.runner }}
@@ -121,17 +128,23 @@ jobs:
           name: remote
           path: dist
       - name: Verify all desktop packages and SSH helper hashes
+        env:
+          PREVIEW: ${{ inputs.desktop_preview == true }}
         run: |
           version=$(sed -n 's/^version: *\([^+ ]*\).*/\1/p' pubspec.yaml)
           git archive --prefix=open-baocode/ --format=tar.gz HEAD > "dist/Open-BaoCode-v$version-source.tar.gz"
           cp LICENSE NOTICE.md dist/
           (cd browser_extension && zip -qr ../dist/browser-extension.zip .)
-          python3 tool/verify_community_release.py dist
+          if [[ "$PREVIEW" == true ]]; then
+            python3 tool/verify_community_release.py dist --desktop-preview
+          else
+            python3 tool/verify_community_release.py dist
+          fi
           (cd dist && sha256sum * > ../SHA256SUMS)
           mv SHA256SUMS dist/
       - uses: actions/upload-artifact@v6
         with:
-          name: verified-assets
+          name: ${{ inputs.desktop_preview && 'desktop-preview' || 'verified-assets' }}
           path: dist/
           compression-level: 0
           retention-days: 7

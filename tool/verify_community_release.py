@@ -13,11 +13,13 @@ def check(condition, message):
         raise ValueError(message)
 
 
-def verify(assets, version):
+def verify(assets, version, *, desktop_preview=False):
     platforms = (
         "linux-x64", "linux-arm64", "linux-riscv64", "darwin-arm64",
         "darwin-x64", "windows-x64", "windows-arm64",
     )
+    if desktop_preview:
+        platforms = tuple(p for p in platforms if not p.startswith("darwin-"))
     expected = {
         "setup.exe", "setup-arm64.exe", "arm64.dmg", "x64.dmg",
         "mac-arm64.zip", "mac-x64.zip", "linux-amd64.deb", "linux-arm64.deb",
@@ -53,4 +55,4 @@ def verify(assets, version):
 
 if __name__ == "__main__":
     marketing = re.search(r"^version:\s*([0-9]+\.[0-9]+\.[0-9]+)", Path("pubspec.yaml").read_text(), re.M)
-    verify(Path(sys.argv[1]), marketing.group(1))
+    verify(Path(sys.argv[1]), marketing.group(1), desktop_preview=sys.argv[2:] == ["--desktop-preview"])
