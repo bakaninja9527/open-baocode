@@ -74,7 +74,10 @@ class MarkdownView extends StatefulWidget {
     encodeHtml: false,
   );
 
-  static final _document = document(tags: true);
+  // A Markdown Document remembers reference definitions and footnotes.
+  // Sharing it across messages could turn a label in an unrelated chat
+  // into a link or image from a private conversation.
+  static md.Document get _document => document(tags: true);
 
   /// Image `src` attributes appearing in [markdown], in document order.
   static List<String> imageSources(String markdown) {
@@ -161,7 +164,7 @@ class MarkdownView extends StatefulWidget {
       }
     }
 
-    _document.parse(markdown).forEach(visit);
+    _MarkdownViewState._parse(markdown, keep: true).forEach(visit);
     end();
     return lines.join('\n');
   }

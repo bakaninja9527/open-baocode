@@ -482,6 +482,39 @@ void main() {
     expect(calls, 1);
   });
 
+  testWidgets('late trackpad events after a recycled row are harmless', (
+    tester,
+  ) async {
+    final controller = EditorSurfaceController(
+      document: EditorDocumentModel('one\ntwo\nthree\nfour'),
+    );
+    addTearDown(() {
+      controller.dispose();
+      controller.document.dispose();
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 200,
+            height: 36,
+            child: EditorSurface(controller: controller),
+          ),
+        ),
+      ),
+    );
+    final at = tester.getCenter(find.byType(EditorSurface));
+    final trackpad = TestPointer(1, PointerDeviceKind.trackpad);
+    await tester.sendEventToBinding(trackpad.panZoomStart(at));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.sendEventToBinding(
+      trackpad.panZoomUpdate(at, pan: const Offset(0, -20)),
+    );
+    await tester.sendEventToBinding(trackpad.panZoomEnd());
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('wheel scrolling does not snap back to the focused caret', (
     tester,
   ) async {

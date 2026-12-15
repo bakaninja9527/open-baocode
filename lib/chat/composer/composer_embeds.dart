@@ -766,11 +766,10 @@ String composerContentFromPaste(
   final (body: body, references: code) = splitCodeAppendix(MdAtoms.strip(text));
   text = body;
   final content = StringBuffer();
-  final buffer = StringBuffer();
+  var start = 0;
+  var i = 0;
   void flush() {
-    if (buffer.isEmpty) return;
-    content.write(buffer);
-    buffer.clear();
+    if (i != start) content.write(text.substring(start, i));
   }
 
   // Where a command ends: not inside a word.
@@ -780,19 +779,23 @@ String composerContentFromPaste(
   List<Suggestion> longestFirst(List<Suggestion> source) =>
       [...source]..sort((a, b) => b.value.length.compareTo(a.value.length));
 
-  var i = 0;
   if (atStart && text.startsWith('/')) {
     for (final command in longestFirst(vocabulary.commands)) {
       if (text.startsWith(command.value, 1) &&
           endsAt(1 + command.value.length)) {
         flush();
         content.write(ComposerTokenEmbed.fromSuggestion(command).atom);
-        i = 1 + command.value.length;
+        start = i = 1 + command.value.length;
         break;
       }
     }
   }
+  // Scan runs of ordinary text in one pass, including non-ASCII input.
+  // Large history copies can call this for thousands of off-screen rows.
+  final token = RegExp(r'[\[@]');
   while (i < text.length) {
+    i = text.indexOf(token, i);
+    if (i < 0) break;
     if (text[i] == '[') {
       if (parseSessionReference(text, i) case (
         :final id,
@@ -801,7 +804,7 @@ String composerContentFromPaste(
       )) {
         flush();
         content.write(ComposerTokenEmbed.session(id, title).atom);
-        i = end;
+        start = i = end;
         continue;
       }
       if (images.isNotEmpty) {
@@ -809,7 +812,7 @@ String composerContentFromPaste(
             when images.contains(int.parse(match[1]!))) {
           flush();
           content.write(ComposerImageEmbed.of(int.parse(match[1]!)).atom);
-          i = match.end;
+          start = i = match.end;
           continue;
         }
       }
@@ -823,7 +826,7 @@ String composerContentFromPaste(
             PastedText() => ComposerPastedTextEmbed.of(reference).atom,
             StashReference() => ComposerStashEmbed.of(reference).atom,
           });
-          i = close + 1;
+          start = i = close + 1;
           continue;
         }
       }
@@ -838,7 +841,7 @@ String composerContentFromPaste(
               endsAt(i + 1 + member.value.length)) {
             flush();
             content.write(ComposerTokenEmbed.fromSuggestion(member).atom);
-            i = i + 1 + member.value.length;
+            start = i = i + 1 + member.value.length;
             matched = true;
             break;
           }
@@ -852,14 +855,14 @@ String composerContentFromPaste(
       )) {
         flush();
         content.write(ComposerTokenEmbed.file(path, directory: directory).atom);
-        i = end;
+        start = i = end;
         continue;
       }
     }
-    buffer.write(text[i]);
     i++;
   }
-  flush();
+  if (start == 0) return text;
+  if (start < text.length) content.write(text.substring(start));
   return content.toString();
 }
 

@@ -12,6 +12,7 @@ import 'package:baocode/chat/composer/composer_draft.dart';
 import 'package:baocode/chat/edit_detail.dart';
 import 'package:baocode/chat/mock_conversation.dart';
 import 'package:baocode/chat/selection/chat_selection.dart';
+import 'package:baocode/chat/widgets/markdown_view.dart';
 import 'package:baocode/theme/app_theme.dart';
 
 class _Feed extends ChangeNotifier implements ChatFeed {
@@ -84,6 +85,27 @@ Future<List<String>> _mismatches(
 }
 
 void main() {
+  test(
+    'Markdown definitions never resolve links from another conversation',
+    () {
+      const first =
+          '![preview][file]\n\n[file]: https://one.invalid/project.png';
+      const second = '![preview][file]';
+      const third = '![preview][file]\n\n[file]: https://two.invalid/other.png';
+      expect(MarkdownView.imageSources(first), [
+        'https://one.invalid/project.png',
+      ]);
+      expect(MarkdownView.imageSources(second), isEmpty);
+      expect(MarkdownView.imageSources(third), [
+        'https://two.invalid/other.png',
+      ]);
+      expect(
+        MarkdownView.copyText('[private]: https://one.invalid/info'),
+        isEmpty,
+      );
+      expect(MarkdownView.copyText('[details][private]'), '[details][private]');
+    },
+  );
   testWidgets('each item copies unbuilt as the text it shows', (tester) async {
     final mismatches = await _mismatches(tester, [
       for (var i = 0; i < 8; i++) MockConversation.itemAt(i),

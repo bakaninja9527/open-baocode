@@ -312,8 +312,8 @@ class _ChatHistoryViewState extends State<ChatHistoryView>
   /// What row [index] shows. Of a run under way the user has not opened
   /// or closed: its step under way once it has run a moment, and a step
   /// that showed kept a moment before it folds away (see [_steady]).
-  StepRow _rowAt(int index) {
-    final item = _shownAt(index);
+  StepRow _rowAt(int index, [ChatItem? shownItem]) {
+    final item = shownItem ?? _shownAt(index);
     final row = _folds.rowAt(index, item, _isFoldOpen);
     if (!_isLive(index) || !isQuickStep(item) || row.work != null) return row;
     final steps = _folds.stepsAt(index);
@@ -654,10 +654,10 @@ class _ChatHistoryViewState extends State<ChatHistoryView>
   /// embeds (images, code refs, pastes, stashes, tokens), for copying unbuilt
   /// rows without losing their rich tags; null for plain rows.
   String? _richTextOf(int index) {
-    final row = _rowAt(index);
-    if (!row.item) return null;
     final item = _shownAt(index);
     if (item is! UserMessageItem) return null;
+    final row = _rowAt(index, item);
+    if (!row.item) return null;
     final byNumber = {for (final image in item.images) ?image.number: image};
     var content = composerContentFromText(
       item.text,
@@ -717,7 +717,8 @@ class _ChatHistoryViewState extends State<ChatHistoryView>
   /// and its item unless folded away.
   String _plainTextOf(int index) {
     final item = _shownAt(index);
-    final row = _rowAt(index);
+    final row = _rowAt(index, item);
+    if (!row.item && row.work == null && row.steps == null) return '';
     final l10n = context.l10n;
     return [
       if (row.work case StepFold(:final worked?) && final fold)
@@ -4812,7 +4813,17 @@ class _ChatHistoryViewState extends State<ChatHistoryView>
                   top: 0,
                   left: _gutter,
                   right: _gutter,
-                  child: _inset > 0 ? _OverRail(child: _findBar()) : _findBar(),
+                  // Do not attach a full-window OverlayPortal for a hidden
+                  // search field. Its deferred semantics can disappear and
+                  // reappear as the virtual list scrolls underneath it.
+                  child: _inset == 0
+                      ? _findBar()
+                      : ListenableBuilder(
+                          listenable: _find,
+                          builder: (context, _) => _find.visible
+                              ? _OverRail(child: _findBar())
+                              : const SizedBox.shrink(),
+                        ),
                 ),
               ],
             ),

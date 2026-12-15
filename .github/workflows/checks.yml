@@ -71,6 +71,10 @@ jobs:
             test/bash_exe/bao_bash_test.dart test/link/{link_host,virtual_display_manager}_test.dart test/settings/mobile_page_test.dart \
             test/platform/child_process_registry_test.dart \
             test/diagnostics/{diagnostics_bundle,diagnostics_upload}_test.dart
+      - name: Check chat selection, linked content and recycled editor rows
+        run: |
+          flutter test --no-pub test/chat/{selection_copy_parity,composer_embeds,chat_find}_test.dart
+          (cd packages/bao_editor && flutter test --no-pub test/monaco/flutter/editor_surface_test.dart)
       - name: Check built-in agent compaction and turn handling
         working-directory: packages/bao_agent
         run: flutter test --no-pub test/engine/{edges,commands,controls}_test.dart
