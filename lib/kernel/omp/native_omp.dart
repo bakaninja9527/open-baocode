@@ -270,6 +270,7 @@ class OmpProcess implements OmpWire {
       'DO_NOT_TRACK': '1',
       'OMP_SKIP_VERSION_CHECK': '1',
       // This RPC client is the sole owner of its private OMP runtime.
+      'OMP_DAEMON_DIR': p.join(home, 'daemon'),
       'OMP_DAEMON_IDLE_GRACE_MS': '350',
       'BUN_CONFIG_NO_LOAD_ENV': '1',
     };
@@ -304,14 +305,60 @@ class OmpProcess implements OmpWire {
     );
   }
 
-  // OMP's optional helper is detached by the CLI. On a short turn it may
-  // still be starting after the RPC process has left. Deleting its home
-  // immediately makes it recreate logs, Bun cache and a worker database.
-  // Leave room for cold startup and the configured idle grace. This never
-  // blocks the conversation or targets a user's independent OMP process.
+  // Unlike the RPC client, the optional daemon may still be *starting*
+  // when the conversation ends. A cold worker can recreate a profile that
+  // was already deleted. Wait only for this session's runtime directory.
   static Future<void> _retire(Directory home) async {
-    await Future<void>.delayed(const Duration(seconds: 2));
+    await waitForHelper(home);
     await _remove(home);
+  }
+
+  @visibleForTesting
+  static Future<void> waitForHelper(Directory home) async {
+    final dir = Directory(p.join(home.path, 'daemon'));
+    final elapsed = Stopwatch()..start();
+    final quiet = Stopwatch()..start();
+    DateTime? modified;
+    Future<bool> marker(String name) async =>
+        await FileSystemEntity.type(
+          p.join(dir.path, name),
+          followLinks: false,
+        ) !=
+        FileSystemEntityType.notFound;
+    // OMP 19 writes a launch claim before detaching, then opens its store.
+    // Treat these as optional lifecycle hints. Do not read the database,
+    // contact the daemon, or signal processes discovered from a PID file.
+    while (elapsed.elapsed < const Duration(seconds: 7)) {
+      try {
+        if (await FileSystemEntity.type(dir.path, followLinks: false) !=
+            FileSystemEntityType.directory) {
+          // Older releases may ignore OMP_DAEMON_DIR.
+          if (elapsed.elapsed >= const Duration(seconds: 2)) return;
+        } else {
+          final changed = (await dir.stat()).modified;
+          if (changed != modified) {
+            modified = changed;
+            quiet.reset();
+          }
+          final starting =
+              await marker('launch.claim') &&
+              !await marker('daemon.db') &&
+              !await marker('start-failure.json');
+          // Start the quiet interval *after* the helper boots. Allow for
+          // its idle grace as well as delayed log writes and Windows locks.
+          if (starting ||
+              await marker('daemon.sock') ||
+              await marker('touch.sock')) {
+            quiet.reset();
+          }
+          if (quiet.elapsed >= const Duration(milliseconds: 1200)) return;
+        }
+      } on FileSystemException {
+        // A directory or a lock may disappear during this check.
+        quiet.reset();
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
   }
 
   static Future<void> _remove(Directory home) async {

@@ -144,7 +144,12 @@ class OmpSession
   }
 
   Future<void> _initialize() async {
-    await _ready.future.timeout(const Duration(seconds: 24));
+    // First launch on a cold or translated host can take longer than
+    // subsequent RPC calls. Stay inside the desktop's 60s initialize limit.
+    await _ready.future.timeout(
+      const Duration(seconds: 45),
+      onTimeout: () => throw TimeoutException('Oh My Pi did not become ready.'),
+    );
     if (_failedStart || _closed) {
       throw StateError('Oh My Pi did not start a compatible RPC session.');
     }

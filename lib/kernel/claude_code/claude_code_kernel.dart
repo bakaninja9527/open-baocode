@@ -689,6 +689,17 @@ class ClaudeCodeKernel
   /// rules sent again with the [ExtensionSwitches] as they change.
   ClaudeLaunch? _launched;
 
+  // Startup and exit events belong to the process we actually tried to
+  // run. A model change while a launch is pending may already point elsewhere.
+  ModelEngine get _launchedEngine => switch (_launched) {
+    ClaudeLaunch(agy: true) => ModelEngine.agy,
+    ClaudeLaunch(codex: != null) => ModelEngine.codex,
+    ClaudeLaunch(omp: != null) => ModelEngine.omp,
+    ClaudeLaunch(claudeCli: true) => ModelEngine.claude,
+    ClaudeLaunch(builtinCore: true) => ModelEngine.builtin,
+    _ => ModelEngine.claude,
+  };
+
   /// The [ExtensionSwitches] the process has: at start, then each change
   /// sent ([_applySwitches]).
   ExtensionSwitches _appliedSwitches = ExtensionSwitches.none;
@@ -1350,7 +1361,7 @@ class ClaudeCodeKernel
       }
       // Exited while starting: what it said is kept (see _exited).
       if (_health.status != KernelHealthStatus.failed) {
-        _fail('Claude Code did not start', '$error');
+        _fail('${_launchedEngine.label} did not start', '$error');
       }
       rethrow;
     }
@@ -1415,7 +1426,7 @@ class ClaudeCodeKernel
     _usage = null;
     unawaited(_subscription?.cancel());
     _subscription = null;
-    _control?.failAll('Claude Code stopped');
+    _control?.failAll('${_launchedEngine.label} stopped');
     _pendingModelChange = null;
     _control = null;
     if (_transport case final transport?) {
@@ -4041,6 +4052,7 @@ class ClaudeCodeKernel
     final wasReady = _health.status == KernelHealthStatus.ready;
     _teardown();
     if (!wasReady &&
+        _launchedEngine == ModelEngine.claude &&
         _starting != null &&
         _rejectTooOld != null &&
         executable != null &&
@@ -4058,9 +4070,7 @@ class ClaudeCodeKernel
           'exit:${_turn!}',
           NoticeItem(
             NoticeKind.error,
-            (_launched?.agy ?? false)
-                ? 'Antigravity stopped unexpectedly'
-                : 'Claude Code stopped unexpectedly',
+            '${_launchedEngine.label} stopped unexpectedly',
           ),
         ),
       );
@@ -4092,11 +4102,13 @@ class ClaudeCodeKernel
           stderr,
           remote: host,
           builtinLogin: _launchedProvider.isEmpty,
-          agy: agy,
+          engine: _launchedEngine,
         ),
         // Which one, when it is too old: another, newer, may be the
         // terminal's.
-        detail: !agy && _tooOld(stderr) && executable != null
+        detail: _launchedEngine == ModelEngine.claude &&
+                _tooOld(stderr) &&
+                executable != null
             ? '$printed\n\nThe one run: $executable'
             : printed,
       ),
@@ -4160,9 +4172,9 @@ class ClaudeCodeKernel
     String stderr, {
     String? remote,
     bool builtinLogin = true,
-    bool agy = false,
+    required ModelEngine engine,
   }) {
-    if (agy) {
+    if (engine == ModelEngine.agy) {
       if (isAgySignInRequired(stderr)) {
         if (remote != null) {
           return 'Sign in to Antigravity on ${RemoteLocation.hostName(remote)}';
@@ -4171,6 +4183,7 @@ class ClaudeCodeKernel
       }
       return 'Antigravity stopped';
     }
+    if (engine != ModelEngine.claude) return '${engine.label} stopped';
     if (_tooOld(stderr)) {
       return 'Claude Code is older than Open-BaoCode needs. Update it '
           '(`claude update`) and try again.';

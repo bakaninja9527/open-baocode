@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:baocode/kernel/claude_code/claude_code_transport.dart';
 import 'package:baocode/kernel/claude_code/claude_core_setting.dart';
 import 'package:baocode/models/channel_routing.dart';
 import 'package:baocode/models/engine_route.dart';
@@ -112,6 +113,43 @@ void main() {
       expect(store.planFor(_gpt).engine, ModelEngine.codex);
     },
   );
+
+  for (final (ref, engine) in [
+    (_deep, ModelEngine.omp),
+    (_gpt, ModelEngine.codex),
+  ]) {
+    test(
+      '${engine.label} startup and exit errors identify the launched engine',
+      () async {
+        final finder = ModelProviders.findOmp;
+        ModelProviders.findOmp = (_) => '/fake/omp';
+        addTearDown(() => ModelProviders.findOmp = finder);
+        final settings = {
+          'model': ref,
+          SelectsEngine.engineKey: engine.name,
+          SelectsEngine.rulesKey: 'none',
+        };
+        final first = fixture.start(store, settings, refused: {'initialize'});
+        addTearDown(first.kernel.dispose);
+        first.kernel.prepare();
+        await pumpEventQueue();
+        expect(first.launches, hasLength(1));
+        expect(first.kernel.health.message, '${engine.label} did not start');
+        expect(first.kernel.health.detail, contains('refused'));
+
+        final second = fixture.start(store, settings);
+        addTearDown(second.kernel.dispose);
+        second.kernel.prepare();
+        await pumpEventQueue();
+        second.clis.single.push(
+          ClaudeExit.message(1, "unknown option '--test'"),
+        );
+        await pumpEventQueue();
+        expect(second.kernel.health.message, '${engine.label} stopped');
+        expect(second.kernel.health.detail, contains('--test'));
+      },
+    );
+  }
 
   test(
     'ACP remains native beside an API channel for the same Gemini ID',

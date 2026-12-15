@@ -76,6 +76,8 @@ final class LocalCliSessions {
       for (final launch in _starting) launch.future,
       for (final client in active) client.exited,
     ]).timeout(const Duration(seconds: 6), onTimeout: () => []);
-    await flush().timeout(const Duration(seconds: 4), onTimeout: () {});
+    // Cold OMP helpers can still be starting after their RPC parent
+    // exits. Retirements overlap and have their own shorter deadlines.
+    await flush().timeout(const Duration(seconds: 9), onTimeout: () {});
   }
 }

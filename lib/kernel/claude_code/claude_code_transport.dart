@@ -196,10 +196,8 @@ class ClaudeLaunch {
   /// own; null for Claude Code as the user set it up.
   final Map<String, String>? env;
 
-  /// Whether it runs on BaoCode's own core whatever the setting says: an
-  /// upstream only it speaks to as it should (Antigravity's, whose prompt
-  /// and requests the CLI's would get the account turned away for), as
-  /// the session's model or one its roles pick (ModelProviders.builtinCoreOnly).
+  /// The built-in core was selected or is required for this provider's
+  /// models. Antigravity ACP and native engine targets are resolved first.
   final bool builtinCore;
 
   /// Whether it runs on Google's Antigravity CLI (`agy`, over ACP), the

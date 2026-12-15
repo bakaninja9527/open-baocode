@@ -84,7 +84,7 @@ class _Window {
     final end = kernel.events.firstWhere((e) => e is TurnEnded);
     kernel.send(KernelTurn(id: newUuid(), text: text));
     await end.timeout(
-      const Duration(seconds: 38),
+      const Duration(seconds: 62),
       onTimeout: () {
         throw StateError(
           '$name did not finish: ${kernel.health.status} ${shown(transcript).take(5)}',
@@ -187,6 +187,8 @@ void main() {
         'GEMINI_API_KEY': 'do-not-pass',
         'NODE_OPTIONS': 'do-not-pass',
         'OMP_PROFILE': 'do-not-pass',
+        'OMP_DAEMON_DIR': 'do-not-pass',
+        'OMP_DAEMON_TCP': 'do-not-pass',
         'HOME': 'do-not-pass',
       },
       '/mock',
@@ -195,8 +197,35 @@ void main() {
     );
     expect(env.values, isNot(contains('do-not-pass')));
     expect(env['PI_CODING_AGENT_DIR'], '/mock/a');
+    expect(env['OMP_DAEMON_DIR'], p.join('/mock', 'daemon'));
+    expect(env, isNot(contains('OMP_DAEMON_TCP')));
     expect(env['OMP_DAEMON_IDLE_GRACE_MS'], '350');
   });
+
+  test(
+    'a cold helper can start after its RPC client has already exited',
+    () async {
+      final home = await Directory.systemTemp.createTemp('omp-late-');
+      addTearDown(() async {
+        if (await home.exists()) await home.delete(recursive: true);
+      });
+      final daemon = await Directory(p.join(home.path, 'daemon')).create();
+      await File(p.join(daemon.path, 'launch.claim')).create();
+      var retired = false;
+      final waiting = OmpProcess.waitForHelper(home)
+          .then((_) => retired = true);
+      // Simulate an Intel VM still loading the helper after the old delay.
+      await Future<void>.delayed(const Duration(milliseconds: 2250));
+      expect(retired, isFalse);
+      await File(p.join(daemon.path, 'daemon.db')).create();
+      final endpoint = await File(p.join(daemon.path, 'daemon.sock')).create();
+      await Future<void>.delayed(const Duration(milliseconds: 1450));
+      expect(retired, isFalse);
+      await endpoint.delete();
+      await waiting.timeout(const Duration(seconds: 4));
+      expect(retired, isTrue);
+    },
+  );
 
   test(
     'real OMP isolates two API channels, approval, cancellation, history and restart',
