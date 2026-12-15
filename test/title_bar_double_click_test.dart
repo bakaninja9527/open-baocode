@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:baocode/chat/chat_screen.dart';
 import 'package:baocode/chat/widgets/inline_rename_field.dart';
 import 'package:baocode/main.dart';
-import 'package:baocode/sidebar/sidebar.dart';
+import 'package:baocode/ide/ide_command_center.dart';
 import 'package:baocode/workspace/open_in_editor_button.dart';
 import 'package:baocode/workspace/pin_window_button.dart';
 import 'package:baocode/workspace/title_bar_double_click.dart';
@@ -366,27 +366,25 @@ void main() {
     }),
   );
 
-  testWidgets('the sidebar\'s and the chat\'s title bars zoom the window '
-      'where they are empty', (tester) async {
+  testWidgets('the shared header zooms the window only in empty areas', (
+    tester,
+  ) async {
     final calls = recordWindowCalls(tester);
     await pumpApp(tester);
 
-    // Right of the traffic lights, over the sidebar.
-    final sidebar = tester.getTopLeft(find.byType(Sidebar));
-    await doubleClickAt(tester, sidebar + const Offset(120, 15));
+    // The single window header is above both the sidebar and the chat.
+    final center = tester.getRect(find.byType(IdeCommandCenter));
+    await doubleClickAt(tester, center.centerLeft - const Offset(5, 0));
     expect(titleDoubleClicks(calls), 1);
 
-    // Between the chat's title and its buttons.
+    // Between the command center and the buttons.
     final chat = find.byType(ChatScreen);
     final title = find.descendant(
       of: chat,
       matching: find.text(tester.widget<ChatScreen>(chat).title),
     );
     final pin = tester.getRect(find.byType(PinWindowButton));
-    final empty = Offset(
-      (tester.getTopRight(title).dx + pin.left) / 2,
-      tester.getCenter(title).dy,
-    );
+    final empty = Offset((center.right + pin.left) / 2, center.center.dy);
     await doubleClickAt(tester, empty);
     expect(titleDoubleClicks(calls), 2);
 
@@ -412,7 +410,8 @@ void main() {
     await tester.pump();
     expect(find.text('Open a project folder'), findsOneWidget);
 
-    await doubleClickAt(tester, const Offset(300, 15));
+    final center = tester.getRect(find.byType(IdeCommandCenter));
+    await doubleClickAt(tester, center.centerRight + const Offset(4, 0));
     expect(titleDoubleClicks(calls), 1);
   }, variant: _macOS);
 }

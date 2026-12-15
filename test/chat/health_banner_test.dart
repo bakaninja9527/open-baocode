@@ -66,7 +66,7 @@ void main() {
       'retry', (tester) async {
     var setUp = 0;
     await pump(tester, noModel, onSetUpModel: () => setUp++);
-    expect(find.text('选一个模型就能开始：添加一个上游，它的模型就能直接用了。'), findsOneWidget);
+    expect(find.text('请先在设置中添加渠道。'), findsOneWidget);
     expect(find.text('重试'), findsNothing);
     await tester.tap(find.text('设置模型'));
     expect(setUp, 1);

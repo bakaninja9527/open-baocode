@@ -538,13 +538,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(thread.archived, isTrue);
 
-    // Delete: confirmed, the agent goes.
+    // Delete hides the chat immediately, with a short window to undo.
     await openMenu(thread);
     await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Delete').last);
-    await tester.pumpAndSettle();
+    expect(find.text('Undo'), findsOneWidget);
     expect(workspace.threads, isNot(contains(thread)));
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(workspace.threads, contains(thread));
   });
 
   testWidgets('a chat tab shown again is the chat as it was, not built anew; '

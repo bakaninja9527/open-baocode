@@ -45,7 +45,10 @@ void main() {
   late Workspace workspace;
   late DateTime now;
 
-  setUp(() {
+  setUp(() async {
+    final providers = ModelProviders.memory(providers: [_gateway]);
+    await providers.setAutoRules(false);
+    addTearDown(providers.dispose);
     now = DateTime.now();
     resumes = ResumeAfterReset(enabled: () => true, clock: () => now);
     clis = [];
@@ -65,7 +68,7 @@ void main() {
           return cli;
         },
         readHistory: (_) async => const [],
-        providers: ModelProviders.memory(providers: [_gateway]),
+        providers: providers,
       ),
     );
     workspace = Workspace(kernels: [descriptor], resumes: resumes);

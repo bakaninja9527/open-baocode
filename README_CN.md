@@ -7,12 +7,12 @@ Open-BaoCode 是由社区维护的桌面编程助手和 IDE，支持 Windows、m
 ## 配置模型
 
 - 在「设置 → 渠道」添加供应商或订阅账号。给不同渠道的模型填入相同的统一模型名，聊天时就能从一个入口选用它们。可设置优先级、相对成本、信任和上游预设。
-- 在「设置 → 内核」检查程序和全局规则文件。使用原生 Codex 需要单独安装 [Codex CLI](https://developers.openai.com/codex/cli/)。ChatGPT 和兼容 Responses 的 GPT 优先使用 Codex，Claude 和 DeepSeek 默认使用可用的 Claude Code 或内置内核，Antigravity CLI 账号使用 agy。
+- 在「设置 → 内核」检查程序和全局规则文件。使用原生 Codex 需要单独安装 [Codex CLI](https://developers.openai.com/codex/cli/)。ChatGPT 和兼容 Responses 的 GPT 优先使用 Codex，Claude 和 DeepSeek 默认使用可用的 Claude Code 或内置内核，Antigravity 订阅使用官方 agy。兼容的 API 模型也可以选择单独安装的 Oh My Pi。
 - 在「设置 → 模型」选择每个模型的内核和全局规则。默认跟随内核，也能选择原始文件。切换兼容渠道时保留选择。上游自带预设时跳过本地扩展，项目规则仍然生效。
 
-聊天标题栏的文档按钮可查看本地提示词、指定当前会话的渠道或开启隔离。开启会话工具后，主代理可以让另一个内核的子代理审阅代码并返回结果。重试中断任务前请先检查已执行的操作。
+聊天标题栏的文档按钮可查看本地提示词、指定当前会话的渠道或开启隔离。开启会话工具后，可以对 Codex 说「让 Claude Code 独立审查刚才的修改」。核对文件和渠道后，审查会话按需读取冻结的差异，完成后自动回报。重试中断任务前请先检查已执行的操作。
 
-[渠道接力和隐私设置](docs/channel-routing.md) · [原生内核与协作](docs/community-engines.md)
+[渠道接力和隐私设置](docs/channel-routing.md) · [每轮差异、审查与内核迁移](docs/native-workflow.md)
 
 ## 第一次使用
 

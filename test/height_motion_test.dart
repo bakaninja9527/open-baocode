@@ -260,6 +260,9 @@ void main() {
     expect(closing, greaterThan(before));
     await tester.pump(const Duration(milliseconds: 300));
     expect(next(), closeTo(before, 0.5));
+    // Opening the editor can cross the minimap threshold. Its temporary
+    // height must neither change the message width nor move it.
+    expect(tester.getRect(bubble), message);
   });
 
   testWidgets("the editor's frame grows out of the message's", (tester) async {

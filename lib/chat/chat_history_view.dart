@@ -3063,10 +3063,14 @@ class _ChatHistoryViewState extends State<ChatHistoryView>
     if (!position.hasContentDimensions) return;
     final below = position.pixels < position.bottomPixels - 0.5;
     final above = position.pixels > position.minScrollExtent + 0.5;
+    // Once shown, the minimap permanently narrows the text column. The
+    // transient height of an inline editor must not cause that reflow.
     final long =
         _long ||
-        position.maxScrollExtent - position.minScrollExtent >=
-            position.viewportDimension * ChatMinimap.longAfter;
+        (_editingIndex == null &&
+            _closingIndex == null &&
+            position.maxScrollExtent - position.minScrollExtent >=
+                position.viewportDimension * ChatMinimap.longAfter);
     if (long) _longFeeds[_feed] = true;
     if (below != _contentBelow || above != _contentAbove || long != _long) {
       setState(() {

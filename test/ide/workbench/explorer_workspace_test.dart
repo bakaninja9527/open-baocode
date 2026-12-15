@@ -186,7 +186,7 @@ void main() {
       ..status = '## main\x00 M index.html\x00';
     final api = FakeGit(inRoot('api'))
       ..status = '## dev\x00 M main.go\x00?? new.go\x00';
-    await pumpWorkbench(
+    final workspace = await pumpWorkbench(
       tester,
       _files,
       roots: ['site', 'api'],
@@ -200,10 +200,14 @@ void main() {
 
     await chord(tester, LogicalKeyboardKey.keyG, control: true, shift: true);
     await tester.pumpAndSettle();
-    // Each under its header in the local changes (#76), with its branch
-    // (the status bar's the one shown) and its changes.
+    // The commit panel and status bar both follow the log's selection.
+    expect(workspace.repositories, hasLength(2));
     expect(find.text('Repositories'), findsNothing);
     for (final (root, branch) in [('site', 'main'), ('api', 'dev')]) {
+      if (root == 'api') {
+        workspace.selectRepository(workspace.repositories.last.$2);
+        await tester.pumpAndSettle();
+      }
       expect(
         find.descendant(
           of: find.byKey(ValueKey('r:${inRoot(root)}')),
@@ -214,14 +218,15 @@ void main() {
         ),
         findsOneWidget,
       );
+      expect(_statusBar(branch), findsOneWidget);
+      final other = root == 'site' ? 'api' : 'site';
+      expect(find.byKey(ValueKey('r:${inRoot(other)}')), findsNothing);
+      expect(
+        find.text('new.go'),
+        root == 'site' ? findsNothing : findsOneWidget,
+      );
+      if (root == 'site') expect(find.text('index.html'), findsWidgets);
     }
-    expect(_statusBar('main'), findsOneWidget);
-    expect(find.text('index.html'), findsWidgets);
-    expect(find.text('new.go'), findsOneWidget);
-
-    // The one clicked is the one shown.
-    await tester.tap(find.byKey(ValueKey('r:${inRoot('api')}')).first);
-    await tester.pumpAndSettle();
     expect(_statusBar('dev'), findsOneWidget);
     expect(_statusBar('main'), findsNothing);
   });

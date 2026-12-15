@@ -23,6 +23,7 @@ import 'package:baocode/chat/todo_board.dart';
 import 'package:baocode/kernel/kernel_types.dart';
 import 'package:baocode/l10n/l10n.dart';
 import 'package:baocode/theme/app_theme.dart';
+import 'package:baocode/theme/theme_optical_widgets.dart' show OpticalHoverRim;
 import 'package:baocode/theme/code_font.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -136,15 +137,26 @@ void main() {
       await tester.pumpAndSettle();
 
       BorderRadius? stripRadius() {
-        final clip = tester.widget<ClipRRect>(
-          find
-              .descendant(
-                of: find.byType(ActivityStrip),
-                matching: find.byType(ClipRRect),
-              )
-              .first,
-        );
-        return clip.borderRadius as BorderRadius?;
+        // The standard theme clips via Container, optical themes via
+        // OpticalHoverRim. Check the actual surface in either mode.
+        final surface = find
+            .descendant(
+              of: find.byType(ActivityStrip),
+              matching: find.byWidgetPredicate(
+                (w) =>
+                    w is OpticalHoverRim ||
+                    (w is Container &&
+                        w.clipBehavior == Clip.antiAlias &&
+                        w.decoration is BoxDecoration),
+              ),
+            )
+            .first;
+        return switch (tester.widget(surface)) {
+          OpticalHoverRim(:final borderRadius) => borderRadius,
+          Container(decoration: BoxDecoration(:final borderRadius)) =>
+            borderRadius as BorderRadius?,
+          _ => throw StateError('No activity card'),
+        };
       }
 
       expect(stripRadius(), BorderRadius.circular(DockRadius.pill));

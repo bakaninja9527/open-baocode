@@ -80,6 +80,11 @@ jobs:
         run: |
           flutter test --no-pub test/chat/{change_review,change_journal,session_review,turn_diff_dialog,chat_keys}_test.dart test/workspace/delegation_log_test.dart \
             test/kernel/{change_origin,native_codex_session,agy_mapping,omp_session}_test.dart
+      - name: Check quota recovery, local commands and desktop layout
+        run: |
+          flutter test --no-pub test/chat/{usage_limit_ui,health_banner,chat_minimap,open_editor}_test.dart \
+            test/workspace/resume_after_reset_{workspace,many}_test.dart test/usage/usage_ledger_test.dart \
+            test/height_motion_test.dart test/remote/local_tools_test.dart test/browser/browser_welcome_test.dart
       - name: Check chat selection, linked content and recycled editor rows
         run: |
           flutter test --no-pub test/chat/{selection_copy_parity,composer_embeds,chat_find}_test.dart
