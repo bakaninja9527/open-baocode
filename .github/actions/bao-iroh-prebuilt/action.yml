@@ -1,40 +1,40 @@
-# bao_iroh's library for this runner's targets, built on main for rust/ as
-# it is (bao_iroh.yml), into packages/bao_iroh/build/prebuilt/, where its
-# build hook takes it rather than build iroh again: once for each `dart run
-# tool/…` and each target of a build. With none in the cache (rust/ changed
-# on a tag only, or bao_iroh.yml has yet to run), the hook builds it.
-#
-# A tag's run can restore only main's caches, so the builds only restore:
-# what a tag saved, no other tag would find.
-name: bao_iroh, prebuilt
-description: Restores bao_iroh's library built on main, for its build hook
+name: Desktop native library
+description: Build and reuse the exact Rust library required by Flutter's desktop build hook.
 inputs:
-  kind:
-    description: desktop, android or ios (a Mac builds for two of them)
-    default: desktop
-  root:
-    description: Where this repository is checked out (mobile.yml's monad/)
-    default: .
-  save:
-    description: Save the folder instead (bao_iroh.yml, once it is built)
-    default: 'false'
-outputs:
-  hit:
-    description: Whether the library was in the cache
-    value: ${{ steps.restore.outputs.cache-hit }}
+  image:
+    description: Runner label, including Ubuntu version for glibc compatibility
+    required: true
 runs:
   using: composite
   steps:
-    # hashFiles hashes the files' contents alone: the same wherever the
-    # checkout is.
-    - id: restore
-      if: inputs.save != 'true'
+    - id: native
       uses: actions/cache/restore@v5
       with:
-        path: ${{ inputs.root }}/packages/bao_iroh/build/prebuilt
-        key: bao-iroh-v2-${{ inputs.kind }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles(format('{0}/packages/bao_iroh/rust/**', inputs.root)) }}
-    - if: inputs.save == 'true'
+        path: packages/bao_iroh/build/prebuilt
+        key: open-iroh-v1-${{ inputs.image }}-${{ runner.arch }}-${{ hashFiles('packages/bao_iroh/rust/**', '.github/actions/bao-iroh-prebuilt/action.yml') }}
+    - if: steps.native.outputs.cache-hit != 'true'
+      uses: ./.github/actions/setup-rust
+    - name: Build locked native dependencies
+      if: steps.native.outputs.cache-hit != 'true'
+      shell: bash
+      working-directory: packages/bao_iroh/rust
+      run: |
+        set -euo pipefail
+        case "$RUNNER_OS:$RUNNER_ARCH" in
+          macOS:ARM64) targets="aarch64-apple-darwin x86_64-apple-darwin"; lib=libbao_iroh.dylib ;;
+          Windows:X64) targets=x86_64-pc-windows-msvc; lib=bao_iroh.dll ;;
+          Windows:ARM64) targets=aarch64-pc-windows-msvc; lib=bao_iroh.dll ;;
+          Linux:X64) targets=x86_64-unknown-linux-gnu; lib=libbao_iroh.so ;;
+          Linux:ARM64) targets=aarch64-unknown-linux-gnu; lib=libbao_iroh.so ;;
+          *) echo "Unsupported runner $RUNNER_OS:$RUNNER_ARCH"; exit 1 ;;
+        esac
+        for target in $targets; do
+          cargo build --release --locked --package bao_iroh --target "$target" --target-dir "$RUNNER_TEMP/target"
+          mkdir -p "../build/prebuilt/$target"
+          cp "$RUNNER_TEMP/target/$target/release/$lib" "../build/prebuilt/$target/"
+        done
+    - if: steps.native.outputs.cache-hit != 'true'
       uses: actions/cache/save@v5
       with:
-        path: ${{ inputs.root }}/packages/bao_iroh/build/prebuilt
-        key: bao-iroh-v2-${{ inputs.kind }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles(format('{0}/packages/bao_iroh/rust/**', inputs.root)) }}
+        path: packages/bao_iroh/build/prebuilt
+        key: ${{ steps.native.outputs.cache-primary-key }}

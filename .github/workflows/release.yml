@@ -24,7 +24,7 @@ jobs:
     needs: version
     uses: ./.github/workflows/remote.yml
   desktop:
-    needs: [remote, checks]
+    needs: remote
     strategy:
       fail-fast: false
       matrix:
@@ -58,7 +58,9 @@ jobs:
           git clone --depth 1 --branch "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/flutter/bin/flutter" --version
-      - uses: ./.github/actions/setup-rust
+      - uses: ./.github/actions/bao-iroh-prebuilt
+        with:
+          image: ${{ matrix.runner }}
       - run: flutter pub get
       - uses: actions/download-artifact@v7
         with:
@@ -66,24 +68,45 @@ jobs:
           path: build/remote
       - if: runner.os == 'Windows'
         run: dart run tool/build_windows.dart --remote-built --arch ${{ matrix.arch }}
+      - name: Smoke-test Windows installer and installed payload
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $exe = (Get-Item "build/installers/Open-BaoCode-*-setup*.exe").FullName
+          $dest = "$env:RUNNER_TEMP\Open-BaoCode"
+          $setup = Start-Process -FilePath $exe -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER /DIR=`"$dest`"" -PassThru -Wait
+          if ($setup.ExitCode -ne 0) { throw "Setup failed $($setup.ExitCode)" }
+          foreach ($file in @("baocode.exe", "data/app.so", "flutter_windows.dll", "remote/servers.json", "io.github.bakaninja9527.openbaocode.browser.json")) {
+            $bundle = "build/windows/${{ matrix.arch }}/runner/Release"
+            if ((Get-FileHash "$dest/$file").Hash -ne (Get-FileHash "$bundle/$file").Hash) { throw "Mismatch $file" }
+          }
+          flutter test --no-pub test/platform/windows_desktop_tool_test.dart test/models/windows_rules_test.dart
       - if: runner.os == 'macOS'
-        run: dart run tool/build_macos.dart --remote-built
+        run: |
+          dart run tool/build_macos.dart --remote-built
+          for package in build/installers/*.zip; do
+            folder=$(mktemp -d)
+            ditto -xk "$package" "$folder"
+            codesign --verify --deep --strict "$folder/Open-BaoCode.app"
+            test "$(plutil -extract CFBundleIdentifier raw "$folder/Open-BaoCode.app/Contents/Info.plist")" = io.github.bakaninja9527.openbaocode
+          done
       - if: runner.os == 'Linux'
         run: |
           flutter build linux --release
           sh tool/package_linux_deb.sh
           dpkg-deb --info build/installers/*.deb
+          dpkg-deb --extract build/installers/*.deb "$RUNNER_TEMP/installed"
+          test -x "$RUNNER_TEMP/installed/usr/bin/open-baocode"
+          test -x "$RUNNER_TEMP/installed/opt/open-baocode/baocode"
+          cmp build/remote/servers.json "$RUNNER_TEMP/installed/opt/open-baocode/remote/servers.json"
       - uses: actions/upload-artifact@v6
         with:
           name: desktop-${{ matrix.runner }}
           path: build/installers/Open-BaoCode-*
           if-no-files-found: error
-  publish:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+  stage:
     needs: [desktop, remote]
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v5
         with:
@@ -97,12 +120,37 @@ jobs:
         with:
           name: remote
           path: dist
-      - name: Publish installers, matching source, SSH helpers and checksums
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Verify all desktop packages and SSH helper hashes
         run: |
-          git archive --prefix=open-baocode/ --format=tar.gz HEAD > "dist/Open-BaoCode-$GITHUB_REF_NAME-source.tar.gz"
+          version=$(sed -n 's/^version: *\([^+ ]*\).*/\1/p' pubspec.yaml)
+          git archive --prefix=open-baocode/ --format=tar.gz HEAD > "dist/Open-BaoCode-v$version-source.tar.gz"
           cp LICENSE NOTICE.md dist/
           (cd browser_extension && zip -qr ../dist/browser-extension.zip .)
+          python3 tool/verify_community_release.py dist
           (cd dist && sha256sum * > ../SHA256SUMS)
-          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Open-BaoCode $GITHUB_REF_NAME" --generate-notes --notes 'Independent GPL-3.0 community build. Windows builds are unsigned. macOS builds are ad hoc signed and not notarized. Verify SHA256SUMS before installation.' dist/* SHA256SUMS
+          mv SHA256SUMS dist/
+      - uses: actions/upload-artifact@v6
+        with:
+          name: verified-assets
+          path: dist/
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+  publish:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [stage, checks]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: verified-assets
+          path: dist
+      - name: Publish the verified tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          (cd dist && sha256sum --check SHA256SUMS)
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Open-BaoCode $GITHUB_REF_NAME" --generate-notes --notes 'Independent GPL-3.0 community build. Windows builds are unsigned. macOS builds are ad hoc signed and not notarized. Verify SHA256SUMS before installation.' dist/*

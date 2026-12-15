@@ -25,6 +25,8 @@ jobs:
             runner: windows-11-arm
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       # Clone Flutter at the release's tag on both Windows architectures:
       # the archive carries an x64 Dart (so Arm needs a clone) and
       # subosito/flutter-action fails when Git for Windows lacks `unzip`.
@@ -36,10 +38,10 @@ jobs:
           & "$env:RUNNER_TEMP\flutter\bin\flutter.bat" --version
           # The engine's packages (sky_engine), for pub.
           & "$env:RUNNER_TEMP\flutter\bin\flutter.bat" precache --windows
-      - id: iroh
-        uses: ./.github/actions/bao-iroh-prebuilt
-      - if: steps.iroh.outputs.hit != 'true'
-        uses: ./.github/actions/setup-rust
+      - uses: ./.github/actions/bao-iroh-prebuilt
+        with:
+          image: ${{ matrix.runner }}
+      - run: flutter pub get
       - name: Build
         run: dart run tool/build_remote_server.dart --out build/remote-windows --only windows-${{ matrix.arch }}
       - name: Run it here
@@ -62,6 +64,8 @@ jobs:
       version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -76,9 +80,10 @@ jobs:
             "https://storage.googleapis.com/dart-archive/channels/$channel/release/$dart/sdk/dartsdk-macos-x64-release.zip"
           unzip -q "$RUNNER_TEMP/dart-x64.zip" -d "$RUNNER_TEMP/dart-x64"
           "$RUNNER_TEMP/dart-x64/dart-sdk/bin/dart" --version
-      # `dart run tool/…` runs bao_iroh's build hook, which would build iroh
-      # for this Mac where main's build of it is not in the cache.
-      - uses: ./.github/actions/setup-rust
+      - uses: ./.github/actions/bao-iroh-prebuilt
+        with:
+          image: macos-15
+      - run: flutter pub get
       - uses: actions/download-artifact@v7
         with:
           pattern: remote-windows-*
@@ -103,11 +108,3 @@ jobs:
             build/remote/VERSION
             build/remote/servers.json
             build/remote/*.gz
-      - uses: actions/upload-artifact@v6
-        with:
-          name: remote-linux
-          if-no-files-found: error
-          path: |
-            build/remote/VERSION
-            build/remote/baocode-server-linux-*
-            !build/remote/*.gz
