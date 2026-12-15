@@ -14175,145 +14175,146 @@ class AppLocalizationsVi extends AppLocalizations {
       'Các cuộc gọi sẽ bị xóa khỏi máy tính này. Điều này không thể hoàn tác được.';
 
   @override
-  String get ruleTitle => 'Global rule files';
+  String get ruleTitle => 'Tệp quy tắc chung';
 
   @override
-  String get ruleByFamily => 'By model family';
+  String get ruleByFamily => 'Theo dòng mô hình';
 
   @override
-  String get ruleByProvider => 'By upstream or model';
+  String get ruleByProvider => 'Theo nhà cung cấp hoặc mô hình';
 
   @override
-  String get ruleConfigured => 'Configured';
+  String get ruleConfigured => 'Đã cấu hình';
 
   @override
   String get ruleFamilyHelp =>
-      'A model override takes priority over its upstream, then the family. The file contents are shared with matching models.';
+      'Ưu tiên tệp của mô hình, sau đó đến nhà cung cấp và dòng mô hình. Nội dung tệp được gửi đến các mô hình tương ứng.';
 
   @override
   String get ruleProviderHelp =>
-      'Model overrides take priority. Clear a path to inherit again. New chats and the next message after switching read the original file. Project rules still apply.';
+      'Ưu tiên tệp của mô hình. Xóa đường dẫn để kế thừa lại. Ứng dụng đọc tệp gốc khi bắt đầu cuộc trò chuyện hoặc gửi tin nhắn sau khi đổi mô hình. Quy tắc dự án vẫn có hiệu lực.';
 
   @override
-  String get ruleProviderDefault => 'Default for this upstream';
+  String get ruleProviderDefault => 'Mặc định cho nhà cung cấp này';
 
   @override
-  String get ruleModel => 'Model override';
+  String get ruleModel => 'Tệp riêng của mô hình';
 
   @override
-  String get ruleInherited => 'Inherited';
+  String get ruleInherited => 'Kế thừa';
 
   @override
-  String get ruleUnconfigured => 'No override. Existing rules apply.';
+  String get ruleUnconfigured =>
+      'Chưa đặt tệp riêng. Vẫn áp dụng quy tắc hiện có.';
 
   @override
-  String get ruleBrowse => 'Choose file…';
+  String get ruleBrowse => 'Chọn tệp…';
 
   @override
-  String get ruleSuggested => 'Use suggested path';
+  String get ruleSuggested => 'Dùng đường dẫn đề xuất';
 
   @override
-  String get ruleClear => 'Clear path';
+  String get ruleClear => 'Xóa đường dẫn';
 
   @override
   String get rulePathHint =>
-      'Enter an absolute path or a path starting with ~/';
+      'Nhập đường dẫn tuyệt đối hoặc đường dẫn bắt đầu bằng ~/';
 
   @override
-  String get ruleReady => 'Ready. Reads the original file.';
+  String get ruleReady => 'Sẵn sàng đọc trực tiếp từ tệp gốc.';
 
   @override
-  String get ruleEmpty => 'Empty file. Add instructions to activate it.';
+  String get ruleEmpty => 'Tệp trống. Hãy thêm chỉ dẫn để kích hoạt.';
 
   @override
   String get ruleMissing =>
-      'File not found. Check the path. Other families’ files will not be loaded.';
+      'Không tìm thấy tệp. Kiểm tra đường dẫn. Ứng dụng sẽ không nạp tệp của dòng mô hình khác.';
 
   @override
-  String get ruleLarge => 'File exceeds 1 MB and was skipped.';
+  String get ruleLarge => 'Đã bỏ qua tệp lớn hơn 1 MB.';
 
   @override
   String get ruleUnreadable =>
-      'Cannot read the file. Check permissions and UTF-8 encoding.';
+      'Không đọc được tệp. Hãy kiểm tra quyền và mã hóa UTF-8.';
 
   @override
-  String get ruleAuto => 'Detect global rules';
+  String get ruleAuto => 'Tự phát hiện quy tắc chung';
 
   @override
   String get ruleAutoHelp =>
-      'Find local Codex, Claude Code and Antigravity rules. Manual paths take precedence. Matching models receive the contents.';
+      'Tìm quy tắc của Codex, Claude Code và Antigravity trên máy. Ưu tiên đường dẫn đặt thủ công. Mô hình tương ứng sẽ nhận nội dung tệp.';
 
   @override
-  String get promptView => 'Current prompt and rules';
+  String get promptView => 'Lời nhắc và quy tắc hiện tại';
 
   @override
-  String get promptReload => 'Refresh';
+  String get promptReload => 'Làm mới';
 
   @override
-  String get promptStale => 'Session changed or unavailable. Refresh to retry.';
+  String get promptStale =>
+      'Phiên đã thay đổi hoặc không khả dụng. Làm mới để thử lại.';
 
   @override
-  String get promptRemote =>
-      'Prompt inspection is unavailable for remote sessions.';
+  String get promptRemote => 'Không thể xem lời nhắc cho phiên từ xa.';
 
   @override
-  String get promptRuleText => 'Global rule source';
+  String get promptRuleText => 'Nguồn quy tắc chung';
 
   @override
-  String get promptAppend => 'Prompt supplied by Open-BaoCode';
+  String get promptAppend => 'Lời nhắc từ Open-BaoCode';
 
   @override
-  String get promptSystem => 'System prompt';
+  String get promptSystem => 'Lời nhắc hệ thống';
 
   @override
-  String get promptContext => 'Environment and skills';
+  String get promptContext => 'Môi trường và kỹ năng';
 
   @override
-  String get promptReminders => 'Project rules, memory and reminders';
+  String get promptReminders => 'Quy tắc dự án, bộ nhớ và lời nhắc';
 
   @override
-  String get promptFiles => 'Rule files reported by the engine';
+  String get promptFiles => 'Các tệp quy tắc do bộ máy báo cáo';
 
   @override
   String get promptPreview =>
-      'No active engine. Preview of rules for the next turn.';
+      'Chưa có bộ máy đang chạy. Xem trước quy tắc cho lượt tiếp theo.';
 
   @override
   String get promptExternal =>
-      'Only the content supplied by Open-BaoCode is visible. Additional CLI and server instructions are unavailable.';
+      'Chỉ hiển thị phần do Open-BaoCode cung cấp. Các chỉ dẫn bổ sung của CLI và máy chủ không hiển thị.';
 
   @override
   String get promptLast =>
-      'Last main turn assembled by the built-in engine, excluding chat history and tool arguments.';
+      'Lượt chính gần nhất do bộ máy tích hợp tạo, không gồm lịch sử trò chuyện và đối số công cụ.';
 
   @override
   String get promptPrepared =>
-      'Built-in engine ready. Preview only, not sent yet.';
+      'Bộ máy tích hợp đã sẵn sàng. Đây là bản xem trước, chưa gửi.';
 
   @override
-  String get promptActual => 'Last model';
+  String get promptActual => 'Mô hình gần nhất';
 
   @override
-  String get promptNext => 'Next turn';
+  String get promptNext => 'Lượt tiếp theo';
 
   @override
-  String get promptNative => 'This file is handled by the Claude rules loader.';
+  String get promptNative => 'Tệp này được trình nạp quy tắc của Claude xử lý.';
 
   @override
   String get promptNoSnapshot =>
-      'No appended prompt was captured for this external session.';
+      'Không có lời nhắc bổ sung nào được ghi lại cho phiên bên ngoài này.';
 
   @override
   String get promptEstimate =>
-      'Approximate counts use four characters per token. Sections may overlap. Local inspection only, not billing data.';
+      'Ước tính bốn ký tự mỗi token. Các phần có thể trùng nhau. Chỉ dùng để xem trên máy, không dùng để tính phí.';
 
   @override
   String get useFiveHourCredits =>
-      'Use extra credits after five hours of quota';
+      'Dùng tín dụng bổ sung khi hết hạn mức 5 giờ';
 
   @override
   String get useFiveHourCreditsDescription =>
-      'Applies to all accounts here. Requests may spend extra credits when the five-hour allowance runs out. Automatic reset cards are configured separately.';
+      'Áp dụng cho mọi tài khoản tại đây. Yêu cầu có thể dùng tín dụng bổ sung khi hết hạn mức 5 giờ. Thẻ đặt lại tự động được cấu hình riêng.';
 
   @override
   String get autoResetCreditsToggle => 'Tín dụng đặt lại tự động sử dụng';
@@ -15684,4 +15685,10 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get remoteDialogShortcutHint => '↑↓ Chuyển · ↵ Kết nối';
+
+  @override
+  String get queueNeedsRetry => 'Bị gián đoạn · Thử lại thủ công';
+
+  @override
+  String get queueRetryWarning => 'Thử lại (có thể lặp lại thao tác)';
 }

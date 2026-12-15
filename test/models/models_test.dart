@@ -1755,7 +1755,7 @@ void main() {
       expect(calls.single.$1, ['-i']);
       expect(
         calls.single.$2,
-        'add-generic-password -U -s BaoCode -a "provider.gw" -X 736b2dc3a9 '
+        'add-generic-password -U -s Open-BaoCode -a "provider.gw" -X 736b2dc3a9 '
         '"$_loginKeychain"\n',
       );
       expect(calls.single.$1.join(' '), isNot(contains('sk-')));
@@ -1765,7 +1765,7 @@ void main() {
       expect(calls.last.$1, [
         'find-generic-password',
         '-s',
-        'BaoCode',
+        'Open-BaoCode',
         '-a',
         'provider.gw',
         '-w',
@@ -1845,7 +1845,7 @@ void main() {
       expect(inputs, hasLength(2));
       expect(
         inputs.last,
-        'add-generic-password -U -s BaoCode -a "provider.gw" -X 736b\n',
+        'add-generic-password -U -s Open-BaoCode -a "provider.gw" -X 736b\n',
       );
     });
 

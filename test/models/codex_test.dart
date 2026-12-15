@@ -1025,6 +1025,8 @@ void main() {
           DateTime.now().add(const Duration(minutes: 5)),
         );
         expect(accounts.available(provider()), isNot(contains(a)));
+        await accounts.refreshUsage(provider());
+        expect(accounts.available(provider()), isNot(contains(a)));
         expect(openai.to(consumePath), isEmpty);
       });
 

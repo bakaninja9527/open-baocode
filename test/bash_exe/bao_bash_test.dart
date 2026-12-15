@@ -1,4 +1,4 @@
-// BaoCode Bash, offered on Windows: the build latest.json names, the shell
+// Open-BaoCode Bash, offered on Windows: the build latest.json names, the shell
 // agents run commands in, whom the composer recommends it to, installing it,
 // and Settings → General → Command Line.
 
@@ -121,7 +121,7 @@ void main() {
 
   group('the shell in use', () {
     test(
-      'none picked: BaoCode Bash where installed, else Git Bash, else cmd',
+      'none picked: Open-BaoCode Bash where installed, else Git Bash, else cmd',
       () async {
         final host = _Host(latest: _latest('0.1.0'));
         final bash = BaoBash(host: host, settings: _Settings());
@@ -157,7 +157,7 @@ void main() {
       ));
     });
 
-    test('BaoCode Bash downloaded the first time it is picked', () async {
+    test('Open-BaoCode Bash downloaded the first time it is picked', () async {
       final host = _Host(latest: _latest('0.1.0'))
         ..git = _git
         ..downloading = Completer<void>();
@@ -233,7 +233,7 @@ void main() {
     final bash = BaoBash(host: _Host());
     await bash.install();
     expect(bash.installed, isNull);
-    expect(bash.error, contains('dl.baocode.dev'));
+    expect(bash.error, contains('Community Bash package unavailable'));
     expect(bash.busy, isFalse);
   });
 
@@ -278,7 +278,7 @@ void main() {
       expect(BaoBash.cliEnvironment(const {}), isEmpty);
     });
 
-    test('the built-in core: the shell in use, BaoCode Bash told', () async {
+    test('the built-in core: the shell in use, Open-BaoCode Bash told', () async {
       final host = _Host(latest: _latest('0.2.1'));
       final bash = BaoBash.current = BaoBash(host: host, settings: _Settings());
       expect(BaoBash.coreEnvironment(), {
@@ -395,7 +395,7 @@ void main() {
       await tester.pump();
     }
 
-    const title = 'On Windows, BaoCode Bash is recommended';
+    const title = 'On Windows, Open-BaoCode Bash is recommended';
 
     testWidgets('the hint installs it and picks it, or is put off', (
       tester,
@@ -425,7 +425,7 @@ void main() {
       expect(later.hintDismissed, isTrue);
     });
 
-    testWidgets('Command Line: the shells to pick, BaoCode Bash under it', (
+    testWidgets('Command Line: the shells to pick, Open-BaoCode Bash under it', (
       tester,
     ) async {
       final host = _Host(latest: _latest('0.1.0'));
@@ -445,7 +445,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Git Bash'), findsNothing);
       expect(find.text('PowerShell'), findsOne);
-      await tester.tap(find.text('BaoCode Bash (recommended)'));
+      await tester.tap(find.text('Open-BaoCode Bash (recommended)'));
       await tester.pumpAndSettle();
       expect(find.text('Version 0.1.0 installed.'), findsOne);
       expect(find.text('Uninstall'), findsOne);

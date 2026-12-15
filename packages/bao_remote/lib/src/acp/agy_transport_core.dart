@@ -2373,6 +2373,11 @@ class AgyTransportCore {
     }
     _swarmWatcher?.dispose();
     final watcher = SwarmWatcher(
+      // Never let an active worker time out before the first fallback poll
+      // when the host cannot deliver file-system notifications.
+      pollInterval: stallAfter < const Duration(milliseconds: 2400)
+          ? stallAfter ~/ 2
+          : const Duration(milliseconds: 1200),
       brainDir: brainDir,
       swarmId: session,
       activeSince: _processBornAt,

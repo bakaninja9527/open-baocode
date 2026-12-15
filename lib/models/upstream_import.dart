@@ -25,7 +25,7 @@ class UpstreamImport {
   static UpstreamImport? parse(String link) {
     final uri = Uri.tryParse(link.trim());
     if (uri == null ||
-        !uri.isScheme(scheme) ||
+        (!uri.isScheme(scheme) && !uri.isScheme('baocode')) ||
         uri.host != 'provider' ||
         uri.path != '/import') {
       return null;
@@ -48,7 +48,8 @@ class UpstreamImport {
     );
   }
 
-  /// The app's URL scheme (Info.plist, tool/baocode.iss).
+  /// Register only our own scheme with the OS. Existing BaoCode import
+  /// links are still understood when explicitly handed to this app.
   static const scheme = 'open-baocode';
 
   static const maxNameLength = 64;

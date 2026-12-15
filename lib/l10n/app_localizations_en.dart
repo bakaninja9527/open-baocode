@@ -15611,4 +15611,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get remoteDialogShortcutHint => '↑↓ Switch · ↵ Connect';
+
+  @override
+  String get queueNeedsRetry => 'Interrupted · Retry manually';
+
+  @override
+  String get queueRetryWarning => 'Retry (may repeat actions)';
 }

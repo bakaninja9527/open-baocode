@@ -583,7 +583,14 @@ class CodexAccounts extends CodexService {
         final usage = CodexUsage.fromJson(_decode(text), _now());
         _usage[key] = usage;
         _errors.remove(key);
-        if (!usage.limitReached) _limited.remove(key);
+        // "Allowed" can refer to paid usage. Clear a live 429 on an
+        // actual window reset, never just because extra credits exist.
+        if (_limited[key]?.isAfter(_now()) == false ||
+            (!usage.limitReached &&
+                usage.primary?.usedPercent == 0 &&
+                (usage.mostUsed ?? 100) < 100)) {
+          _limited.remove(key);
+        }
         switch (usage.resetCredits) {
           case 0:
             _resetCredits[key] = const [];

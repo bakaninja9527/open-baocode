@@ -14747,4 +14747,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get remoteDialogShortcutHint => '↑↓ 切换 · ↵ 连接';
+
+  @override
+  String get queueNeedsRetry => '未完成 · 等待重试';
+
+  @override
+  String get queueRetryWarning => '重试（可能重复已执行的操作）';
 }

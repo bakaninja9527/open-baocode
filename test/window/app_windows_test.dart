@@ -171,7 +171,7 @@ void main() {
       final a = await harness.windows.showFolder('/w/a');
       await harness.windows.showFolder('/w/b');
       expect(harness.folders, ['/w/a', '/w/b']);
-      expect(harness.host.titles[a!.viewId], 'a — BaoCode');
+      expect(harness.host.titles[a!.viewId], 'a — Open-BaoCode');
       expect(harness.order, ['/w/b', '/w/a', 'chat']);
 
       expect(await harness.windows.showFolder('/w/a'), same(a));
@@ -211,7 +211,7 @@ void main() {
       await harness.windows.newWindow();
       await harness.windows.newWindow();
       expect(harness.folders, [null, null]);
-      expect(harness.host.created.first.title, 'Welcome — BaoCode');
+      expect(harness.host.created.first.title, 'Welcome — Open-BaoCode');
     });
 
     testWidgets('a workspace window is named by its workspace, not its folder '
@@ -227,13 +227,13 @@ void main() {
       String menuTitle() => harness.host.menu
           .firstWhere((entry) => entry.viewId == window.viewId)
           .title;
-      expect(harness.host.created.last.title, '中台综合项目 — BaoCode');
+      expect(harness.host.created.last.title, '中台综合项目 — Open-BaoCode');
       expect(menuTitle(), '中台综合项目');
 
       // Renamed, its window and its menu entry follow.
       harness.workspace.updateWorkspace(workspace, name: '综合项目管理');
       await tester.pump();
-      expect(harness.host.titles[window.viewId], '综合项目管理 — BaoCode');
+      expect(harness.host.titles[window.viewId], '综合项目管理 — Open-BaoCode');
       expect(menuTitle(), '综合项目管理');
     });
 
@@ -450,7 +450,7 @@ void main() {
       expect(harness.folders, ['/w/b']);
       expect(window.folder, '/w/b');
       expect(harness.host.created, hasLength(1));
-      expect(harness.host.titles[window.viewId], 'b — BaoCode');
+      expect(harness.host.titles[window.viewId], 'b — Open-BaoCode');
 
       // A file, there too, though another window had it.
       await code(harness, ['c']);
@@ -566,7 +566,7 @@ void main() {
   });
 
   group('Open with BaoCode', () {
-    String agentTitle(String title) => '$title — BaoCode';
+    String agentTitle(String title) => '$title — Open-BaoCode';
 
     testWidgets('a folder: a new agent in it, as its project, in a new '
         'narrow window of its own, each time', (tester) async {
@@ -1024,7 +1024,7 @@ void main() {
     // Asked in the window in front: b's.
     expect(harness.host.focused, harness.window('/w/b').viewId);
 
-    expect(find.text('Quit BaoCode?'), findsOneWidget);
+    expect(find.text('Quit Open-BaoCode?'), findsOneWidget);
     await tester.tap(find.text('Quit'));
     await tester.pump();
     expect(await quitting, isTrue);
@@ -1036,7 +1036,7 @@ void main() {
     await harness.windows.showFolder('/w/a');
     await harness.showDialogs(tester);
     expect(await harness.windows.confirmQuit(), isTrue);
-    expect(find.text('Quit BaoCode?'), findsNothing);
+    expect(find.text('Quit Open-BaoCode?'), findsNothing);
   });
 
   testWidgets('quitting from the tray, everything hidden, shows the window '
@@ -1050,7 +1050,7 @@ void main() {
 
     final quitting = harness.windows.confirmQuit();
     await tester.pump();
-    expect(find.text('Quit BaoCode?'), findsOneWidget);
+    expect(find.text('Quit Open-BaoCode?'), findsOneWidget);
     expect(harness.windows.chat.shown, isTrue);
     expect(harness.host.focused, 0);
     await tester.tap(find.text('Quit'));
@@ -1147,7 +1147,7 @@ void main() {
     await tester.tap(find.text('Cancel'));
     await tester.pump();
     expect(await quitting, isFalse);
-    expect(find.text('Quit BaoCode?'), findsNothing);
+    expect(find.text('Quit Open-BaoCode?'), findsNothing);
   });
 
   group('restoring', () {

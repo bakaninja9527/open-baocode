@@ -865,6 +865,13 @@ void main() {
     await tester.pumpAndSettle();
 
     // A model removed on its upstream's page: the roles on it unset.
+    // The longer page can have scrolled its header out of the viewport.
+    await tester.scrollUntilVisible(
+      find.byType(IdeBackButton),
+      -300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.byType(IdeBackButton));
     await tester.pumpAndSettle();
     await tester.tap(find.text('DeepSeek').last);

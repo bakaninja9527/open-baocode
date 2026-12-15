@@ -25310,6 +25310,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'↑↓ Switch · ↵ Connect'**
   String get remoteDialogShortcutHint;
+
+  /// No description provided for @queueNeedsRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Interrupted · Retry manually'**
+  String get queueNeedsRetry;
+
+  /// No description provided for @queueRetryWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry (may repeat actions)'**
+  String get queueRetryWarning;
 }
 
 class _AppLocalizationsDelegate

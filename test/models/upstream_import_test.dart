@@ -7,7 +7,7 @@ import 'package:baocode/models/upstream_import.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 String _link(Map<String, String> query) => Uri(
-  scheme: 'baocode',
+  scheme: UpstreamImport.scheme,
   host: 'provider',
   path: '/import',
   queryParameters: query,
@@ -15,6 +15,16 @@ String _link(Map<String, String> query) => Uri(
 
 void main() {
   group('UpstreamImport.parse', () {
+    test('registers just the new scheme but reads legacy links', () {
+      expect(UpstreamImport.scheme, 'open-baocode');
+      const link = 'baocode://provider/import?url=https%3A%2F%2Fexample.org';
+      expect(UpstreamImport.parse(link)!.baseUrl, 'https://example.org');
+      expect(
+        UpstreamImport.parse('baocode://provider/import?url=file:///'),
+        isNull,
+      );
+    });
+
     test('reads what a site hands over', () {
       final import = UpstreamImport.parse(
         _link({

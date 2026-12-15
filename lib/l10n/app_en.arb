@@ -9780,5 +9780,7 @@
   "remoteConfigManagedHint": "Connection address and credentials are managed in ~/.ssh/config.",
   "remoteWslHint": "Connects directly to this local WSL distribution without SSH credentials.",
   "remoteOpenSshConfig": "Open ~/.ssh/config",
-  "remoteDialogShortcutHint": "↑↓ Switch · ↵ Connect"
+  "remoteDialogShortcutHint": "↑↓ Switch · ↵ Connect",
+  "queueNeedsRetry": "Interrupted · Retry manually",
+  "queueRetryWarning": "Retry (may repeat actions)"
 }

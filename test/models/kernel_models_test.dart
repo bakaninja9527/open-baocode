@@ -121,8 +121,11 @@ start(
 void main() {
   late ModelProviders providers;
 
-  setUp(() {
+  setUp(() async {
     providers = ModelProviders.memory(providers: [_gateway, _other]);
+    // Test the provider switch independently of the developer's home.
+    // Explicit rule changes and automatic detection have dedicated tests.
+    await providers.setAutoRules(false);
   });
 
   test('a session on a provider\'s model starts on it, its effort after '

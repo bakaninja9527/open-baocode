@@ -152,7 +152,7 @@ class EventLog {
       }
     }
     _append(
-      '--- BaoCode $appVersionString · ${Platform.operatingSystem} '
+      '--- Open-BaoCode $appVersionString · ${Platform.operatingSystem} '
       '${Platform.operatingSystemVersion} · pid $pid ---\n'
       '${immediateUnannounced ?? ''}',
     );

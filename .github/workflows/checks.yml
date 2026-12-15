@@ -44,9 +44,18 @@ jobs:
             test/usage/{agy_usage_meter,claude_usage_meter,usage_calls_list,usage_prices,usage_pricing_rules}_test.dart \
             test/models/proxy/model_proxy_test.dart \
             test/models/proxy/translate/responses_{request,response}_test.dart
+      - name: Check settings, model switching, desktop integration and translations
+        run: |
+          flutter test --no-pub \
+            test/kernel/agy_transport_test.dart test/chat/{retry_turn,limit_reset_panel}_test.dart \
+            test/settings/models_page_test.dart test/l10n_test.dart test/window/{code_args,app_windows}_test.dart \
+            test/models/{kernel_models,models,featured_upstreams_io,upstream_import}_test.dart \
+            test/bash_exe/bao_bash_test.dart test/link/virtual_display_manager_test.dart \
+            test/platform/child_process_registry_test.dart test/telemetry/telemetry_service_test.dart \
+            test/diagnostics/{diagnostics_bundle,diagnostics_upload}_test.dart
       - name: Check built-in agent compaction and turn handling
         working-directory: packages/bao_agent
         run: flutter test --no-pub test/engine/{edges,commands,controls}_test.dart
       - name: Check remote data isolation
         working-directory: packages/bao_remote
-        run: flutter test --no-pub test/agy_shared_root_test.dart
+        run: flutter test --no-pub test/agy_{shared_root,watchdog}_test.dart

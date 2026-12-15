@@ -4208,5 +4208,7 @@
   "remoteConfigManagedHint": "连接地址与登录凭据由 ~/.ssh/config 管理。",
   "remoteWslHint": "直接连接本机 WSL 发行版，无需 SSH 凭据。",
   "remoteOpenSshConfig": "打开 ~/.ssh/config",
-  "remoteDialogShortcutHint": "↑↓ 切换 · ↵ 连接"
+  "remoteDialogShortcutHint": "↑↓ 切换 · ↵ 连接",
+  "queueNeedsRetry": "未完成 · 等待重试",
+  "queueRetryWarning": "重试（可能重复已执行的操作）"
 }
