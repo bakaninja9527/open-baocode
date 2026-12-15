@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 import '../../platform/data_dir.dart';
 import '../antigravity/agy_transport_io.dart';
 import '../agent_kernel.dart';
+import '../omp/omp_history.dart';
 
 /// Claude Code's own record of its sessions on this machine (see
 /// [ClaudeSessions]).
@@ -45,6 +46,7 @@ class ClaudeStorage implements SessionCatalog, MovesSessions {
     } on Object {
       // The conversation goes all the same.
     }
+    await OmpHistory.forget(id);
     await _sessions.delete(id);
   }
 

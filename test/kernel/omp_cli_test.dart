@@ -14,6 +14,7 @@ import 'package:baocode/kernel/kernel_types.dart';
 import 'package:baocode/kernel/mock/mock_kernels.dart';
 import 'package:baocode/kernel/local_cli_sessions.dart';
 import 'package:baocode/kernel/omp/native_omp.dart';
+import 'package:baocode/kernel/omp/omp_history.dart';
 import 'package:baocode/kernel/omp/omp_session.dart';
 import 'package:baocode/kernel/omp/omp_locator.dart';
 import 'package:baocode/kernel/transcript.dart';
@@ -51,6 +52,7 @@ class _Window {
         final client = await startClaude(launch);
         if (client is OmpSession && client.server is OmpProcess) {
           profiles.add((client.server as OmpProcess).runtimeDirectory);
+          if (client.history case final history?) histories.add(history);
         }
         return client;
       },
@@ -76,6 +78,7 @@ class _Window {
   late final ClaudeCodeKernel kernel;
   final launches = <ClaudeLaunch>[];
   final profiles = <Directory>[];
+  final histories = <OmpHistory>[];
   final transcript = Transcript();
   bool approve = false;
   int approvals = 0;
@@ -336,6 +339,19 @@ void main() {
         final task = RegExp(r'TASK_(?:LEFT|RIGHT)_[A-Z]+')
             .allMatches(body)
             .last[0]!;
+        if (task == 'TASK_LEFT_RESUME') {
+          expect(
+            body,
+            isNot(contains('This conversation began with another model')),
+          );
+          final turns = (jsonDecode(body)['messages'] as List).where(
+            (m) => m['role'] == 'user',
+          );
+          expect(
+            turns.where((m) => m.toString().contains('TASK_LEFT_FIRST')),
+            hasLength(1),
+          );
+        }
         seen.add('$id $task');
         if (id == 'first' && task == 'TASK_LEFT_FIRST') {
           req.response.statusCode = 429;
@@ -364,6 +380,24 @@ void main() {
       expect(a.launches.single.env, isNull);
       expect(a.launches.single.ompExecutable, exe);
       expect(seen.where((e) => e.startsWith('first')), hasLength(1));
+      expect(a.histories.single.id, isNot(b.histories.single.id));
+      final first = a.histories.single;
+      a.kernel.restart();
+      await a.send('TASK_LEFT_RESUME');
+      expect(a.histories.last.resumed, isTrue);
+      expect(a.histories.last.id, first.id);
+      expect(b.profiles.single.existsSync(), isTrue);
+      final nativeLog = File(a.histories.last.resumeFile!).readAsStringSync();
+      for (final marker in [
+        'ONLY_DEEP_FILE',
+        'ONLY_CLAUDE_FILE',
+        'BOTH_PROJECT_RULE',
+        'fixture-first',
+        'fixture-preset',
+        'TASK_RIGHT_FIRST',
+      ]) {
+        expect(nativeLog, isNot(contains(marker)));
+      }
       await b.send('TASK_RIGHT_DENY');
       expect(b.approvals, 1);
       expect(
@@ -387,7 +421,9 @@ void main() {
       await a.send('TASK_LEFT_AGAIN');
       expect(b.launches, hasLength(1));
       expect(b.profiles.single.existsSync(), isTrue);
-      expect(a.launches, hasLength(greaterThan(1)));
+      expect(a.launches, hasLength(greaterThan(2)));
+      // The interrupted request cannot be mistaken for a committed checkpoint.
+      expect(a.histories.last.resumed, isFalse);
       await LocalCliSessions.desktop.stopAll();
       expect(
         remainingHomes(),
@@ -401,6 +437,6 @@ void main() {
     skip: exe == null
         ? 'Set OPEN_BAOCODE_OMP_SMOKE to an OMP executable.'
         : false,
-    timeout: const Timeout(Duration(minutes: 2)),
+    timeout: const Timeout(Duration(minutes: 3)),
   );
 }

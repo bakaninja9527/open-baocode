@@ -1,12 +1,15 @@
 import 'dart:async';
 
-import 'package:bao_shared/conversation.dart' show SessionStore, handoffReminder, newUuid;
+import 'package:bao_shared/conversation.dart'
+    show SessionStore, handoffReminder, newUuid;
 
 import '../../models/launch_environment.dart' show ProxyEndpoint;
 import '../claude_code/claude_code_translator.dart';
 import '../claude_code/claude_code_transport.dart';
 import '../claude_code/claude_sdk_tools.dart';
 import '../claude_code/control_channel.dart';
+
+import 'omp_history.dart';
 
 part 'omp_items.dart';
 part 'omp_tools.dart';
@@ -28,6 +31,7 @@ class OmpSession
     required this.store,
     required this.server,
     required this.endpoint,
+    this.history,
     this.stallAfter = const Duration(minutes: 30),
   }) : _mode = launch.permissionMode ?? 'default' {
     server.messages.listen(
@@ -41,6 +45,7 @@ class OmpSession
   final SessionStore store;
   final OmpWire server;
   final ProxyEndpoint endpoint;
+  final OmpHistory? history;
   final Duration stallAfter;
   final _out = StreamController<OmpFrame>();
   final _exited = Completer<void>();
@@ -165,6 +170,7 @@ class OmpSession
         'Oh My Pi did not confirm the requested model, channel or session.',
       );
     }
+    history?.confirm(state);
     await _rpc('set_auto_retry', {'enabled': false});
     await _registerTools();
     _initialized = true;
@@ -251,7 +257,9 @@ class OmpSession
   }
 
   Future<void> _send(String id, OmpFrame user) async {
-    final previous = _first ? handoffReminder(store.chain) : null;
+    final previous = _first && history?.resumed != true
+        ? handoffReminder(store.chain)
+        : null;
     final raw = user['content'];
     final blocks = raw is List
         ? raw
@@ -418,6 +426,9 @@ class OmpSession
     _started.stop();
     _flush();
     final failed = _turnError != null && !_stopping;
+    if (!failed && !_stopping && _failure == null) {
+      history?.checkpoint(store.leaf);
+    }
     _turn = null;
     _request = null;
     _bridge.failAll('Turn ended');

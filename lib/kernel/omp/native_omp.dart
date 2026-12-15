@@ -16,13 +16,14 @@ import '../claude_code/claude_code_transport.dart';
 import '../claude_code/claude_environment.dart';
 import '../conversation_store.dart';
 import '../local_cli_sessions.dart';
+import 'omp_history.dart';
 import 'omp_session.dart';
 
 final _registry = ChildProcessRegistry(
   file: File(DataDirectory.current.processRegistryFile('omp')),
   recognizes: (cmd) =>
       cmd.contains('--mode rpc') &&
-      cmd.contains('--no-session') &&
+      (cmd.contains('--no-session') || cmd.contains('--session-id')) &&
       (cmd.contains('omp') || cmd.contains('pi-coding-agent')),
 );
 
@@ -40,8 +41,19 @@ Future<ClaudeCodeTransport> startNativeOmp(ClaudeLaunch launch) async {
   }
   if (!Directory(launch.cwd).existsSync()) throw ClaudeFolderGone(launch.cwd);
   final base = await ClaudeEnvironment.of();
-  final store = await openConversationStore(launch, base);
+  OmpHistory? history;
   try {
+    final store = await openConversationStore(launch, base);
+    if (launch.persist && store.file != null) {
+      history = await OmpHistory.acquire(
+        sessionId: store.sessionId,
+        cwd: launch.cwd,
+        leaf: store.leaf,
+        delegation: launch.delegation?.id,
+        restricted: scope.restricted(),
+        model: scope.group ?? scope.origin,
+      );
+    }
     scope.projectInstructions = await _projectInstructions(launch);
     final endpoint = await openOmpEndpoint(target.providerId, scope);
     final wire = await OmpProcess.start(
@@ -49,14 +61,17 @@ Future<ClaudeCodeTransport> startNativeOmp(ClaudeLaunch launch) async {
       environment: base,
       endpoint: endpoint,
       registry: _registry,
+      history: history,
     );
     return OmpSession(
       launch: launch,
       server: wire,
       store: store,
+      history: history,
       endpoint: endpoint,
     );
   } on Object {
+    history?.release();
     scope.close();
     rethrow;
   }
@@ -91,7 +106,7 @@ Future<String> _projectInstructions(ClaudeLaunch launch) async {
 /// Only a revocable, model-bound loopback capability reaches the agent.
 /// No provider login, key, .env, profile or global rule file is copied.
 class OmpProcess implements OmpWire {
-  OmpProcess._(this._process, this._home, this._registry) {
+  OmpProcess._(this._process, this._home, this._registry, this._history) {
     _exit = _observeExit(_registry?.add(_process.pid));
     _process.stdin.done.catchError((Object _) {});
     _process.stderr.drain<void>().catchError((Object _) {});
@@ -111,6 +126,7 @@ class OmpProcess implements OmpWire {
 
   final Process _process;
   late final Future<void> _exit;
+  final OmpHistory? _history;
   final Directory _home;
   @visibleForTesting
   Directory get runtimeDirectory => _home;
@@ -125,6 +141,7 @@ class OmpProcess implements OmpWire {
     required Map<String, String> environment,
     required ProxyEndpoint endpoint,
     ChildProcessRegistry? registry,
+    OmpHistory? history,
   }) async {
     final exe = launch.ompExecutable!;
     final target = launch.omp!;
@@ -177,7 +194,13 @@ class OmpProcess implements OmpWire {
           'rpc',
           '--model',
           '${OmpSession.provider}/${target.modelId}',
-          '--no-session',
+          if (history != null) ...[
+            '--session-dir',
+            history.directory.path,
+            '--session-id',
+            history.id,
+          ] else
+            '--no-session',
           '--offline',
           '--no-context-files',
           '--no-rules',
@@ -209,7 +232,7 @@ class OmpProcess implements OmpWire {
         environment: env,
         includeParentEnvironment: false,
       );
-      return OmpProcess._(process, home, registry);
+      return OmpProcess._(process, home, registry, history);
     } on Object {
       await _remove(home);
       rethrow;
@@ -421,6 +444,7 @@ class OmpProcess implements OmpWire {
   // a pipe. Do not retain the RPC transport or its credentials for a recheck.
   Future<void> _observeExit(Future<void>? registered) async {
     await _process.exitCode;
+    _history?.release();
     _retireHome(_home);
     // The process may exit before its asynchronous lookup has finished.
     await registered;

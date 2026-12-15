@@ -79,7 +79,7 @@ jobs:
       - name: Check per-turn snapshots, background changes and read-only views
         run: |
           flutter test --no-pub test/chat/{change_review,change_journal,session_review,turn_diff_dialog,chat_keys}_test.dart test/workspace/delegation_log_test.dart \
-            test/kernel/{change_origin,native_codex_session,agy_mapping,omp_session}_test.dart
+            test/kernel/{change_origin,native_codex_session,agy_mapping,omp_session,omp_history}_test.dart
       - name: Check debugger sessions and breakpoint state
         run: flutter test --no-pub test/debug/debug_session_test.dart test/debug/model/breakpoints_test.dart
       - name: Check quota recovery, local commands and desktop layout
