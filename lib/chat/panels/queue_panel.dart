@@ -286,7 +286,9 @@ class _QueuedRow extends StatelessWidget {
     final imagesLabel = message.images.isNotEmpty
         ? l10n.queuedImages(message.images.length)
         : null;
+    final zh = l10n.localeName.startsWith('zh');
     final collapsedLabel = [
+      if (message.retryOnly) zh ? '未完成 · 等待重试' : 'Interrupted · Retry manually',
       if (summary.isNotEmpty) summary,
       ?imagesLabel,
     ].join(' · ');
@@ -384,8 +386,10 @@ class _QueuedRow extends StatelessWidget {
                 onTap: onEdit,
               ),
               _Action(
-                icon: Codicons.arrowUp,
-                tooltip: l10n.queuedSendNow,
+                icon: message.retryOnly ? Codicons.refresh : Codicons.arrowUp,
+                tooltip: message.retryOnly
+                    ? (zh ? '重试（可能重复已执行的操作）' : 'Retry (may repeat actions)')
+                    : l10n.queuedSendNow,
                 onTap: onSendNow,
               ),
               _Action(

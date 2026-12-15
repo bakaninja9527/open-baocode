@@ -24,7 +24,6 @@ jobs:
           flutter-version: 3.47.5
           cache: true
       - run: flutter pub get
-      - run: flutter analyze --no-fatal-infos
       - uses: ./.github/actions/setup-rust
       - uses: actions/cache@v5
         with:
@@ -41,5 +40,6 @@ jobs:
       - name: Run core regression tests
         run: |
           flutter test test/models/{codex,global_rules,windows_rules}_test.dart \
-            test/kernel/usage_limit_kernel_test.dart \
+            test/kernel/usage_limit_kernel_test.dart test/kernel/community_session_test.dart \
             test/models/proxy/translate/responses_{request,response}_test.dart
+      - run: flutter analyze --no-fatal-infos

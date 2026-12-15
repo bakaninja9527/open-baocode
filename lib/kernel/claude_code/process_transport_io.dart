@@ -17,7 +17,8 @@ import 'claude_settings_file.dart';
 import 'local_claude_io.dart';
 
 /// Claude Code as a child process, over its stdin and stdout.
-class ProcessTransport implements ClaudeCodeTransport, LocalPromptTransport {
+class ProcessTransport
+    implements ClaudeCodeTransport, LocalPromptTransport, SessionProcess {
   @override
   String get promptEngine => 'Claude Code CLI';
   @override

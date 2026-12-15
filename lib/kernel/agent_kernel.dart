@@ -549,3 +549,8 @@ class LocalChoice implements KernelChoiceSource {
   /// What the kernel reports in effect, without asking for a change.
   set reported(String? id) => _selected = id;
 }
+
+/// Previously interrupted messages that require an explicit new user action.
+abstract interface class RetriesMessages {
+  bool retryMessage(String id, String newId);
+}

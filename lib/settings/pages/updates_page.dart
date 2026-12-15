@@ -116,8 +116,9 @@ class _UpdatesSettingsPageState extends State<UpdatesSettingsPage> {
                     : 'Update manually from GitHub Releases.',
                 trailing: IdeButton(
                   label: 'GitHub Releases',
-                  onPressed: () =>
-                      unawaited(openExternal('${UpdateService.downloadPage}')),
+                  onPressed: () => unawaited(
+                    openExternal('${ManualUpdateRequired.downloadPage}'),
+                  ),
                 ),
               ),
             ],

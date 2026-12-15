@@ -507,3 +507,6 @@ Writing style:
 typedef ClaudeTransportFactory = Future<ClaudeCodeTransport> Function(
   ClaudeLaunch launch,
 );
+
+/// Local CLI process owned by a session. Never evict a shared host or in-process engine.
+abstract interface class SessionProcess {}

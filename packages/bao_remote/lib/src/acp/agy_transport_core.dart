@@ -807,6 +807,7 @@ class AgyTransportCore {
           ? 'error_during_execution'
           : 'success',
       'is_error': error != null,
+      if (turn.stalled && !turn.cancelled) 'retry_interrupted': true,
       'result': ?error,
       'duration_ms': DateTime.now().difference(turn.begun).inMilliseconds,
       'usage': compactedOnly

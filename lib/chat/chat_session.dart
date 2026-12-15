@@ -1416,6 +1416,9 @@ class ChatSession extends ChangeNotifier implements ChatFeed {
 
   /// Takes up the queued message [id] now: the turn running stops for it.
   void sendQueuedNow(String id) {
+    if (_kernel case final RetriesMessages retry) {
+      if (retry.retryMessage(id, newTurnId())) return;
+    }
     if (_kernel case final QueuesMessages kernel) kernel.sendQueuedNow(id);
   }
 

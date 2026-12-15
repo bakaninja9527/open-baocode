@@ -145,6 +145,7 @@ class ClaudeCodeKernel
         ReportsUsageLimit,
         RunsBackgroundTasks,
         QueuesMessages,
+        RetriesMessages,
         RevertsChanges,
         RewindsConversation,
         ForksConversation,
@@ -383,6 +384,51 @@ class ClaudeCodeKernel
   DateTime? _turnStarted;
   final Map<String, KernelTurn> _sent = {};
   final Set<String> _queued = {};
+
+  // Keep these separate from _queued: a later message, provider switch or
+  // backend restart must never silently re-enqueue a failed operation.
+  final Map<String, KernelTurn> _retry = {};
+
+  void _park(String id, {bool interrupted = false}) {
+    final turn = _sent[id];
+    if (turn == null || _disposed) return;
+    final key = interrupted ? 'retry:$id' : id;
+    _retry[key] = turn;
+    emit(
+      ItemUpserted(
+        nextSeq,
+        key,
+        _sentItem(turn, queued: true, retryOnly: true),
+      ),
+    );
+  }
+
+  void _parkQueue() {
+    final pending = _queued.toList();
+    _queued.clear();
+    _held.clear();
+    for (final id in pending) {
+      _park(id);
+    }
+  }
+
+  @override
+  bool retryMessage(String id, String newId) {
+    if (_disposed || _sent.containsKey(newId)) return false;
+    final turn = _retry.remove(id);
+    if (turn == null) return false;
+    emit(ItemRemoved(nextSeq, id));
+    send(
+      KernelTurn(
+        id: newId,
+        text: turn.text,
+        images: turn.images,
+        mentions: turn.mentions,
+        notes: turn.notes,
+      ),
+    );
+    return true;
+  }
 
   /// Turns stopped here: the CLI's word that it took one up (sent just
   /// before, it may not have yet) does not start it again.
@@ -711,6 +757,7 @@ class ClaudeCodeKernel
       // Out of view while it started: freed now, unless a message sent
       // meanwhile has it at work.
       if (_releaseWanted) release();
+      _trackIdle();
     });
   }
 
@@ -785,8 +832,7 @@ class ClaudeCodeKernel
           if (f.loaded) f.name,
       ],
     };
-    if (!live || transport is! LocalPromptTransport || control == null)
-      return view;
+    if (!live) return view;
     view['engine'] = transport.promptEngine;
     if (transport.promptEngine == 'BaoCode') {
       try {
@@ -1052,7 +1098,42 @@ class ClaudeCodeKernel
     );
   }
 
+  // Only warm, idle, session-owned CLIs count against this budget.
+  // The same guard as release() protects permissions, tasks and timers.
+  static final _warm = <ClaudeCodeKernel>{};
+  Timer? _expiry;
+  void _forgetIdle() {
+    _expiry?.cancel();
+    _expiry = null;
+    _warm.remove(this);
+  }
+
+  bool get _evictable =>
+      !_disposed &&
+      _running &&
+      _transport is SessionProcess &&
+      !_busy &&
+      !_scheduled.pending;
+
+  void _trackIdle() {
+    if (!_evictable) {
+      _forgetIdle();
+      return;
+    }
+    if (!_warm.add(this)) return;
+    _expiry = Timer(const Duration(minutes: 30), _evict);
+    while (_warm.length > 3) {
+      _warm.first._evict();
+    }
+  }
+
+  void _evict() {
+    _forgetIdle();
+    if (_evictable) release();
+  }
+
   void _teardown() {
+    _forgetIdle();
     _usage?.close();
     _usage = null;
     unawaited(_subscription?.cancel());
@@ -1095,6 +1176,7 @@ class ClaudeCodeKernel
               ),
             );
             _endTurn(interrupted: true);
+            if (_transport == null) _parkQueue();
           }
         });
   }
@@ -1120,6 +1202,8 @@ class ClaudeCodeKernel
 
   @override
   void prepare() {
+    _forgetIdle();
+    _trackIdle();
     _releaseWanted = false;
     if (_health.status == KernelHealthStatus.failed) return;
     unawaited(_ensureStarted().catchError((_) {}));
@@ -1335,6 +1419,9 @@ class ClaudeCodeKernel
     final askEnded = _inAsk && !ask;
     _inAsk = ask;
     _whenReady((transport) {
+      if (_retry.containsKey(turn.id) ||
+          (_turn != turn.id && !_queued.contains(turn.id)))
+        return;
       // Queued to go now, with tasks in the background: the CLI's interrupt
       // ends those too, so the CLI stops the turn for it itself, once the
       // call under way is done.
@@ -1393,11 +1480,16 @@ class ClaudeCodeKernel
 
   /// [turn] as it shows once sent, until the CLI reads it back: a message
   /// another agent sent (`<agent-message>`), as its card, as read back.
-  static UserMessageItem _sentItem(KernelTurn turn, {bool queued = false}) {
+  static UserMessageItem _sentItem(
+    KernelTurn turn, {
+    bool queued = false,
+    bool retryOnly = false,
+  }) {
     final fromAgent = ClaudeTranslator.agentMessage(turn.text);
     return UserMessageItem(
       text: fromAgent?.text ?? turn.text,
       queued: queued,
+      retryOnly: retryOnly,
       images: turn.images,
       sentAt: DateTime.now(),
       fromAgent: fromAgent?.from,
@@ -1410,6 +1502,7 @@ class ClaudeCodeKernel
     bool unprompted = false,
     String? continuesTurnId,
   }) {
+    _forgetIdle();
     _turn = id;
     _turnUnprompted = unprompted;
     _turnContinuesId = continuesTurnId;
@@ -1549,6 +1642,10 @@ class ClaudeCodeKernel
 
   @override
   Future<bool> cancelQueued(String turnId) async {
+    if (_retry.remove(turnId) != null) {
+      emit(ItemRemoved(nextSeq, turnId));
+      return true;
+    }
     if (!_queued.contains(turnId)) return false;
     if (_held.remove(turnId) != null) {
       _queued.remove(turnId);
@@ -2284,6 +2381,14 @@ class ClaudeCodeKernel
   // --- Output -------------------------------------------------------------------------
 
   void _receive(Map<String, Object?> message) {
+    try {
+      _receiveEvent(message);
+    } finally {
+      if (_transport is SessionProcess && _turn == null) _trackIdle();
+    }
+  }
+
+  void _receiveEvent(Map<String, Object?> message) {
     if (_control?.receive(message) ?? false) return;
     _usage?.receive(message);
     if (message['type'] == 'stream_event') {
@@ -2744,6 +2849,26 @@ class ClaudeCodeKernel
             'error:${message['uuid'] ?? _turn}',
             NoticeItem(NoticeKind.error, noticeText),
           ),
+        );
+      }
+    }
+    if (message['retry_interrupted'] == true && _turn != null) {
+      _park(_turn!, interrupted: true);
+    }
+    if (message['is_error'] == true && _queued.isNotEmpty) {
+      // Held messages haven't crossed the transport. Only reclaim a message
+      // already handed off if the CLI confirms cancellation or exits.
+      for (final id in _queued.toList()) {
+        if (_held.remove(id) != null) {
+          _queued.remove(id);
+          _park(id);
+        }
+      }
+      for (final id in _queued.toList()) {
+        unawaited(
+          cancelQueued(id).then((cancelled) {
+            if (cancelled) _park(id);
+          }),
         );
       }
     }
@@ -3522,11 +3647,7 @@ class ClaudeCodeKernel
       );
       _endTurn(interrupted: true);
     }
-    for (final id in _queued) {
-      emit(ItemRemoved(nextSeq, id));
-    }
-    _queued.clear();
-    _held.clear();
+    _parkQueue();
     _translator.endTasks();
     if (_disposed) return;
     if (code == 0 && wasReady) {
