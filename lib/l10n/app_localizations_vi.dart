@@ -15646,4 +15646,25 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get ompApiOption => 'Oh My Pi · API';
+
+  @override
+  String get reviewApprove =>
+      'Gửi các thay đổi này đến Claude Code để đánh giá chỉ đọc?';
+
+  @override
+  String get reviewBilling =>
+      'Các kênh đã chọn có thể tính phí khi nhận yêu cầu, quy tắc và phiên bản tệp.';
+
+  @override
+  String get reviewFiles => 'Tệp để đánh giá';
+
+  @override
+  String get reviewTree =>
+      'Tất cả thay đổi chưa commit, kể cả các chỉnh sửa trước';
+
+  @override
+  String get reviewMultiple => 'Các lượt đã chọn';
+
+  @override
+  String get reviewLatest => 'Lượt chỉnh sửa gần nhất';
 }

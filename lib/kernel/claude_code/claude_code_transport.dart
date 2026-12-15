@@ -3,6 +3,7 @@ import 'dart:convert';
 import '../../models/channel_routing.dart';
 import '../../models/launch_environment.dart';
 import '../commit_attribution.dart';
+import '../delegation.dart';
 import '../extension_switches.dart';
 
 export 'package:bao_remote/claude.dart'
@@ -70,6 +71,7 @@ class ClaudeLaunch {
     this.claudeCli = false,
     this.codex,
     this.channelScope,
+    this.delegation,
     this.codexExecutable,
     this.omp,
     this.ompExecutable,
@@ -208,6 +210,8 @@ class ClaudeLaunch {
   /// Only a local, explicitly routed launch overrides the user's core.
   final bool claudeCli;
   final ChannelScope? channelScope;
+  final Delegation? delegation;
+  bool get frozenReview => delegation?.review == true;
   final NativeCodexTarget? codex;
   final String? codexExecutable;
   final ({String providerId, String modelId, String? effort})? omp;
@@ -275,6 +279,7 @@ class ClaudeLaunch {
     claudeCli: claudeCli,
     codex: codex,
     channelScope: channelScope,
+    delegation: delegation,
     codexExecutable: codexExecutable,
     omp: omp,
     ompExecutable: ompExecutable,
@@ -349,6 +354,29 @@ class ClaudeLaunch {
     ExtensionSwitches switches, {
     bool whole = false,
   }) {
+    if (frozenReview) {
+      return {
+        'permissions': {
+          'allow': const ['mcp__baocode__session_changes'],
+          'deny': const [
+            'Bash',
+            'PowerShell',
+            'Write',
+            'Edit',
+            'MultiEdit',
+            'NotebookEdit',
+            'Agent',
+            'Task',
+            'WebSearch',
+            'WebFetch',
+            'Read',
+            'Grep',
+            'Glob',
+            'Skill',
+          ],
+        },
+      };
+    }
     final allow = [for (final folder in readable) readRule(folder), ...allowed];
     final deny = switches.denyRules;
     final overrides = switches.skillOverrides;
@@ -406,6 +434,12 @@ class ClaudeLaunch {
 
   List<String> _arguments({required bool withSettings}) => [
     '-p',
+    if (frozenReview) ...[
+      '--bare',
+      '--disable-slash-commands',
+      '--setting-sources',
+      '',
+    ],
     '--input-format',
     'stream-json',
     '--output-format',
@@ -450,7 +484,9 @@ class ClaudeLaunch {
         },
       }),
       '--allowedTools',
-      sdkServers.map((name) => 'mcp__$name').join(','),
+      frozenReview
+          ? 'mcp__baocode__session_changes'
+          : sdkServers.map((name) => 'mcp__$name').join(','),
     ],
     if (promptPath case final path?) ...[
       ownPrompt ? '--system-prompt-file' : '--append-system-prompt-file',

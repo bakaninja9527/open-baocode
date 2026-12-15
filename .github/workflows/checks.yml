@@ -42,7 +42,7 @@ jobs:
           export OPEN_BAOCODE_CLAUDE_SMOKE="$RUNNER_TEMP/claude/node_modules/@anthropic-ai/claude-code-linux-x64/claude"
           test -x "$OPEN_BAOCODE_CLAUDE_SMOKE"
           export OPEN_BAOCODE_CODEX_SMOKE="$RUNNER_TEMP/codex/node_modules/.bin/codex"
-          flutter test --no-pub test/kernel/{parallel_sessions,cross_engine_cli}_test.dart
+          flutter test --no-pub test/kernel/{parallel_sessions,cross_engine_cli,review_cli}_test.dart
       - uses: ./.github/actions/omp-smoke
       - name: Run core regression tests
         run: |
@@ -78,7 +78,7 @@ jobs:
           flutter test --no-pub test/claude_runtime_test.dart --name 'Settings → Engines'
       - name: Check per-turn snapshots, background changes and read-only views
         run: |
-          flutter test --no-pub test/chat/{change_review,change_journal,session_review,turn_diff_dialog}_test.dart \
+          flutter test --no-pub test/chat/{change_review,change_journal,session_review,turn_diff_dialog,chat_keys}_test.dart test/workspace/delegation_log_test.dart \
             test/kernel/{change_origin,native_codex_session,agy_mapping,omp_session}_test.dart
       - name: Check chat selection, linked content and recycled editor rows
         run: |

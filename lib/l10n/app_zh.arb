@@ -4205,5 +4205,11 @@
   "turnDiffRenamed": "重命名",
   "ompMissing": "请在设置 → 内核中指定 Oh My Pi 路径。",
   "ompBilling": "按所选 API 渠道计费，不使用订阅额度。",
-  "ompApiOption": "Oh My Pi · API"
+  "ompApiOption": "Oh My Pi · API",
+  "reviewApprove": "将这些更改交给 Claude Code 只读审查？",
+  "reviewBilling": "所选渠道将接收需求、规则和文件版本，可能产生费用。",
+  "reviewFiles": "审查文件",
+  "reviewTree": "全部未提交修改，包含之前的改动",
+  "reviewMultiple": "所选轮次",
+  "reviewLatest": "最近一次修改"
 }

@@ -7,6 +7,8 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
 import '../../kernel/change_origin.dart';
+import '../../ide/git/git_model.dart' show IdeGitStatus;
+import '../../ide/git/git_service.dart' show IdeGitService;
 import '../../platform/native_path.dart';
 import '../../remote/remote_location.dart';
 import '../auto_keep_changes_setting.dart';
@@ -234,6 +236,86 @@ class ChangeReview extends ChangeNotifier {
               failure ??
               'The requested snapshot is unavailable.',
         ));
+  }
+
+  /// Only on an explicit request for the entire working tree. Work in a
+  /// temporary journal so this never alters the normal review or rewind.
+  Future<FrozenChanges> freezeUncommitted({Set<String>? paths}) async {
+    await _queue;
+    if (_remote || _failure != null || _disposed) {
+      throw const ReviewUnavailable('The local project is unavailable.');
+    }
+    final git = IdeGitService(root);
+    final state = await git.reviewStatus();
+    if (state == null) throw const ReviewUnavailable('No Git worktree.');
+    final head = await git.revParse('HEAD');
+    if (head == null && !state.head.unborn) {
+      throw const ReviewUnavailable('The Git baseline is unknown.');
+    }
+    final captured = ChangeJournal._(this);
+    const source = ChangeOrigin('working-tree', engine: 'git');
+    captured._warn(source.turn, 'unattributed');
+    if (state.didHitLimit) captured._warn(source.turn, 'fileLimit');
+    final selected = paths?.map(_key).toSet();
+    final seen = <String>{};
+    for (final resource in state.resources) {
+      final key = _key(resource.path);
+      if (selected != null && !selected.contains(key)) continue;
+      if (!seen.add(key)) continue;
+      if (seen.length > 200) {
+        captured._warn(source.turn, 'fileLimit');
+        break;
+      }
+      final from = resource.originalPath == null
+          ? null
+          : _key(resource.originalPath!);
+      if (!await captured._eligible(key) ||
+          (from != null && !await captured._eligible(from))) {
+        captured._warn(source.turn, 'excluded');
+        continue;
+      }
+      final flags = {
+        'unattributed',
+        if (resource.status.isConflict) 'conflict',
+      };
+      ReviewBlob? after;
+      ReviewBlob? before;
+      try {
+        after = await _store.take(key);
+      } on Exception {
+        flags.add('unknownAfter');
+      }
+      if (head != null &&
+          !const {
+            IdeGitStatus.indexAdded,
+            IdeGitStatus.untracked,
+            IdeGitStatus.intentToAdd,
+            IdeGitStatus.indexCopied,
+          }.contains(resource.status)) {
+        try {
+          final bytes = await git.showBytes(
+            head,
+            resource.originalPath ?? resource.path,
+          );
+          before = await _store.store(bytes, mode: after?.mode ?? '100644');
+        } on Exception {
+          flags.add('unknownBefore');
+        }
+      }
+      final edit = captured._begin(
+        source,
+        key,
+        before,
+        flags: flags,
+        movedFrom: resource.status == IdeGitStatus.indexRenamed ? from : null,
+        live: false,
+      );
+      captured._finish(edit, after);
+    }
+    if (head != await git.revParse('HEAD')) {
+      throw const ReviewUnavailable('HEAD changed. Retry.');
+    }
+    return captured._freeze([source.turn], latest: false);
   }
 
   Future<void> beforeCommand(ChangeOrigin source, String command) =>

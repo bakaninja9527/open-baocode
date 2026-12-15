@@ -25292,6 +25292,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Oh My Pi · API'**
   String get ompApiOption;
+
+  /// No description provided for @reviewApprove.
+  ///
+  /// In en, this message translates to:
+  /// **'Send these changes to Claude Code for read-only review?'**
+  String get reviewApprove;
+
+  /// No description provided for @reviewBilling.
+  ///
+  /// In en, this message translates to:
+  /// **'The selected channels may charge for reading the request, rules and selected file versions.'**
+  String get reviewBilling;
+
+  /// No description provided for @reviewFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Files for review'**
+  String get reviewFiles;
+
+  /// No description provided for @reviewTree.
+  ///
+  /// In en, this message translates to:
+  /// **'All uncommitted changes, including prior edits'**
+  String get reviewTree;
+
+  /// No description provided for @reviewMultiple.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected turns'**
+  String get reviewMultiple;
+
+  /// No description provided for @reviewLatest.
+  ///
+  /// In en, this message translates to:
+  /// **'Last edited turn'**
+  String get reviewLatest;
 }
 
 class _AppLocalizationsDelegate

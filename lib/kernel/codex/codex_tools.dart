@@ -7,10 +7,14 @@ extension _CodexTools on CodexSession {
   Future<List<_Json>> _sessionTools() async {
     _tools.clear();
     if (!launch.sdkServers.contains(ClaudeSdkTools.server)) return const [];
-    final list = await ClaudeSdkTools.handle({
-      'id': 1,
-      'method': 'tools/list',
-    }, ClaudeSdkCall(cwd: launch.cwd, sessionId: store.sessionId));
+    final list = await ClaudeSdkTools.handle(
+      {'id': 1, 'method': 'tools/list'},
+      ClaudeSdkCall(
+        cwd: launch.cwd,
+        sessionId: store.sessionId,
+        delegation: launch.delegation,
+      ),
+    );
     final result = <_Json>[];
     if (list case {'result': {'tools': final List tools}}) {
       for (final tool in tools) {

@@ -58,7 +58,11 @@ class KernelContext {
     this.resume,
     this.settings = const {},
     this.workspace,
+    this.reviewAllowed,
   });
+
+  /// A live, per-assignment grant. Never serialized or recovered at startup.
+  final bool Function(String model)? reviewAllowed;
 
   /// The project directory.
   final String? cwd;

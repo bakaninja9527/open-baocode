@@ -696,6 +696,7 @@ class ChangeJournal {
       _store,
       this,
       _serial,
+      paths != null,
     );
   }
 }

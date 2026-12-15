@@ -19,6 +19,7 @@ import 'package:baocode/kernel/claude_code/claude_code_transport.dart';
 import 'package:baocode/kernel/claude_code/claude_sdk_tools.dart';
 import 'package:baocode/kernel/claude_code/mock_claude_code_transport.dart';
 import 'package:baocode/workspace/session_tools.dart';
+import 'package:baocode/workspace/delegation_log.dart';
 import 'package:baocode/workspace/workspace.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -59,9 +60,10 @@ void main() {
             ),
           );
         }
+        final id = launch.resume ?? 'session-${launches.length}';
         final process = _OwnSession(
           await MockClaudeCodeTransport.start(launch),
-          launch.resume ?? 'session-${launches.length}',
+          id,
         );
         processes.add(process);
         return process;
@@ -93,12 +95,12 @@ void main() {
     Directory(app).deleteSync(recursive: true);
   });
 
-  Future<List<String>> offered(String cwd) async {
+  Future<List<String>> offered(String cwd, {String? from}) async {
     final answer = await ClaudeSdkTools.handle({
       'jsonrpc': '2.0',
       'id': 1,
       'method': 'tools/list',
-    }, ClaudeSdkCall(cwd: cwd));
+    }, ClaudeSdkCall(cwd: cwd, sessionId: from));
     return [
       for (final tool
           in ((answer['result'] as Map)['tools'] as List).cast<Map>())
@@ -884,6 +886,120 @@ void main() {
     );
   });
 
+  test('on reopen recover an unsent, verified report only once without restarting the worker', () async {
+    final boss = await lead();
+    final child = workspace.newWindowAgent(app);
+    child.session.send(const ComposerMessage(text: 'worker (quick)'));
+    await until(
+      () =>
+          child.session.lastTurnReply == _quickReply &&
+          !child.session.isStreaming,
+    );
+    final workerId = child.id!;
+    final launchesBefore = launches.length;
+    Assignment receipt(String id, String message) => Assignment(
+      id: id,
+      parent: boss.id!,
+      child: workerId,
+      delivery: ChatSession.newTurnId(),
+      restricted: false,
+      review: true,
+    )..finish(message, error: false);
+    SessionTools.unregister();
+    workspace.delegations.restore([
+      receipt('ready', _quickReply).toJson(),
+      receipt('changed', 'another answer').toJson(),
+      (receipt(
+        'uncertain',
+        _quickReply,
+      )..state = DeliveryState.dispatching).toJson(),
+      (receipt(
+        'interrupted',
+        _quickReply,
+      )..state = DeliveryState.running).toJson(),
+    ]);
+    SessionTools.register(workspace);
+    await until(() => fromAgents(boss).isNotEmpty);
+    expect(fromAgents(boss).single.$2, contains(_quickReply));
+    expect(fromAgents(boss).single.$2, contains('expired'));
+    expect(launches.length, launchesBefore);
+    await settle(boss);
+    await pumpEventQueue();
+    final records = {
+      for (final r in workspace.delegations.records) r.id: r.state,
+    };
+    expect(records, {
+      'ready': DeliveryState.accepted,
+      'changed': DeliveryState.uncertain,
+      'uncertain': DeliveryState.uncertain,
+      'interrupted': DeliveryState.interrupted,
+    });
+    SessionTools.unregister();
+    SessionTools.register(workspace);
+    await pumpEventQueue();
+    expect(fromAgents(boss), hasLength(1));
+    expect(child.id, workerId);
+    expect(child.session.lastTurnReply, _quickReply);
+  });
+
+  test(
+    'concurrent cross-session assignments are bounded before any await',
+    () async {
+      final boss = await lead();
+      final results = await Future.wait([
+        for (var i = 0; i < 5; i++)
+          call('session_new', {
+            'title': 'Child $i',
+            'text': 'Check $i',
+          }, from: boss.id),
+      ]);
+      expect(results.where((r) => r.startsWith('Started:')), hasLength(4));
+      expect(results.where((r) => r.contains('Four delegated')), hasLength(1));
+      final workers = workspace.asidesOf(boss);
+      expect(workers, hasLength(4));
+      await until(
+        () => workers.every((w) => w.id != null && w.session.isStreaming),
+      );
+      expect(workers.map((w) => w.id).toSet(), hasLength(4));
+      for (final worker in workers) {
+        expect(workspace.delegationOf(worker), isNotNull);
+        expect(
+          await call('session_stop', {'session': worker.id}, from: boss.id),
+          startsWith('Stopped'),
+        );
+      }
+      expect(
+        workspace.delegations.records.every(
+          (a) => a.state == DeliveryState.revoked,
+        ),
+        isTrue,
+      );
+    },
+  );
+
+  test('a pre-existing conversation regains delegation only after its assigned turn', () async {
+    final boss = await lead(), other = await lead();
+    expect(await offered(app, from: other.id), contains('session_new'));
+    expect(
+      await call('session_send', {
+        'session': other.id,
+        'text': 'follow up',
+      }, from: boss.id),
+      startsWith('Sent'),
+    );
+    expect(await offered(app, from: other.id), isNot(contains('session_new')));
+    expect(
+      await call('session_new', {'text': 'nested'}, from: other.id),
+      'No tool session_new.',
+    );
+    await until(() => other.session.isStreaming);
+    await settle(other);
+    await until(
+      () => workspace.delegations.records.first.state != DeliveryState.running,
+    );
+    expect(await offered(app, from: other.id), contains('session_new'));
+  });
+
   test('session_new nests child under caller (same or cross-project, one level '
       'deep) and persists once its id arrives', () async {
     final otherRoot = Directory.systemTemp
@@ -920,19 +1036,35 @@ void main() {
     expect(cross.project, other);
     expect(workspace.parentOf(cross), same(boss));
 
-    // Child started by a child stays one level deep under the root parent.
-    final grandAnswer = await call('session_new', {
-      'text': 'grandchild task (quick)',
-      'title': 'Grand',
-    }, from: child.id);
-    final grand = started(grandAnswer);
-    expect(workspace.parentOf(grand), same(boss));
-    expect(workspace.asidesOf(boss), [same(child), same(cross), same(grand)]);
+    // No flattened grandchildren: capabilities are checked both before and
+    // after the CLI has received the list. Detaching does not grant them.
+    final tools = await offered(app, from: child.id);
+    for (final name in const [
+      'session_new',
+      'session_send',
+      'session_stop',
+      'session_rename',
+    ]) {
+      expect(tools, isNot(contains(name)));
+      expect(
+        await call(name, {'session': cross.id, 'text': 'no'}, from: child.id),
+        'No tool $name.',
+      );
+      await expectLater(
+        ClaudeSdkTools.called('mcp__baocode__$name')!.run({
+          'session': cross.id,
+          'text': 'no',
+        }, ClaudeSdkCall(cwd: app, sessionId: child.id)),
+        throwsStateError,
+      );
+    }
+    expect(tools, contains('session_changes'));
+    expect(workspace.asidesOf(boss), [same(child), same(cross)]);
 
     // Detaching promotes it back to a top-level conversation.
     workspace.detach(cross);
     expect(workspace.parentOf(cross), isNull);
-    expect(workspace.asidesOf(boss), [same(child), same(grand)]);
+    expect(workspace.asidesOf(boss), [same(child)]);
   });
 }
 

@@ -204,11 +204,17 @@ class ChannelSession implements SelectsChannels {
 
   /// Only server-facing extra instructions are managed here. The engine and
   /// project context remain with the agent and survive every channel change.
-  ChannelScope? start(String? model, String template) {
+  ChannelScope? start(
+    String? model,
+    String template, {
+    bool review = false,
+    bool Function(String model)? reviewAllowed,
+  }) {
     close();
     _launchedPrivate = restricted;
     _actual = null;
-    final mainOnly = model != null && engineFor?.call(model) == ModelEngine.omp;
+    final mainOnly =
+        review || (model != null && engineFor?.call(model) == ModelEngine.omp);
     if (model == null ||
         (!enabled && !mainOnly) ||
         !providers.channels.members.containsKey(model)) {
@@ -217,7 +223,10 @@ class ChannelSession implements SelectsChannels {
     final launchedEngine = engineFor?.call(model) ?? ModelEngine.auto;
     final scope = ChannelScope(
       mainOnly: mainOnly,
+      reviewOnly: review,
       compatible: (channel) =>
+          (!review ||
+              (channel.reviewModel && reviewAllowed?.call(model) == true)) &&
           providers.compatibleChannel(launchedEngine, channel),
       origin: model,
       catalog: () => providers.channels,

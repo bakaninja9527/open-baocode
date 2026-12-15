@@ -117,6 +117,15 @@ class ModelChannel {
   String get group => alias.isEmpty ? ref : 'group:${alias.toLowerCase()}';
   String get label => alias.isEmpty ? provider.labelOf(model) : alias;
   ProviderProtocol get protocol => provider.protocolOf(model);
+  // The review worker needs a Claude model as well as Claude Code.
+  // Generic names, subscriptions and labels alone are insufficient.
+  bool get reviewModel =>
+      ProviderProtocol.forModels.contains(protocol) &&
+      !provider.protocol.usesAccounts &&
+      RegExp(
+        r'(^|[/.:_-])claude(?:[._:/-]|$)',
+        caseSensitive: false,
+      ).hasMatch(model.id);
   bool get responses =>
       protocol == ProviderProtocol.openaiResponses ||
       protocol == ProviderProtocol.codex;
@@ -341,6 +350,7 @@ class ChannelScope {
     this.onSelected,
     this.compatible,
     this.mainOnly = false,
+    this.reviewOnly = false,
     this.firstResponseTimeout = const Duration(seconds: 90),
   }) : group = catalog().members[origin]?.group;
 
@@ -352,6 +362,7 @@ class ChannelScope {
   final String template;
   final bool localExtensions;
   final bool mainOnly;
+  final bool reviewOnly;
   // OMP's global discovery is isolated. Its project layer stays with
   // the conversation, including on channels that replace the global file.
   String projectInstructions = '';
@@ -446,6 +457,22 @@ class ChannelScope {
       ...clean,
       'model': '${channel.model.id}$suffix',
     };
+    if (reviewOnly) {
+      // Bare mode can still advertise platform-dependent built-ins. Restrict
+      // tool definitions in every retry as well as the SDK and permission gates.
+      final offered = body['tools'];
+      if (offered is List) {
+        body['tools'] = [
+          for (final tool in offered.whereType<Map>())
+            if (tool['name'] == 'mcp__baocode__session_changes')
+              {
+                for (final item in tool.entries)
+                  if (item.key != 'defer_loading') item.key: item.value,
+              },
+        ];
+      }
+      body.remove('tool_choice');
+    }
     if (countFragment) return body;
     final key = responses ? 'instructions' : 'system';
     if (!channel.preset &&

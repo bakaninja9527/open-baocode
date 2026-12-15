@@ -4196,5 +4196,11 @@
   "turnDiffRenamed": "Đã đổi tên",
   "ompMissing": "Chọn tệp thực thi Oh My Pi trong Cài đặt → Bộ máy.",
   "ompBilling": "Kênh API đã chọn tính phí. Không dùng tài khoản thuê bao.",
-  "ompApiOption": "Oh My Pi · API"
+  "ompApiOption": "Oh My Pi · API",
+  "reviewApprove": "Gửi các thay đổi này đến Claude Code để đánh giá chỉ đọc?",
+  "reviewBilling": "Các kênh đã chọn có thể tính phí khi nhận yêu cầu, quy tắc và phiên bản tệp.",
+  "reviewFiles": "Tệp để đánh giá",
+  "reviewTree": "Tất cả thay đổi chưa commit, kể cả các chỉnh sửa trước",
+  "reviewMultiple": "Các lượt đã chọn",
+  "reviewLatest": "Lượt chỉnh sửa gần nhất"
 }

@@ -43,6 +43,7 @@ import '../antigravity/agy_runtime.dart'
 import '../commit_attribution.dart';
 import '../extension_switches.dart';
 import '../change_origin.dart';
+import '../delegation.dart';
 import '../kernel_event.dart';
 import '../kernel_types.dart';
 import '../transcript.dart';
@@ -210,6 +211,11 @@ class ClaudeCodeKernel
       _approvals,
       'default',
     );
+    if (_reviewOnly) {
+      _work = 'agent';
+      _approval = 'default';
+      _engine = ModelEngine.claude;
+    }
     _model = settings[KernelChoiceKind.model.name];
     _effort = settings[KernelChoiceKind.effort.name];
     _window = switch (parseTokens(
@@ -275,6 +281,8 @@ class ClaudeCodeKernel
   @override
   final KernelDescriptor descriptor;
   final KernelContext _context;
+  late final _delegation = Delegation.from(_context.settings);
+  bool get _reviewOnly => _delegation?.review == true;
 
   /// Opens a link an MCP server asks the user to visit.
   final Future<bool> Function(String url) _openLink;
@@ -1053,6 +1061,15 @@ class ClaudeCodeKernel
       }
       final target = _launchTarget;
       final route = _route(_model);
+      if (_reviewOnly &&
+          (route != ModelEngine.claude ||
+              custom == null ||
+              _providers.channels.members[_model]?.reviewModel != true ||
+              !_localInteractive)) {
+        throw const ClaudeNoModel(
+          'Review requires native Claude Code with an eligible Claude API model.',
+        );
+      }
       final useCodex = route == ModelEngine.codex && custom != null;
       final useOmp = route == ModelEngine.omp && custom != null;
       if ((_engine == ModelEngine.omp && !useOmp) ||
@@ -1090,8 +1107,13 @@ class ClaudeCodeKernel
       final scope = channels.start(
         custom == null ? null : modelRef(custom.$1.id, custom.$2.id),
         template,
+        review: _reviewOnly,
+        reviewAllowed: _context.reviewAllowed,
       );
-      if ((useOmp || channels.restricted || channels.pinnedChannel != null) &&
+      if ((_reviewOnly ||
+              useOmp ||
+              channels.restricted ||
+              channels.pinnedChannel != null) &&
           (scope == null ||
               scope
                   .candidates(scope.origin, responsesOnly: useCodex)
@@ -1132,6 +1154,7 @@ class ClaudeCodeKernel
         _launched = ClaudeLaunch(
           cwd: _cwd,
           sdkServers: sdkServers,
+          delegation: _delegation,
           resume: _sessionId,
           model: model,
           // Plan is entered once started.
@@ -1176,7 +1199,9 @@ class ClaudeCodeKernel
           folderInstructions: workspace?.folders.isNotEmpty ?? false,
           // Long pastes are kept on this machine: only its agent reads them.
           // A remote one's reads the files of this machine's copied there.
-          readable: RemoteLocation.isRemote(_cwd)
+          readable: _reviewOnly
+              ? const []
+              : RemoteLocation.isRemote(_cwd)
               ? RemoteDrops.folders
               : [?PasteStore.directory],
           instructions: scope == null
@@ -1193,10 +1218,10 @@ class ClaudeCodeKernel
               : const [],
           ruleDigest: rulePath.isEmpty ? null : rules.digest(rulePath),
           ownPrompt: workspace?.ownPrompt ?? false,
-          approvesAll: workspace?.approvesAll ?? false,
-          tools: workspace?.tools,
-          userServers: workspace?.userServers ?? false,
-          allowed: workspace?.allowedTools ?? const [],
+          approvesAll: !_reviewOnly && (workspace?.approvesAll ?? false),
+          tools: _reviewOnly ? const [] : workspace?.tools,
+          userServers: !_reviewOnly && (workspace?.userServers ?? false),
+          allowed: _reviewOnly ? const [] : workspace?.allowedTools ?? const [],
           models: switch (custom) {
             (final provider, _) => _requestedModels(provider),
             null => const [],
@@ -1258,7 +1283,7 @@ class ClaudeCodeKernel
           // of the CLI's, each a request of its own.
           'promptSuggestions': false,
           if (sdkServers.isNotEmpty) 'sdkMcpServers': sdkServers,
-          if (_editWatch != null) 'hooks': _editHooks,
+          if (_editWatch != null && !_reviewOnly) 'hooks': _editHooks,
         }),
       );
       if (_mode != _cliMode) {
@@ -2459,6 +2484,14 @@ class ClaudeCodeKernel
     Map<String, Object?> request,
   ) async {
     final tool = request['tool_name'] as String? ?? 'Tool';
+    if (_reviewOnly) {
+      _control?.respond(requestId, {
+        'behavior': tool == 'mcp__baocode__session_changes' ? 'allow' : 'deny',
+        if (tool != 'mcp__baocode__session_changes')
+          'message': 'This independent review is read only.',
+      });
+      return;
+    }
     final input = (request['input'] as Map?)?.cast<String, Object?>() ?? {};
     final suggestions = request['permission_suggestions'] as List? ?? const [];
     // The plan is put to the user without waiting on them: its card
@@ -3050,6 +3083,7 @@ class ClaudeCodeKernel
         cwd: _cwd,
         restricted: channels.restricted,
         sessionId: _sessionId,
+        delegation: _delegation,
         cancelled: _sdkCallsCancelled.future,
         ask: _sdkAsk,
       ),
@@ -3064,7 +3098,9 @@ class ClaudeCodeKernel
   /// ends; null where no one is there to ask. In full access not asked:
   /// allowed, as the CLI's own actions are.
   Future<ApprovalDecision?> _sdkAsk(ApprovalRequest request) {
-    if (_approval == 'bypassPermissions') {
+    // A cross-channel transfer has its own cost and privacy boundary.
+    if (_approval == 'bypassPermissions' &&
+        request.toolName != 'session_review') {
       return Future.value(ApprovalDecision.allowOnce);
     }
     // No one there (a bot's), or Don't ask: not allowed.
@@ -5354,14 +5390,21 @@ class ClaudeCodeKernel
 
   /// The CLI's permission mode for what is picked: the approvals, but in
   /// Plan.
-  String get _mode => _work == 'plan' ? 'plan' : _cliApproval;
+  String get _mode => _reviewOnly
+      ? 'default'
+      : _work == 'plan'
+      ? 'plan'
+      : _cliApproval;
 
   /// The CLI's mode for the approvals picked. Full access is not the
   /// CLI's bypassPermissions, which it refuses as root and cannot switch
   /// to unless started allowing it: it accepts edits, and what it asks
   /// about otherwise is approved in [_permission].
-  String get _cliApproval =>
-      _approval == 'bypassPermissions' ? 'acceptEdits' : _approval;
+  String get _cliApproval => _reviewOnly
+      ? 'default'
+      : _approval == 'bypassPermissions'
+      ? 'acceptEdits'
+      : _approval;
 
   /// What is still asked in full access: the user's own ask rules, tools
   /// that require user interaction, and what a host is told to act on

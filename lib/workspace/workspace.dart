@@ -16,6 +16,7 @@ import '../icons/emoji_sheet.dart';
 import '../icons/icon_library.dart';
 import '../icons/project_icon.dart';
 import '../kernel/agent_kernel.dart';
+import '../kernel/delegation.dart';
 import '../kernel/kernel_registry.dart';
 import '../kernel/kernel_types.dart';
 import '../l10n/l10n.dart';
@@ -27,6 +28,7 @@ import '../remote/remote_location.dart';
 import '../remote/ssh_host.dart' show SshHostState, SshHosts;
 import 'agent_title.dart';
 import 'chat_grid.dart';
+import 'delegation_log.dart';
 import 'editor_launcher.dart';
 import 'preference_store.dart';
 import 'project_workspace.dart';
@@ -343,6 +345,7 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
     PreferenceStore? drafts,
     IconLibrary? icons,
     this.titler,
+    this.openReview,
     AppLocalizations Function()? l10n,
     this.workspaceDirectories = const ProjectWorkspaceDirectories(),
     ResumeAfterReset? resumes,
@@ -359,6 +362,8 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
       ..onRemoved = _forgetIconImage
       ..addListener(notifyListeners);
   }
+
+  final ChangeReviewOpener? openReview;
 
   /// The kernels new agents may run on.
   final List<KernelDescriptor> kernels;
@@ -1572,11 +1577,18 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
 
   /// Each agent's choices, by session: those it opens with again.
   final Map<String, Map<String, String>> _agentSettings = {};
+  late final delegations = DelegationLog(_writePreferences);
 
   /// [thread]'s choice of [kind] as kept for when it opens again (the
   /// model it runs on, say); null when none is.
   String? keptChoice(AgentThread thread, KernelChoiceKind kind) =>
       _agentSettings[thread.id]?[kind.name];
+
+  Delegation? delegationOf(AgentThread thread) => Delegation.from(
+    thread.isOpen
+        ? thread.session.kernelContext.settings
+        : _agentSettings[thread.id] ?? const {},
+  );
 
   bool privateProject(String path) {
     final providers = ModelProviders.current;
@@ -1597,7 +1609,11 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
     if (_agentSettings.length <= _keptAgents) return;
     final ordinary = _agentSettings.keys
         .where(
-          (id) => !_agentSettings[id]!.keys.any(SelectsChannels.keys.contains),
+          (id) => !_agentSettings[id]!.keys.any(
+            (key) =>
+                SelectsChannels.keys.contains(key) ||
+                Delegation.keys.contains(key),
+          ),
         )
         .toList();
     for (final id in ordinary.take(
@@ -3254,6 +3270,7 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
     final store = _store;
     if (store == null) return;
     final kept = await store.read();
+    delegations.restore(kept['delegations']);
     Map<String, String> strings(Object? raw) => {
       if (raw is Map)
         for (final MapEntry(:key, :value) in raw.entries)
@@ -3477,6 +3494,7 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
       if (_hostModels.isNotEmpty) 'hostModels': _hostModels,
       'contextPicks': 1,
       'agents': _agentSettings,
+      if (delegations.records.isNotEmpty) 'delegations': delegations.encode(),
       'ignoredRecommendations': [..._ignoredRecommendations],
       if (_welcomed) 'welcomed': true,
       if (_welcomeDemo case (:final folder, :final at))
@@ -3578,6 +3596,9 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
     final id = thread.isOpen ? thread.session.sessionId : thread.record?.id;
     if (id == null) return false;
     final choices = {
+      if (thread.isOpen)
+        for (final e in thread.session.kernelContext.settings.entries)
+          if (Delegation.keys.contains(e.key)) e.key: e.value,
       if (thread.isOpen) ...?thread.session.routing?.savedChoices,
       if (thread.isOpen) ...?thread.session.channels?.savedChannels,
       for (final (kind, value) in [
@@ -3597,6 +3618,7 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
                   SelectsEngine.engineKey,
                   SelectsEngine.rulesKey,
                   ...SelectsChannels.keys,
+                  ...Delegation.keys,
                 }.contains(entry.key)))
           entry.key: entry.value,
       if (snapshot.model case final model? when snapshot.fast != null)
@@ -4156,7 +4178,23 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
   /// A new agent in [project] for something other than the window to send
   /// to (a paired phone): listed, not shown, the window left as it is. An
   /// untouched new agent there that does not show is reused.
-  AgentThread startAgent(Project project, {bool restricted = false}) {
+  AgentThread startAgent(
+    Project project, {
+    bool restricted = false,
+    Delegation? delegation,
+    bool Function(String model)? reviewAllowed,
+  }) {
+    // Delegations must never inherit a prepared window, its policy or context.
+    if (delegation != null) {
+      final worker = _newThread(
+        project,
+        restricted: restricted,
+        delegation: delegation,
+        reviewAllowed: reviewAllowed,
+      );
+      notifyListeners();
+      return worker;
+    }
     for (final thread in _threads) {
       if (thread.project == project &&
           _isUntouched(thread) &&
@@ -4171,7 +4209,12 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
   }
 
   /// A new, empty agent in [project], listed here but not shown.
-  AgentThread _newThread(Project project, {bool restricted = false}) {
+  AgentThread _newThread(
+    Project project, {
+    bool restricted = false,
+    Delegation? delegation,
+    bool Function(String model)? reviewAllowed,
+  }) {
     final kernel =
         switch (agentSetup?.call(project.path)?.kernel) {
           final id? => kernels.where((k) => k.id == id).firstOrNull,
@@ -4183,6 +4226,7 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
       // Settings → Models' pick, if any, over the last one.
       KernelChoiceKind.model.name: ?ModelProviders.current.defaultModel,
       if (restricted) SelectsChannels.privateKey: 'true',
+      ...?delegation?.settings,
     });
     final cwd = project.path;
     final thread = AgentThread._(
@@ -4192,9 +4236,11 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
       open: () => ChatSession(
         kernel: kernel,
         kernels: kernels,
+        openReview: openReview,
         kernelContext: KernelContext(
           cwd: cwd,
           settings: settings,
+          reviewAllowed: reviewAllowed,
           workspace: () => _kernelWorkspace(cwd),
         ),
         historyCount: 0,
@@ -4771,6 +4817,7 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
   }
 
   bool _canTitleExternally(AgentThread thread) =>
+      delegationOf(thread)?.review != true &&
       !isRestricted(thread) &&
       (!thread.isOpen || thread.session.channels?.pinnedChannel == null);
 

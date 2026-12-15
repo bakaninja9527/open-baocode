@@ -247,7 +247,13 @@ class CodexSession
         'When the user delegates work to an agent on another model or engine, '
             'use session_models and session_new. Check session_wait or session_read '
             'for completion, failure or a pending approval. Do not repeat failed '
-            'operations without checking what already ran.',
+            'operations without checking what already ran. '
+            'For an independent Claude Code review of recent edits, use '
+            'session_new with engine "claude" and handoff '
+            '{"type":"review","scope":"last_edit_turn","readOnly":true}. '
+            'The desktop freezes the edited versions and returns the report. '
+            'Do not use a new worktree, send the whole chat or silently switch '
+            'to another reviewer. Review alone never authorizes a fix.',
     ].join('\n\n');
     submittedPrompt = prompt;
     const provider = 'open_baocode';

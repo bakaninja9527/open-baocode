@@ -4,15 +4,16 @@ import 'dart:convert';
 List<String> responseEvents({
   String text = 'NATIVE_OK',
   String? toolName,
+  String callId = '1',
   Map<String, Object?> arguments = const {},
 }) {
   final tool = toolName != null;
   final item = tool
       ? {
-          'id': 'fc_1',
+          'id': 'fc_$callId',
           'type': 'function_call',
           'name': toolName,
-          'call_id': 'call_1',
+          'call_id': 'call_$callId',
           'arguments': jsonEncode(arguments),
           'status': 'completed',
         }

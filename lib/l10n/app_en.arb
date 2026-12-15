@@ -9770,5 +9770,11 @@
   "turnDiffRenamed": "Renamed",
   "ompMissing": "Choose the Oh My Pi executable in Settings → Engines.",
   "ompBilling": "The selected API channel bills these requests. Subscription accounts are excluded.",
-  "ompApiOption": "Oh My Pi · API"
+  "ompApiOption": "Oh My Pi · API",
+  "reviewApprove": "Send these changes to Claude Code for read-only review?",
+  "reviewBilling": "The selected channels may charge for reading the request, rules and selected file versions.",
+  "reviewFiles": "Files for review",
+  "reviewTree": "All uncommitted changes, including prior edits",
+  "reviewMultiple": "Selected turns",
+  "reviewLatest": "Last edited turn"
 }

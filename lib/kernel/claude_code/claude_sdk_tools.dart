@@ -8,6 +8,7 @@
 import 'dart:async';
 
 import '../../chat/chat_models.dart' show ToolCallItem, ToolKind;
+import '../delegation.dart';
 import '../kernel_types.dart' show ApprovalDecision, ApprovalRequest;
 
 /// Asks the user [request] on the agent's conversation, as the agent's
@@ -23,6 +24,7 @@ class ClaudeSdkCall {
   const ClaudeSdkCall({
     required this.cwd,
     this.sessionId,
+    this.delegation,
     this.restricted = false,
     this.cancelled,
     this.toolUseId,
@@ -38,6 +40,7 @@ class ClaudeSdkCall {
   /// to give (the request's own is not kept). None where the kernel cannot.
   final ClaudeSdkAsk? ask;
   final String? sessionId;
+  final Delegation? delegation;
 
   /// The tool use it answers, as Claude Code says (`_meta`'s
   /// `claudecode/toolUseId`): its step's in the conversation
@@ -175,6 +178,12 @@ abstract final class ClaudeSdkTools {
   /// them when null.
   static ClaudeSdkGate? gate;
 
+  /// Account for both the launch role (before CLI init gives us an ID)
+  /// and temporary assignments to existing conversations.
+  static Delegation? Function(ClaudeSdkCall call)? roleOf;
+  static Delegation? role(ClaudeSdkCall call) =>
+      call.delegation ?? roleOf?.call(call);
+
   static bool _offers(String cwd, String tool) =>
       (_tools[tool]?.offeredIn?.call(cwd) ?? true) &&
       (gate?.offersTool(cwd, tool) ?? true);
@@ -211,6 +220,9 @@ abstract final class ClaudeSdkTools {
     Map<String, Object?> message,
     ClaudeSdkCall call,
   ) async {
+    final role = ClaudeSdkTools.role(call);
+    bool offered(String name) =>
+        (role?.allows(name) ?? true) && _offers(call.cwd, name);
     final id = message['id'];
     final params = (message['params'] as Map?)?.cast<String, Object?>() ?? {};
     Map<String, Object?> result(Map<String, Object?> result) => {
@@ -223,7 +235,11 @@ abstract final class ClaudeSdkTools {
         final told = [
           for (final MapEntry(key: feature, value: text)
               in _instructions.entries)
-            if (_tells(call.cwd, feature)) ?text(call.cwd),
+            if (role?.review != true &&
+                !(role != null && feature == 'sessions') &&
+                _tells(call.cwd, feature))
+              ?text(call.cwd),
+          if (role?.review == true) 'Read only. Use session_changes for this assigned snapshot only. Report findings without making edits.',
         ];
         return result({
           'protocolVersion': params['protocolVersion'] ?? '2024-11-05',
@@ -235,12 +251,13 @@ abstract final class ClaudeSdkTools {
         return result({
           'tools': [
             for (final tool in _tools.values)
-              if (_offers(call.cwd, tool.name))
+              if (offered(tool.name))
                 {
                   'name': tool.name,
                   'description': tool.description,
                   'inputSchema': tool.inputSchema,
-                  if (tool.alwaysLoad ||
+                  if (role?.review == true ||
+                      tool.alwaysLoad ||
                       (gate?.loadsTool(call.cwd, tool.name) ?? false))
                     '_meta': {'anthropic/alwaysLoad': true},
                 },
@@ -248,7 +265,7 @@ abstract final class ClaudeSdkTools {
         });
       case 'tools/call':
         final tool = switch (params['name']) {
-          final String name when _offers(call.cwd, name) => _tools[name],
+          final String name when offered(name) => _tools[name],
           _ => null,
         };
         final input =
@@ -277,6 +294,7 @@ abstract final class ClaudeSdkTools {
               cwd: call.cwd,
               sessionId: call.sessionId,
               restricted: call.restricted,
+              delegation: role,
               cancelled: cancel.future,
               ask: call.ask,
               toolUseId: switch (params['_meta']) {

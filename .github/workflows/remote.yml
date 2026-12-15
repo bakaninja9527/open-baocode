@@ -5,6 +5,9 @@ on:
       desktop_preview:
         type: boolean
         default: false
+      macos_image:
+        type: string
+        default: macos-26
 
 permissions:
   contents: read
@@ -64,7 +67,7 @@ jobs:
     # the Windows ones are taken from Windows.
     needs: windows
     # Only a full build can be published.
-    runs-on: ${{ inputs.desktop_preview && 'ubuntu-24.04' || 'macos-26' }}
+    runs-on: ${{ inputs.desktop_preview && 'ubuntu-24.04' || (inputs.macos_image == 'macos-15' && 'macos-15' || 'macos-26') }}
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
@@ -88,7 +91,7 @@ jobs:
           "$RUNNER_TEMP/dart-x64/dart-sdk/bin/dart" --version
       - uses: ./.github/actions/bao-iroh-prebuilt
         with:
-          image: ${{ inputs.desktop_preview && 'ubuntu-24.04' || 'macos-26' }}
+          image: ${{ inputs.desktop_preview && 'ubuntu-24.04' || (inputs.macos_image == 'macos-15' && 'macos-15' || 'macos-26') }}
       - run: flutter pub get
       - uses: actions/download-artifact@v7
         with:

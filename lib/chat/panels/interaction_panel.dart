@@ -1012,10 +1012,91 @@ class _ApprovalPreview extends StatelessWidget {
           ),
         ],
       ),
+      final ReviewSelection selection => _ReviewSelection(selection),
       TextPreview(:final text) => _Box(
         child: Text(text, style: _mono.copyWith(color: AppColors.text)),
       ),
     };
+  }
+}
+
+class _ReviewSelection extends StatefulWidget {
+  const _ReviewSelection(this.selection);
+  final ReviewSelection selection;
+
+  @override
+  State<_ReviewSelection> createState() => _ReviewSelectionState();
+}
+
+class _ReviewSelectionState extends State<_ReviewSelection> {
+  @override
+  Widget build(BuildContext context) {
+    final review = widget.selection;
+    final label = context.l10n.reviewFiles;
+    return _Box(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            review.scope,
+            style: TextStyle(
+              color: AppColors.text,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          if (review.request.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Text(
+                review.request,
+                style: TextStyle(color: AppColors.textMuted, fontSize: 12.5),
+              ),
+            ),
+          Text(
+            '$label · ${review.selected.length}/${review.paths.length}',
+            style: TextStyle(color: AppColors.text, fontSize: 12.5),
+          ),
+          for (final path in review.paths)
+            Semantics(
+              checked: review.includes(path),
+              enabled: review.canToggle(path),
+              child: InkWell(
+                onTap: review.canToggle(path)
+                    ? () => setState(() => review.toggle(path))
+                    : null,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 5),
+                  child: Row(
+                    children: [
+                      Icon(
+                        review.includes(path)
+                            ? Icons.check_box
+                            : Icons.check_box_outline_blank,
+                        size: 15,
+                        color: review.canToggle(path)
+                            ? AppColors.text
+                            : AppColors.textFaint,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          path,
+                          style: _ApprovalPreview._mono.copyWith(
+                            color: review.includes(path)
+                                ? AppColors.text
+                                : AppColors.textMuted,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 }
 

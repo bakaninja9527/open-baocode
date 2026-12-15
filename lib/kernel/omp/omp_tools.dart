@@ -3,10 +3,14 @@ part of 'omp_session.dart';
 extension _OmpTools on OmpSession {
   Future<void> _registerTools() async {
     if (!launch.sdkServers.contains(ClaudeSdkTools.server)) return;
-    final result = await ClaudeSdkTools.handle({
-      'id': 1,
-      'method': 'tools/list',
-    }, ClaudeSdkCall(cwd: launch.cwd, sessionId: store.sessionId));
+    final result = await ClaudeSdkTools.handle(
+      {'id': 1, 'method': 'tools/list'},
+      ClaudeSdkCall(
+        cwd: launch.cwd,
+        sessionId: store.sessionId,
+        delegation: launch.delegation,
+      ),
+    );
     final items = <OmpFrame>[];
     if (result case {'result': {'tools': final List tools}}) {
       for (final t in tools) {

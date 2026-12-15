@@ -14711,4 +14711,22 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get ompApiOption => 'Oh My Pi · API';
+
+  @override
+  String get reviewApprove => '将这些更改交给 Claude Code 只读审查？';
+
+  @override
+  String get reviewBilling => '所选渠道将接收需求、规则和文件版本，可能产生费用。';
+
+  @override
+  String get reviewFiles => '审查文件';
+
+  @override
+  String get reviewTree => '全部未提交修改，包含之前的改动';
+
+  @override
+  String get reviewMultiple => '所选轮次';
+
+  @override
+  String get reviewLatest => '最近一次修改';
 }

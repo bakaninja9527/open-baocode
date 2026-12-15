@@ -351,6 +351,14 @@ class ChatSession extends ChangeNotifier implements ChatFeed {
     return id != null && _activeReview?.journal.containsTurn(id) == true;
   }
 
+  Future<FrozenChanges> freezeUncommitted({Set<String>? paths}) async {
+    final review = await _startReview();
+    if (review == null) {
+      throw const ReviewUnavailable('Change tracking is unavailable here.');
+    }
+    return review.freezeUncommitted(paths: paths);
+  }
+
   Future<FrozenChanges> freezeChanges({
     Set<String>? turns,
     Set<String>? paths,
@@ -1378,7 +1386,11 @@ class ChatSession extends ChangeNotifier implements ChatFeed {
     OpenEditor? Function()? editor,
     UserPlace? from,
     List<String> notes = const [],
+    String? deliveryId,
   }) {
+    if (deliveryId != null && _transcript.indexOf(deliveryId) != null) {
+      return deliveryId;
+    }
     if (message.isEmpty || !canSend) return null;
     int? targetIndex;
     final isAgentMessage = message.text.trimLeft().startsWith('<agent-message');
@@ -1397,13 +1409,16 @@ class ChatSession extends ChangeNotifier implements ChatFeed {
       }
     }
     final turn = KernelTurn(
-      id: newTurnId(),
+      id: deliveryId ?? newTurnId(),
       // Pastes too long to send, kept in files the agent reads; a remote
       // project's agent cannot, and is sent them.
-      text: switch (kernelContext.cwd) {
-        final cwd? when RemoteLocation.isRemote(cwd) => message.text.trim(),
-        _ => PasteStore.offload(message.text.trim()),
-      },
+      text: isAgentMessage
+          ? message.text.trim()
+          : switch (kernelContext.cwd) {
+              final cwd? when RemoteLocation.isRemote(cwd) =>
+                message.text.trim(),
+              _ => PasteStore.offload(message.text.trim()),
+            },
       mentions: message.mentions,
       images: acceptsImages ? message.images : const [],
       now: now,

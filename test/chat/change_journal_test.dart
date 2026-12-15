@@ -18,8 +18,12 @@ void main() {
   late ChangeReview review;
   File file(String path) => File(p.join(root, path));
   ChangeReview open(String session, {bool auto = false}) {
-    final instance = ChangeReview(store, root: root, autoKeep: () => auto)
-      ..session = session;
+    final instance = ChangeReview(
+      store,
+      root: root,
+      realRoot: Directory(root).resolveSymbolicLinksSync(),
+      autoKeep: () => auto,
+    )..session = session;
     addTearDown(instance.dispose);
     return instance;
   }
@@ -94,9 +98,32 @@ void main() {
     expect(git(['show', 'HEAD:a.txt']), '30\n');
     expect(git(['show', ':a.txt']), '45\n');
     expect(file('a.txt').readAsStringSync(), '90\n');
+    // Only the explicitly selected whole-worktree scope starts at HEAD.
+    file('new.txt').writeAsStringSync('unstaged');
+    file('.env').writeAsStringSync('private data');
+    final index = file(p.join('.git', 'index')).readAsBytesSync();
+    final tree = await review.freezeUncommitted();
+    expect(tree.warnings, contains('unattributed'));
+    expect(
+      tree.files.map((f) => f.path),
+      unorderedEquals(['a.txt', 'new.txt']),
+      reason: jsonEncode(tree.summary()),
+    );
+    final tracked = tree.files.firstWhere((f) => f.path == 'a.txt');
+    expect(tracked.diff, contains('-30\n+90'));
+    final one = tree.only({'new.txt'});
+    expect(one.files.single.path, 'new.txt');
+    expect(one.read(0, 'after')['text'], 'unstaged');
+    expect(() => one.read(1, 'after'), throwsA(anything));
+    expect(jsonEncode(one.summary()), isNot(contains('a.txt')));
+    final scoped = await review.freezeUncommitted(paths: {'a.txt'});
+    expect(scoped.files.single.diff, tracked.diff);
+    expect(file(p.join('.git', 'index')).readAsBytesSync(), index);
+    expect((await review.freeze(['u1'])).files.single.before, '60\n');
     await review.forgetTurns({'u1'});
     file('a.txt').writeAsStringSync('100\n');
     expect(await snap.stale(), ['a.txt']);
+    expect(await one.stale(), isEmpty);
     expect(snap.read(0, 'after')['text'], '90\n');
     expect(snap.read(0, 'before')['text'], '60\n');
   });
@@ -364,6 +391,7 @@ void main() {
     file('a.txt').writeAsStringSync('formatted');
     review.command(fmt, 'format a.txt', 'succeeded');
     final first = await review.freeze(['u1']);
+    final one = await review.freeze(['u1'], paths: {'a.txt'});
     expect(first.files.single.before, 'start');
     expect(first.files.single.after, 'formatted');
     expect(first.files.single.sources.last.tool, 'fmt');
@@ -382,6 +410,7 @@ void main() {
     expect(old.files.last.sources.single.task, 'task-a');
     expect(old.commands.last.finished, isNotNull);
     expect(await first.stale(), contains('output.txt'));
+    expect(await one.stale(), isNot(contains('output.txt')));
   });
 
   test('path exclusions, directory links, binary and rotated credentials never leave the review', () async {

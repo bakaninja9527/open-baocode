@@ -8,6 +8,11 @@ on:
         description: Test desktop packages without macOS SSH helpers (never publish)
         type: boolean
         default: false
+      macos_image:
+        description: macOS runner generation
+        type: choice
+        options: ['macos-26', 'macos-15']
+        default: macos-26
 permissions:
   contents: read
 env:
@@ -29,6 +34,7 @@ jobs:
     uses: ./.github/workflows/remote.yml
     with:
       desktop_preview: ${{ inputs.desktop_preview == true }}
+      macos_image: ${{ inputs.macos_image || 'macos-26' }}
   desktop:
     needs: remote
     strategy:
@@ -37,7 +43,7 @@ jobs:
         include:
           - {runner: windows-latest, arch: x64}
           - {runner: windows-11-arm, arch: arm64}
-          - runner: ${{ inputs.desktop_preview && 'macos-26-intel' || 'macos-26' }}
+          - runner: ${{ inputs.desktop_preview && format('{0}-intel', inputs.macos_image || 'macos-26') || inputs.macos_image || 'macos-26' }}
             arch: universal
           - {runner: ubuntu-22.04, arch: x64}
           - {runner: ubuntu-24.04-arm, arch: arm64}
@@ -119,13 +125,31 @@ jobs:
             if ((Get-FileHash "$dest/$file").Hash -ne (Get-FileHash "$bundle/$file").Hash) { throw "Mismatch $file" }
           }
           flutter test --no-pub test/platform/windows_desktop_tool_test.dart test/models/windows_rules_test.dart test/models/engine_route_test.dart
-      - name: Verify native Codex and the Windows npm shim with a local test server
+      - name: Verify native Windows clients and npm shims with local test servers
         if: runner.os == 'Windows' && matrix.arch == 'x64'
         shell: pwsh
         run: |
           npm install --prefix "$env:RUNNER_TEMP\codex" --no-audit --no-fund --ignore-scripts @openai/codex@0.174.0
           $env:OPEN_BAOCODE_CODEX_SMOKE = "$env:RUNNER_TEMP\codex\node_modules\.bin\codex.cmd"
-          flutter test --no-pub test/kernel/native_codex_cli_test.dart
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to install the Codex test binary' }
+          npm install --prefix "$env:RUNNER_TEMP\claude" --no-audit --no-fund --ignore-scripts @anthropic-ai/claude-code-win32-x64@2.1.331
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to install the Claude Code test binary' }
+          $env:OPEN_BAOCODE_CLAUDE_SMOKE = "$env:RUNNER_TEMP\claude\node_modules\@anthropic-ai\claude-code-win32-x64\claude.exe"
+          if (!(Test-Path $env:OPEN_BAOCODE_CLAUDE_SMOKE)) { throw 'Missing Claude Code binary' }
+          flutter test --no-pub test/kernel/native_codex_cli_test.dart test/kernel/review_cli_test.dart
+      - name: Verify native review with local macOS test channels
+        if: runner.os == 'macOS'
+        run: |
+          case "$RUNNER_ARCH" in
+            ARM64) arch=arm64 ;;
+            X64) arch=x64 ;;
+            *) exit 1 ;;
+          esac
+          npm install --prefix "$RUNNER_TEMP/clients" --no-audit --no-fund --ignore-scripts @openai/codex@0.174.0 "@anthropic-ai/claude-code-darwin-$arch@2.1.331"
+          export OPEN_BAOCODE_CODEX_SMOKE="$RUNNER_TEMP/clients/node_modules/.bin/codex"
+          export OPEN_BAOCODE_CLAUDE_SMOKE="$RUNNER_TEMP/clients/node_modules/@anthropic-ai/claude-code-darwin-$arch/claude"
+          test -x "$OPEN_BAOCODE_CLAUDE_SMOKE"
+          flutter test --no-pub test/kernel/{review_cli,cross_engine_cli}_test.dart
       - if: runner.os == 'macOS'
         run: |
           dart run tool/build_macos.dart --remote-built

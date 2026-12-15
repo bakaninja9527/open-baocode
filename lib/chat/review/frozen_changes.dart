@@ -15,6 +15,7 @@ class FrozenChanges {
     this._store,
     this._journal,
     this._revision,
+    this._scoped,
   );
 
   final String root;
@@ -28,6 +29,41 @@ class FrozenChanges {
   final ReviewStore _store;
   final ChangeJournal? _journal;
   final int _revision;
+  final bool _scoped;
+
+  /// Narrow a frozen selection after user approval. Never re-read the
+  /// working tree to construct its content. Reindex only the permitted files.
+  FrozenChanges only(Set<String> paths) {
+    final kept = files.where((f) => paths.contains(f.path)).toList();
+    if (kept.isEmpty || !kept.any((f) => !f.missing)) {
+      throw const ReviewUnavailable('No reviewable files were selected.');
+    }
+    if (kept.length == files.length) return this;
+    final selected = {
+      for (final f in kept) ...[f.path, ?f.movedFrom],
+    };
+    final covered = {
+      for (final f in kept)
+        for (final origin in f.sources) origin.turn,
+    };
+    return FrozenChanges._(
+      root,
+      session,
+      id,
+      List.unmodifiable(turns.where(covered.contains)),
+      List.unmodifiable(kept),
+      warnings,
+      List.unmodifiable(commands.where((c) => covered.contains(c.source.turn))),
+      {
+        for (final e in _latest.entries)
+          if (selected.contains(e.value.name)) e.key: e.value,
+      },
+      _store,
+      _journal,
+      _revision,
+      true,
+    );
+  }
 
   /// Never attach newer content to the old request. Compare even when the
   /// live review UI has accepted or undone these files in the meantime.
@@ -45,7 +81,12 @@ class FrozenChanges {
     if (_journal case final journal?) {
       for (final edit in journal._records) {
         if (turns.contains(edit.source.turn) && edit.serial > _revision) {
-          changed.add(journal._relative(edit.path));
+          final name = journal._relative(edit.path);
+          if (journalPathAllowed(name) &&
+              (!_scoped ||
+                  files.any((f) => f.path == name || f.movedFrom == name))) {
+            changed.add(name);
+          }
         }
       }
     }

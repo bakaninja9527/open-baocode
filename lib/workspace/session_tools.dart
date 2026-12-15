@@ -1,15 +1,19 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
 import '../bots/bot_tools.dart';
 import '../chat/chat_models.dart';
 import '../chat/chat_session.dart';
+import '../chat/review/change_review.dart';
 import '../ide/git/git_checkout.dart' show ideSanitizeBranchName;
 import '../ide/git/git_service.dart';
 import '../kernel/agent_kernel.dart' show KernelChoiceKind;
 import '../kernel/claude_code/claude_sdk_tools.dart';
 import '../kernel/kernel_types.dart';
+import '../kernel/delegation.dart';
+import '../models/channel_routing.dart';
 import '../models/engine_route.dart';
 import '../models/model_provider.dart';
 import '../models/model_providers.dart';
@@ -18,8 +22,12 @@ import '../remote/project_host.dart';
 import '../remote/remote_services.dart' show remoteGitService;
 import '../remote/ssh_host.dart' show SshHost;
 import 'agent_work_path.dart';
+import 'delegation_log.dart';
 import 'chat_branch_bar.dart' show ideNewWorktreePath;
 import 'workspace.dart';
+
+part 'review_handoff.dart';
+part 'session_reports.dart';
 
 /// Whether a project's agents may see the user's other conversations and
 /// write to them (#934): the `chat.sessionTools` setting, off unless set.
@@ -167,7 +175,11 @@ abstract final class SessionTools {
       'for: tell them. session_changes lists the files one edited, to '
       'check its work; session_rename updates a conversation\'s title '
       'without waking or interrupting it; session_models, the models one '
-      'can be on, as the user picks them.';
+      'can be on, as the user picks them. Prefer native subagents for '
+      'same-engine work. For an explicit independent Claude Code review '
+      'of the latest edits, use session_new with engine claude and '
+      'handoff {"type":"review","scope":"last_edit_turn","readOnly":true}. '
+      'Never delegate a second time when a worker reports back.';
 
   /// What was sent lately, by whom to whom: the same task not sent twice.
   static final Map<(String?, String), (String, DateTime)> _sent = {};
@@ -184,6 +196,11 @@ abstract final class SessionTools {
   static void register(Workspace workspace, {SessionToolsBots? bots}) {
     _reports?.dispose();
     _reports = _Reports(workspace);
+    ClaudeSdkTools.roleOf = (call) {
+      final source = _callerOf(workspace, call);
+      if (source == null) return null;
+      return workspace.delegationOf(source) ?? _reports?.temporary(source);
+    };
     _bots = bots;
     for (final tool in _tools(workspace)) {
       ClaudeSdkTools.register(tool);
@@ -201,6 +218,7 @@ abstract final class SessionTools {
     ClaudeSdkTools.instruct(_feature, null);
     _reports?.dispose();
     _reports = null;
+    ClaudeSdkTools.roleOf = null;
     _bots = null;
     _sent.clear();
   }
@@ -259,6 +277,9 @@ abstract final class SessionTools {
     ]..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
 
     AgentThread chat(Object? id, ClaudeSdkCall call) {
+      if (id is! String || id.trim().isEmpty) {
+        throw ArgumentError('Choose a session.');
+      }
       for (final thread in workspace.threads) {
         if (thread.id != id && BotTools.idOf(thread) != id) continue;
         if (_isCaller(thread, call)) {
@@ -323,8 +344,23 @@ abstract final class SessionTools {
         if (required.isNotEmpty) 'required': required,
       },
       run: (input, call) async {
+        final role = ClaudeSdkTools.role(call);
+        if (role?.allows(name) == false) {
+          throw StateError('A delegated worker cannot call $name.');
+        }
+        if (role?.review == true) {
+          final reports = _reports;
+          if (reports == null) throw StateError('Review expired.');
+          return reports.read(call, role!, input);
+        }
         final wasPrivate = _private(workspace, call);
-        final value = await run(input, call);
+        final release = _reports?.reserve(call, name, input);
+        final Object value;
+        try {
+          value = await run(input, call);
+        } finally {
+          release?.call();
+        }
         if (wasPrivate != _private(workspace, call)) {
           throw StateError('Conversation privacy changed. Result withheld.');
         }
@@ -386,6 +422,19 @@ abstract final class SessionTools {
           final onlyMine = input['mine'] == true;
           final limit = ((input['limit'] as num?)?.toInt() ?? 20).clamp(1, 100);
           final lines = [
+            if (onlyMine)
+              for (final job in workspace.delegations.records)
+                if (job.parent == call.sessionId &&
+                    job.needsAttention &&
+                    job.restricted == _private(workspace, call) &&
+                    (job.child == null ||
+                        yours.any(
+                          (t) =>
+                              t.id == job.child &&
+                              _samePool(workspace, call, t),
+                        )))
+                  'Assignment ${job.id} · ${job.child ?? "no session ID"} · ${job.state.name}. '
+                      'No replay. Verify the previous action before retrying.',
             for (final thread in chats(call))
               if ((project == null ||
                       thread.project.name == project ||
@@ -414,6 +463,11 @@ abstract final class SessionTools {
             'not wake it.',
         {
           'session': sessionId,
+          'reportOffset': {
+            'type': 'integer',
+            'minimum': 0,
+            'description': 'Read a page of the most recent report from this character offset.',
+          },
           'count': {
             'type': 'integer',
             'description': 'How many of its last items; 12 if none.',
@@ -433,6 +487,17 @@ abstract final class SessionTools {
         (input, call) async {
           final thread = chat(input['session'], call);
           final session = await _opened(thread);
+          if (input['reportOffset'] case final int offset) {
+            final full = session.lastTurnReply ?? '';
+            if (offset < 0 || offset > full.length) {
+              throw ArgumentError('Invalid report offset.');
+            }
+            final end = (offset + _whole).clamp(0, full.length);
+            return jsonEncode({
+              'text': full.substring(offset, end),
+              if (end < full.length) 'next': end,
+            });
+          }
           final count = ((input['count'] as num?)?.toInt() ?? 12).clamp(1, 60);
           var skip = ((input['skip'] as num?)?.toInt() ?? 0).clamp(0, 100000);
           final max = input['full'] == true ? _whole : 600;
@@ -479,8 +544,11 @@ abstract final class SessionTools {
             "(session_models lists them), the user's subagent model, or the "
             'default for new conversations. It reports back to you by '
             'itself once it is done, fails or waits on the user. Only for '
-            'work the user has you hand out.',
+            'work the user has you hand out. To have Claude Code review '
+            'recent changes, pass handoff {type:review,scope:last_edit_turn,readOnly:true}. '
+            'Use the handoff instead of a worktree or a regular task.',
         {
+          'handoff': _ReviewHandoff.schema,
           'text': {'type': 'string', 'description': 'The task, in full.'},
           'project': {
             'type': 'string',
@@ -511,11 +579,31 @@ abstract final class SessionTools {
           if (text.isEmpty) throw ArgumentError('text is empty');
           final project = projectNamed(input['project'], call);
           final caller = _callerOf(workspace, call);
+          var cancelled = false;
+          unawaited(
+            call.cancelled?.then((_) {
+              cancelled = true;
+            }),
+          );
+          final transfer = input.containsKey('handoff')
+              ? await _ReviewHandoff.prepare(
+                  workspace,
+                  call,
+                  input,
+                  caller ??
+                      (throw StateError(
+                        'Review requires a known parent session.',
+                      )),
+                  project,
+                )
+              : null;
           // Checked before anything is made.
-          final requested = switch (input['model']) {
-            final String name when name.trim().isNotEmpty => name.trim(),
-            _ => _delegatedModel(caller),
-          };
+          final requested =
+              transfer?.target ??
+              switch (input['model']) {
+                final String name when name.trim().isNotEmpty => name.trim(),
+                _ => _delegatedModel(caller),
+              };
           final model = switch (requested) {
             final String name => _modelNamed(
               caller?.session.models?.options ?? const [],
@@ -524,7 +612,7 @@ abstract final class SessionTools {
             _ => null,
           };
           final route = await _route(
-            input,
+            transfer == null ? input : {...input, 'engine': 'claude'},
             call,
             caller?.session,
             model?.id ?? workspace.newAgentModel,
@@ -539,7 +627,27 @@ abstract final class SessionTools {
           if (!restricted && workspace.privateProject(project.path)) {
             throw StateError('Restricted project. The task was not sent.');
           }
-          final thread = workspace.startAgent(project, restricted: restricted);
+          if (cancelled ||
+              ClaudeSdkTools.role(call) != null ||
+              (transfer != null && !transfer.authorized())) {
+            throw StateError(
+              'Assignment cancelled or changed. The task was not sent.',
+            );
+          }
+          final role = Delegation(
+            transfer?.id ?? ChatSession.newTurnId(),
+            review: transfer != null,
+          );
+          // Never capture the snapshot in the long-lived kernel context.
+          final id = role.id;
+          final thread = workspace.startAgent(
+            project,
+            restricted: restricted,
+            delegation: role,
+            reviewAllowed: transfer == null
+                ? null
+                : (model) => _reports?.allows(id, model) ?? false,
+          );
           final session = thread.session;
           if (restricted && session.channels?.restricted != true) {
             throw StateError(
@@ -558,7 +666,7 @@ abstract final class SessionTools {
           // the user's default for new conversations.
           if (_botAt(call.cwd) == null) {
             if (caller?.session.selected(KernelChoiceKind.permission)
-                case final permission?) {
+                case final permission? when transfer == null) {
               _select(session.permissions, permission);
             }
             if (caller != null && !workspace.isAppFolder(caller.project.path)) {
@@ -569,19 +677,38 @@ abstract final class SessionTools {
               when title.trim().isNotEmpty) {
             workspace.rename(thread, title.trim());
           }
-          _hand(workspace, call, thread, switch (worktree) {
-            (:final path, :final branch) =>
-              'Work in $path (branch $branch, a worktree made for this '
-                  'task): read and edit the files and run the commands '
-                  'there.\n\n$text',
-            null => text,
-          });
+          if (transfer != null) {
+            if (session.selected(KernelChoiceKind.model) != transfer.target ||
+                session.routing?.effectiveEngine != ModelEngine.claude ||
+                _reports == null ||
+                !transfer.authorized()) {
+              throw StateError(
+                'The approved native Claude Code route is unavailable.',
+              );
+            }
+            _reports!.bind(thread, transfer);
+          }
+          _hand(
+            workspace,
+            call,
+            thread,
+            transfer?.firstMessage(text) ??
+                switch (worktree) {
+                  (:final path, :final branch) =>
+                    'Work in $path (branch $branch, a worktree made for this '
+                        'task): read and edit the files and run the commands '
+                        'there.\n\n$text',
+                  null => text,
+                },
+          );
           return [
             'Started: ${idOf(thread)} in ${project.name}'
                 '${switch (_modelOf(thread)) {
                   final model? => ', on $model',
                   null => '',
                 }}${_engineOf(session)}.',
+            if (transfer != null)
+              'Read-only review ${transfer.id}, snapshot ${transfer.snapshot.id}.',
             if (worktree case (:final path, :final branch))
               'It works in $path, on the new branch $branch.',
             _toldOf(call.cwd),
@@ -613,6 +740,11 @@ abstract final class SessionTools {
         },
         (input, call) async {
           final thread = chat(input['session'], call);
+          if (workspace.delegationOf(thread)?.review == true) {
+            throw StateError(
+              'Start a new read-only review to approve a new snapshot.',
+            );
+          }
           final text = (input['text'] as String? ?? '').trim();
           if (text.isEmpty) throw ArgumentError('text is empty');
           final session = await _opened(thread);
@@ -651,6 +783,9 @@ abstract final class SessionTools {
             thread.project.path,
           );
           _checkPool(workspace, call, thread);
+          if (ClaudeSdkTools.role(call) != null) {
+            throw StateError('The caller is now a worker.');
+          }
           final channels = session.channels;
           final locked = channels?.pinnedChannel;
           if (locked != null &&
@@ -792,7 +927,11 @@ abstract final class SessionTools {
                 '${working.join(', ')}.';
           }
           return [
-            for (final thread in done) _standing(thread, await _opened(thread)),
+            for (final thread in done)
+              [
+                _standing(thread, await _opened(thread)),
+                ?await _reports?.waitNote(call.sessionId, thread),
+              ].join('\n'),
             if (working.isNotEmpty) 'Still working: ${working.join(', ')}.',
           ].join('\n\n');
         },
@@ -851,9 +990,60 @@ abstract final class SessionTools {
         'The files another conversation edited, with the lines added and '
             'removed of those the user has not kept or undone yet, and '
             'where it last worked (a worktree, say): to check its work. '
-            'Reading does not wake it.',
-        {'session': sessionId},
+            'Reading does not wake it. Use scope history for your own prior turns. '
+            'An assigned reviewer may only read its snapshot. Omit segment to '
+            'list it or supply a segment and optional view and offset to read it.',
+        {
+          'session': sessionId,
+          'snapshot': {'type': 'string'},
+          'segment': {'type': 'integer', 'minimum': 0},
+          'view': {
+            'type': 'string',
+            'enum': ['diff', 'before', 'after'],
+          },
+          'offset': {'type': 'integer', 'minimum': 0},
+          'scope': {
+            'type': 'string',
+            'enum': ['history', 'last_edit_turn', 'turns', 'uncommitted'],
+          },
+          'turns': {
+            'type': 'array',
+            'items': {'type': 'string'},
+          },
+          'files': {
+            'type': 'array',
+            'items': {'type': 'string'},
+          },
+        },
         (input, call) async {
+          if (input.containsKey('snapshot') || input.containsKey('segment')) {
+            throw StateError('No snapshot assigned to this session.');
+          }
+          if (input.containsKey('scope')) {
+            final caller = _callerOf(workspace, call);
+            if (caller == null ||
+                input['session'] != null ||
+                _botAt(call.cwd) != null) {
+              throw StateError(
+                'Choose a scope only for your own local session.',
+              );
+            }
+            if (input['scope'] == 'history') {
+              return jsonEncode([
+                for (final e
+                    in caller.session.reviewTurns.entries
+                        .toList()
+                        .reversed
+                        .take(30))
+                  {
+                    'turn': e.key,
+                    'request': _clip(_ReviewHandoff._redact(e.value), 240),
+                  },
+              ]);
+            }
+            final snapshot = await _ReviewHandoff.freeze(caller, input);
+            return jsonEncode(snapshot.summary());
+          }
           final thread = chat(input['session'], call);
           final session = await _opened(thread);
           final pending = {
@@ -883,7 +1073,6 @@ abstract final class SessionTools {
               'It last worked at $at.',
           ].join('\n');
         },
-        required: ['session'],
         summary: titled,
       ),
     ];
@@ -910,18 +1099,23 @@ abstract final class SessionTools {
     }
     final bot = _botAt(call.cwd);
     final from = _callerOf(workspace, call);
+    final review = workspace.delegationOf(thread)?.review == true;
     if (bot != null) {
       _bots!.handed(call.cwd, thread);
     } else if (call.sessionId case final by?) {
       _reports?.follow(by, thread);
     }
-    thread.session.send(
+    final accepted = thread.session.send(
       ComposerMessage(
         text: thread.kernel.id == 'claude-code'
             ? agentMessage(
-                bot ?? from?.title ?? 'Another conversation',
+                review
+                    ? 'Review'
+                    : bot ?? from?.title ?? 'Another conversation',
                 text,
-                session: from == null || bot != null ? null : idOf(from),
+                session: review || from == null || bot != null
+                    ? null
+                    : idOf(from),
               )
             : text,
       ),
@@ -932,6 +1126,8 @@ abstract final class SessionTools {
               'it up as their request. Your reply, once your turn ends, '
               'reaches it by itself: no need to write to it.'
               '</system-reminder>'
+        else if (review)
+          '<system-reminder>Return findings here. The app delivers your reply.</system-reminder>'
         else
           '<system-reminder>This message comes from another of the user\'s '
               'agent conversations'
@@ -941,6 +1137,10 @@ abstract final class SessionTools {
               'to it by itself: no need to write to it.</system-reminder>',
       ],
     );
+    if (accepted == null) {
+      if (call.sessionId case final by?) _reports?.unfollow(by, thread);
+      throw StateError('The conversation did not accept the task.');
+    }
   }
 
   /// [text] as a message from another agent, [from] it: shown as its card.
@@ -1121,10 +1321,16 @@ abstract final class SessionTools {
 
   /// Where [thread] stands, for the agent that handed it work: with its
   /// whole reply once it stopped.
+  static String _reportText(String reply) {
+    if (reply.length <= _whole) return reply.trim();
+    return '${reply.substring(0, _whole)}\n[Report clipped, ${reply.length} characters. '
+        'Read the rest with session_read and reportOffset $_whole.]';
+  }
+
   static String _standing(AgentThread thread, ChatSession session) {
     final name = '${idOf(thread)} ("${thread.title}")';
     String reply() => switch (session.lastTurnReply) {
-      final reply? => '\nIts reply:\n\n${_clip(reply, _whole)}',
+      final reply? => '\nIts reply:\n\n${_reportText(reply)}',
       null => '\nIt said nothing since it was last written to.',
     };
     return switch (_stateOf(thread)) {
@@ -1148,7 +1354,7 @@ abstract final class SessionTools {
   ) {
     final name = '${idOf(thread)} ("${thread.title}")';
     final reply = switch (session.lastTurnReply) {
-      final reply? => _clip(reply, _whole),
+      final reply? => _reportText(reply),
       null => null,
     };
     return switch (_stateOf(thread)) {
@@ -1168,7 +1374,7 @@ abstract final class SessionTools {
         text: reply ?? '…',
         note: reply == null
             ? '$name is done, and said nothing.'
-            : '$name is done: the message is its whole reply.',
+            : '$name is done. Verify its findings before acting.',
       ),
     };
   }
@@ -1263,169 +1469,3 @@ abstract final class SessionTools {
 
 /// How a conversation handed work stands, as its reports go.
 enum _State { sent, running, waiting, done, failed }
-
-/// The reports back: each conversation an agent started or wrote to tells
-/// it, in a message of its own, once it is done or fails (once, until
-/// written to again) or waits on the user; not while the agent waits on
-/// it (session_wait), which says so itself. Kept for this run.
-class _Reports {
-  _Reports(this.workspace) {
-    workspace.addListener(_changed);
-  }
-
-  final Workspace workspace;
-
-  /// Those each agent started or wrote to, by its session's id.
-  final Map<String, Set<AgentThread>> mine = {};
-
-  /// Who is told of each conversation (their sessions' ids), and how it
-  /// stood when last looked at.
-  final Map<AgentThread, Map<String, bool>> _told = Map.identity();
-  final Map<AgentThread, _State> _was = Map.identity();
-
-  /// What agents wait on (session_wait): who, and on which.
-  final List<(String, Set<AgentThread>)> _waits = [];
-
-  /// Reports not given yet (the agent to tell waits on the user, say):
-  /// who to, from which conversation, and what (see [SessionTools._report]).
-  final List<(String, AgentThread, bool, ({String text, String note}))>
-  _undelivered = [];
-
-  void follow(String by, AgentThread thread) {
-    (mine[by] ??= {}).add(thread);
-    (_told[thread] ??= {})[by] = workspace.isRestricted(thread);
-    _was[thread] = _State.sent;
-  }
-
-  void unfollow(String by, AgentThread thread) {
-    final told = _told[thread];
-    if (told == null) return;
-    told.remove(by);
-    if (told.isEmpty) _forget(thread);
-  }
-
-  /// [wait] run with [by] waiting on [threads]: what it says is not told
-  /// again.
-  Future<void> waiting(
-    String? by,
-    Set<AgentThread> threads,
-    Future<void> Function() wait,
-  ) async {
-    if (by == null) return wait();
-    final entry = (by, threads);
-    _waits.add(entry);
-    try {
-      await wait();
-    } finally {
-      _waits.remove(entry);
-    }
-  }
-
-  void _forget(AgentThread thread) {
-    _told.remove(thread);
-    _was.remove(thread);
-  }
-
-  void _changed() {
-    // Turned off: no conversation hears of another any more, those
-    // followed forgotten (their tools are refused as well).
-    if (!SessionToolsSetting.current()) {
-      if (_told.isNotEmpty || _undelivered.isNotEmpty || mine.isNotEmpty) {
-        _told.clear();
-        _was.clear();
-        _undelivered.clear();
-        mine.clear();
-      }
-      return;
-    }
-    if (_told.isNotEmpty) _look();
-    if (_undelivered.isNotEmpty) scheduleMicrotask(_deliver);
-  }
-
-  void _look() {
-    final threads = workspace.threads.toSet();
-    for (final MapEntry(key: thread, value: told) in [..._told.entries]) {
-      if (!threads.contains(thread) || thread.archived) {
-        _forget(thread);
-        continue;
-      }
-      // Remember the pool at delegation, including while a report is
-      // delayed by a permission question. Changing both sessions to shared
-      // must not make an old private result deliverable again.
-      final restricted = workspace.isRestricted(thread);
-      told.removeWhere((by, original) {
-        final parent = SessionTools._threadWithId(workspace, by);
-        return restricted != original ||
-            parent == null ||
-            parent.archived ||
-            workspace.isRestricted(parent) != original;
-      });
-      if (told.isEmpty) {
-        _forget(thread);
-        continue;
-      }
-      final now = SessionTools._stateOf(thread);
-      final was = _was[thread];
-      _was[thread] = now;
-      if (now == was) continue;
-      final tell = switch (now) {
-        _State.waiting => true,
-        _State.done ||
-        _State.failed => was == _State.running || was == _State.waiting,
-        _ => false,
-      };
-      if (!tell) continue;
-      final report = SessionTools._report(thread, thread.session);
-      for (final by in [...told.keys]) {
-        // Told it once: until written to again; but what it waits on the
-        // user for, it goes on from.
-        if (now != _State.waiting) told.remove(by);
-        final waited = _waits.any(
-          (wait) => wait.$1 == by && wait.$2.contains(thread),
-        );
-        if (!waited) _undelivered.add((by, thread, restricted, report));
-      }
-      if (told.isEmpty) _forget(thread);
-    }
-  }
-
-  void _deliver() {
-    for (final report in [..._undelivered]) {
-      final (to, from, restricted, (:text, :note)) = report;
-      final agent = SessionTools._threadWithId(workspace, to);
-      if (agent == null ||
-          agent.archived ||
-          workspace.isRestricted(agent) != restricted ||
-          workspace.isRestricted(from) != restricted) {
-        _undelivered.remove(report);
-        continue;
-      }
-      final session = agent.session;
-      // Not as an answer to what it waits on the user for.
-      if (session.loadingHistory ||
-          session.pendingInteraction != null ||
-          session.canStartPlan ||
-          !session.canSend) {
-        continue;
-      }
-      _undelivered.remove(report);
-      session.send(
-        ComposerMessage(
-          text: SessionTools.agentMessage(
-            from.title,
-            text,
-            session: SessionTools.idOf(from),
-          ),
-        ),
-        notes: [
-          '<system-reminder>A report from a conversation you handed work '
-              'to (session_new or session_send), sent by the app, not by the '
-              'user: $note Go on with the coordinating as it needs, and tell '
-              'the user what they should know.</system-reminder>',
-        ],
-      );
-    }
-  }
-
-  void dispose() => workspace.removeListener(_changed);
-}

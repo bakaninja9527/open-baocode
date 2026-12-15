@@ -15576,4 +15576,24 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ompApiOption => 'Oh My Pi · API';
+
+  @override
+  String get reviewApprove =>
+      'Send these changes to Claude Code for read-only review?';
+
+  @override
+  String get reviewBilling =>
+      'The selected channels may charge for reading the request, rules and selected file versions.';
+
+  @override
+  String get reviewFiles => 'Files for review';
+
+  @override
+  String get reviewTree => 'All uncommitted changes, including prior edits';
+
+  @override
+  String get reviewMultiple => 'Selected turns';
+
+  @override
+  String get reviewLatest => 'Last edited turn';
 }
