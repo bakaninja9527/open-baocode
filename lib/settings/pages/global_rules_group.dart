@@ -48,6 +48,7 @@ class _GlobalRulesGroupState extends State<GlobalRulesGroup> {
             ModelEngine.codex,
             ModelEngine.claude,
             ModelEngine.agy,
+            ModelEngine.omp,
             ModelEngine.builtin,
           ])
             EngineFileRow(

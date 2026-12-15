@@ -4193,5 +4193,8 @@
   "turnDiffCreated": "Đã tạo",
   "turnDiffDeleted": "Đã xóa",
   "turnDiffRecreated": "Đã tạo lại",
-  "turnDiffRenamed": "Đã đổi tên"
+  "turnDiffRenamed": "Đã đổi tên",
+  "ompMissing": "Chọn tệp thực thi Oh My Pi trong Cài đặt → Bộ máy.",
+  "ompBilling": "Kênh API đã chọn tính phí. Không dùng tài khoản thuê bao.",
+  "ompApiOption": "Oh My Pi · API"
 }

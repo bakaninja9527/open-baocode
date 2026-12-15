@@ -14702,4 +14702,13 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get turnDiffRenamed => '重命名';
+
+  @override
+  String get ompMissing => '请在设置 → 内核中指定 Oh My Pi 路径。';
+
+  @override
+  String get ompBilling => '按所选 API 渠道计费，不使用订阅额度。';
+
+  @override
+  String get ompApiOption => 'Oh My Pi · API';
 }

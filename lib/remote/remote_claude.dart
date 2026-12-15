@@ -20,6 +20,7 @@ import '../kernel/claude_code/claude_haiku.dart';
 import '../kernel/claude_code/claude_storage_io.dart';
 import '../kernel/antigravity/agy_transport.dart';
 import '../kernel/codex/native_codex.dart';
+import '../kernel/omp/native_omp.dart';
 import '../kernel/claude_code/dart_core_transport.dart';
 import '../kernel/claude_code/process_transport.dart';
 import '../models/launch_environment.dart';
@@ -54,6 +55,7 @@ Future<ClaudeCodeTransport> startClaude(ClaudeLaunch launch) async {
   if (host == null) {
     if (launch.agy) return startAgy(launch);
     if (launch.codex != null) return startNativeCodex(launch);
+    if (launch.omp != null) return startNativeOmp(launch);
     if (launch.claudeCli) return startClaudeProcess(launch);
     if (launch.builtinCore && launch.env != null) return startDartCore(launch);
     // On this machine: BaoCode's own core, unless the CLI is picked.
@@ -64,6 +66,9 @@ Future<ClaudeCodeTransport> startClaude(ClaudeLaunch launch) async {
       ClaudeCore.builtin => startDartCore(launch),
       ClaudeCore.cli => startClaudeProcess(launch),
     };
+  }
+  if (launch.omp != null) {
+    throw const ClaudeUnavailable('Oh My Pi requires a local project.');
   }
   return RemoteClaudeTransport.start(SshHosts.instance[host], launch);
 }
@@ -231,8 +236,7 @@ Future<String?> claudeUsageOffByAt(String? cwd) async {
 
 /// Claude Code's sessions: this machine's, and those of a remote project's
 /// host, listed as that project's (their folders as locations).
-class ClaudeCatalog
-    implements SessionCatalog, MovesSessions, DeletesSessionIn {
+class ClaudeCatalog implements SessionCatalog, MovesSessions, DeletesSessionIn {
   const ClaudeCatalog({this.local = const ClaudeStorage()});
 
   final ClaudeStorage local;

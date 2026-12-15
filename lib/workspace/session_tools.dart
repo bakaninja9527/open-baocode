@@ -66,7 +66,7 @@ abstract final class SessionTools {
   static const _routing = {
     'engine': {
       'type': 'string',
-      'enum': ['auto', 'codex', 'claude', 'builtin', 'agy'],
+      'enum': ['auto', 'codex', 'claude', 'builtin', 'agy', 'omp'],
       'description': 'Use the configured engine by default. Choose a compatible engine only when requested. See session_models.',
     },
     'rules': {
@@ -100,6 +100,10 @@ abstract final class SessionTools {
       throw ArgumentError(
         'Incompatible engine for this model. See session_models.',
       );
+    }
+    if (engine == ModelEngine.omp &&
+        ModelProviders.current.ompExecutable == null) {
+      throw StateError('Oh My Pi is unavailable. Check Settings → Engines.');
     }
     if (engine == ModelEngine.codex &&
         ModelProviders.current.codexExecutable == null) {

@@ -26,7 +26,7 @@ Only channels compatible with that engine participate in [failover](channel-rout
 
 Enable session tools in the desktop settings. Ask the main agent to delegate a specific task, for example, “Use a Claude Code child to review the changes and report failures. Keep the implementation in the current Codex session.” Each child appears as a conversation, with its own model, engine, rule controls and approvals. The parent can receive the finished answer, an error or a request for user input.
 
-`session_models` lists compatible engine names. `session_new` and `session_send` accept a model id, optional `engine` (`auto`, `codex`, `claude`, `builtin`, `agy`) and `rules` (`auto`, `GPT`, `Claude`, `Gemini`, `builtin`, `none`). The tools check profile changes through the desktop approval path and accept no arbitrary file paths. When handing off across engines, use these workspace tools. Model-native child processes outside the workspace have their own lifecycles. Inspect interrupted work before retrying it. Some actions may already have completed.
+`session_models` lists compatible engine names. `session_new` and `session_send` accept a model id, optional `engine` (`auto`, `codex`, `claude`, `builtin`, `agy`, `omp`) and `rules` (`auto`, `GPT`, `Claude`, `Gemini`, `OMP`, `builtin`, `none`). The tools check profile changes through the desktop approval path and accept no arbitrary file paths. When handing off across engines, use these workspace tools. Model-native child processes outside the workspace have their own lifecycles. Inspect interrupted work before retrying it. Some actions may already have completed.
 
 ## Verify locally
 

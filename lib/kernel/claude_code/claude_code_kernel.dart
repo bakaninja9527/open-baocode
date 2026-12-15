@@ -1054,6 +1054,16 @@ class ClaudeCodeKernel
       final target = _launchTarget;
       final route = _route(_model);
       final useCodex = route == ModelEngine.codex && custom != null;
+      final useOmp = route == ModelEngine.omp && custom != null;
+      if ((_engine == ModelEngine.omp && !useOmp) ||
+          _plan(_model).ompUnavailable) {
+        throw const ClaudeNoModel('Choose a compatible Oh My Pi API channel.');
+      }
+      if (useOmp && _providers.ompExecutable == null) {
+        throw const ClaudeUnavailable(
+          'Oh My Pi is unavailable. Set its executable in Settings → Engines.',
+        );
+      }
       final rulePath = _rulePathFor(_model);
       _ruleStamp = GlobalRules.stamp(rulePath);
       final loaded = rulePath.isEmpty
@@ -1081,7 +1091,7 @@ class ClaudeCodeKernel
         custom == null ? null : modelRef(custom.$1.id, custom.$2.id),
         template,
       );
-      if ((channels.restricted || channels.pinnedChannel != null) &&
+      if ((useOmp || channels.restricted || channels.pinnedChannel != null) &&
           (scope == null ||
               scope
                   .candidates(scope.origin, responsesOnly: useCodex)
@@ -1092,7 +1102,7 @@ class ClaudeCodeKernel
       }
       Map<String, String>? env;
       if ((custom, model) case ((final provider, _), final model?)
-          when !agy && !useCodex) {
+          when !agy && !useCodex && !useOmp) {
         try {
           env = {
             // The window picked, as the model's own: else the CLI holds
@@ -1154,6 +1164,14 @@ class ClaudeCodeKernel
               : null,
           channelScope: scope,
           codexExecutable: useCodex ? _providers.codexExecutable : null,
+          omp: useOmp
+              ? (
+                  providerId: custom.$1.id,
+                  modelId: custom.$2.id,
+                  effort: effort,
+                )
+              : null,
+          ompExecutable: useOmp ? _providers.ompExecutable : null,
           directories: [...?workspace?.folders, ...?workspace?.reaches],
           folderInstructions: workspace?.folders.isNotEmpty ?? false,
           // Long pastes are kept on this machine: only its agent reads them.
@@ -3382,6 +3400,10 @@ class ClaudeCodeKernel
                 restricted: channels.restricted,
                 responsesOnly: _route(model) == ModelEngine.codex,
               )
+              .where(
+                (channel) =>
+                    _providers.compatibleChannel(_route(model), channel),
+              )
               .length >
           1;
 
@@ -4775,6 +4797,7 @@ class ClaudeCodeKernel
   String _kernelIdOf(String? model) => switch (_route(model)) {
     ModelEngine.agy => ClaudeTranslator.antigravityKernelId,
     ModelEngine.codex => ClaudeTranslator.codexKernelId,
+    ModelEngine.omp => ClaudeTranslator.ompKernelId,
     _ => ClaudeTranslator.claudeCodeKernelId,
   };
 
@@ -4795,12 +4818,14 @@ class ClaudeCodeKernel
     final route = _route(model);
     final policy = channels.fingerprint(modelRef(provider.id, info.id));
     // Each native connection is scoped to a single model and speed.
-    final native = route == ModelEngine.codex
+    final native = route == ModelEngine.codex || route == ModelEngine.omp
         ? jsonEncode([
             info.id,
             _effortFor(provider, info),
             _pickedFast[model] ?? false,
-            _providers.codexExecutable,
+            route == ModelEngine.omp
+                ? _providers.ompExecutable
+                : _providers.codexExecutable,
           ])
         : '';
     return '${provider.id}|${provider.launchFingerprint}|${route.name}|$_profile|$native$policy';

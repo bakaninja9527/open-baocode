@@ -2,8 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:bao_agent/bao_agent.dart'
-    show AgentPaths, SessionStore, newUuid;
 import 'package:path/path.dart' as p;
 
 import '../../models/model_runtime_io.dart' show openCodexEndpoint;
@@ -11,6 +9,7 @@ import '../../platform/child_process_registry.dart';
 import '../../platform/data_dir.dart';
 import '../claude_code/claude_code_transport.dart';
 import '../claude_code/claude_environment.dart';
+import '../conversation_store.dart';
 import 'codex_session.dart';
 import 'codex_transport.dart';
 
@@ -23,26 +22,8 @@ Future<ClaudeCodeTransport> startNativeCodex(ClaudeLaunch launch) async {
   }
   if (!Directory(launch.cwd).existsSync()) throw ClaudeFolderGone(launch.cwd);
   final base = await ClaudeEnvironment.of();
-  final paths = AgentPaths.from({
-    ...base,
-    ...ClaudeEnvironment.stateDirectory(base),
-  });
-  final id = launch.resume ?? newUuid();
-  final file =
-      (launch.resume != null ? paths.findSession(id) : null) ??
-      paths.sessionFile(launch.cwd, id);
-  final store = launch.resume != null && File(file).existsSync()
-      ? await SessionStore.resumeAsync(
-          sessionId: id,
-          cwd: launch.cwd,
-          file: file,
-          persist: launch.persist,
-        )
-      : SessionStore(
-          sessionId: id,
-          cwd: launch.cwd,
-          file: launch.persist ? file : null,
-        );
+  final store = await openConversationStore(launch, base);
+  final id = store.sessionId;
   final endpoint = await openCodexEndpoint(
     launch.codex!,
     id,

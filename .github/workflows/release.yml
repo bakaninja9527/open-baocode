@@ -73,6 +73,8 @@ jobs:
         with:
           name: remote
           path: build/remote
+      - uses: ./.github/actions/omp-smoke
+        if: runner.os == 'macOS' || (runner.os == 'Windows' && matrix.arch == 'x64')
       - name: Verify and unpack the offline shell source
         if: runner.os == 'Windows'
         shell: pwsh

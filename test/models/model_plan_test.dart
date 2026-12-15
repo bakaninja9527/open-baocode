@@ -83,6 +83,71 @@ void main() {
   });
 
   test(
+    'OMP is opt-in and keeps its own rule file across typed channels',
+    () async {
+      await store.setGlobalRule('OMP', file('A'));
+      final before = store.planFor(_deep);
+      expect(before.engine, ModelEngine.claude);
+      expect(before.options, contains(ModelEngine.omp));
+      expect(store.planFor(_agy).options, isNot(contains(ModelEngine.omp)));
+      expect(
+        store.planFor(_deep, local: false).options,
+        isNot(contains(ModelEngine.omp)),
+      );
+      expect(store.planFor(null).options, isNot(contains(ModelEngine.omp)));
+      await store.setModelChoice(before.key, engine: ModelEngine.omp);
+      final next = store.planFor(_deep);
+      expect(next.engine, ModelEngine.omp);
+      expect(store.profilePath(next.profile), file('A'));
+      expect(
+        store.planFor(_deep, engine: ModelEngine.claude).profile,
+        'Claude',
+      );
+      await store.setModelChoice(before.key, rules: file('B'));
+      expect(
+        store.planFor(_deep, engine: ModelEngine.claude).profile,
+        file('B'),
+      );
+      expect(store.planFor(_deep, engine: ModelEngine.omp).profile, file('B'));
+      expect(store.planFor(_gpt).engine, ModelEngine.codex);
+    },
+  );
+
+  test(
+    'ACP remains native beside an API channel for the same Gemini ID',
+    () async {
+      await store.save(
+        const ModelProvider(
+          id: 'key',
+          name: 'Gemini Key',
+          protocol: ProviderProtocol.gemini,
+          baseUrl: 'https://gemini.invalid',
+          models: [ProviderModel(id: 'gemini-4')],
+        ),
+      );
+      const ref = '@key/gemini-4';
+      expect(store.planFor(ref).options, contains(ModelEngine.omp));
+      expect(store.planFor(_agy).engine, ModelEngine.agy);
+      expect(store.planFor(_agy).key, isNot(store.planFor(ref).key));
+      expect(store.channels.candidates(ref).map((channel) => channel.ref), [
+        ref,
+      ]);
+      expect(store.channels.candidates(_agy), isEmpty);
+      final scope = ChannelScope(
+        origin: ref,
+        catalog: () => store.channels,
+        restricted: () => false,
+        mainOnly: true,
+      );
+      expect(scope.candidates(_gpt), isEmpty);
+      expect(scope.candidates(_agy), isEmpty);
+      expect(scope.candidates(ref).single.ref, ref);
+      scope.close();
+      expect(scope.candidates(ref), isEmpty);
+    },
+  );
+
+  test(
     'engine determines file, including DeepSeek and the native Google CLI',
     () async {
       for (final (ref, engine, rules) in [

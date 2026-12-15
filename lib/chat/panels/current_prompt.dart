@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../ide/ide_menu.dart';
 import '../../ide/ide_modal.dart';
 import '../../models/engine_route.dart';
+import '../../models/model_providers.dart';
 import '../../settings/pages/settings_dropdown.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/app_theme.dart';
@@ -67,6 +68,7 @@ class _PromptInspectorDialogState extends State<PromptInspectorDialog> {
         'GPT' => ModelEngine.codex.label,
         'Claude' => ModelEngine.claude.label,
         'Gemini' => ModelEngine.agy.label,
+        'OMP' => ModelEngine.omp.label,
         'builtin' => ModelEngine.builtin.label,
         _ => profile,
       };
@@ -99,7 +101,9 @@ class _PromptInspectorDialogState extends State<PromptInspectorDialog> {
                           entries: () => [
                             for (final e in route.availableEngines)
                               IdeMenuAction(
-                                label(e),
+                                e == ModelEngine.omp
+                                    ? l.ompApiOption
+                                    : label(e),
                                 checked: route.engineChoice == e,
                                 onSelected: () => pick(engine: e),
                               ),
@@ -135,6 +139,13 @@ class _PromptInspectorDialogState extends State<PromptInspectorDialog> {
                 child: Text(l.engineNext, style: style),
               ),
             if (route.codexUnavailable) Text(l.engineCliMissing, style: style),
+            if (route.effectiveEngine == ModelEngine.omp)
+              Text(
+                ModelProviders.current.ompExecutable == null
+                    ? l.ompMissing
+                    : l.ompBilling,
+                style: style,
+              ),
             ChannelControls(
               channels: route.channels,
               nativeCodex: route.effectiveEngine == ModelEngine.codex,

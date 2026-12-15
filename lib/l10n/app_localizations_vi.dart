@@ -15636,4 +15636,14 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get turnDiffRenamed => 'Đã đổi tên';
+
+  @override
+  String get ompMissing => 'Chọn tệp thực thi Oh My Pi trong Cài đặt → Bộ máy.';
+
+  @override
+  String get ompBilling =>
+      'Kênh API đã chọn tính phí. Không dùng tài khoản thuê bao.';
+
+  @override
+  String get ompApiOption => 'Oh My Pi · API';
 }

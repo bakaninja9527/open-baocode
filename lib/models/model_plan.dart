@@ -13,6 +13,7 @@ class ModelPlan {
     required this.rulesChoice,
     required this.profile,
     required this.codexMissing,
+    this.ompUnavailable = false,
   });
 
   final String key;
@@ -23,6 +24,7 @@ class ModelPlan {
   final String rulesChoice;
   final String profile;
   final bool codexMissing;
+  final bool ompUnavailable;
 }
 
 extension ModelPlanning on ModelProviders {
@@ -159,6 +161,8 @@ extension ModelPlanning on ModelProviders {
         if (source != null || group != null) ModelEngine.builtin,
         if (claude) ModelEngine.claude,
         if (supportsCodex) ModelEngine.codex,
+        if (local && protocols.any(ProviderProtocol.forModels.contains))
+          ModelEngine.omp,
       ],
     ];
     final name =
@@ -213,12 +217,20 @@ extension ModelPlanning on ModelProviders {
       rulesChoice: configured,
       profile: requested == 'auto' ? actual.profile : requested,
       codexMissing: missing,
+      ompUnavailable:
+          local &&
+          engine == ModelEngine.auto &&
+          stored == ModelEngine.omp &&
+          !options.contains(ModelEngine.omp),
     );
   }
 
   bool compatibleChannel(ModelEngine engine, ModelChannel channel) =>
       switch (engine) {
         ModelEngine.codex => channel.responses,
+        ModelEngine.omp =>
+          ProviderProtocol.forModels.contains(channel.protocol) &&
+              !channel.provider.protocol.usesAccounts,
         ModelEngine.claude => !builtinCoreOnly(channel.provider),
         ModelEngine.agy => false,
         ModelEngine.builtin || ModelEngine.auto => true,

@@ -25274,6 +25274,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Renamed'**
   String get turnDiffRenamed;
+
+  /// No description provided for @ompMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the Oh My Pi executable in Settings → Engines.'**
+  String get ompMissing;
+
+  /// No description provided for @ompBilling.
+  ///
+  /// In en, this message translates to:
+  /// **'The selected API channel bills these requests. Subscription accounts are excluded.'**
+  String get ompBilling;
+
+  /// No description provided for @ompApiOption.
+  ///
+  /// In en, this message translates to:
+  /// **'Oh My Pi · API'**
+  String get ompApiOption;
 }
 
 class _AppLocalizationsDelegate

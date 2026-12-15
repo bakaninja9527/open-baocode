@@ -45,6 +45,12 @@ class GlobalRules {
     ], '.claude');
     final ag = directory(['GEMINI_CLI_HOME'], '.gemini');
     return switch (group) {
+      'OMP' => [
+        p.join(
+          directory(['PI_CODING_AGENT_DIR'], p.join('.omp', 'agent')),
+          'AGENTS.md',
+        ),
+      ],
       'GPT' => [p.join(cx, 'AGENTS.override.md'), p.join(cx, 'AGENTS.md')],
       'Claude' => [p.join(cc, 'CLAUDE.md')],
       'Gemini' => [

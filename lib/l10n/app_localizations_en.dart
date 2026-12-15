@@ -15565,4 +15565,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get turnDiffRenamed => 'Renamed';
+
+  @override
+  String get ompMissing =>
+      'Choose the Oh My Pi executable in Settings → Engines.';
+
+  @override
+  String get ompBilling =>
+      'The selected API channel bills these requests. Subscription accounts are excluded.';
+
+  @override
+  String get ompApiOption => 'Oh My Pi · API';
 }

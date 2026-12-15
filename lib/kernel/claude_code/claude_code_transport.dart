@@ -71,6 +71,8 @@ class ClaudeLaunch {
     this.codex,
     this.channelScope,
     this.codexExecutable,
+    this.omp,
+    this.ompExecutable,
     this.settingsPath,
     this.promptPath,
     this.directories = const [],
@@ -208,6 +210,8 @@ class ClaudeLaunch {
   final ChannelScope? channelScope;
   final NativeCodexTarget? codex;
   final String? codexExecutable;
+  final ({String providerId, String modelId, String? effort})? omp;
+  final String? ompExecutable;
 
   /// A file the flag settings ([settings]) are written to, given in their
   /// place: so that a key in them is in no command line.
@@ -272,6 +276,8 @@ class ClaudeLaunch {
     codex: codex,
     channelScope: channelScope,
     codexExecutable: codexExecutable,
+    omp: omp,
+    ompExecutable: ompExecutable,
     settingsPath: settingsPath ?? this.settingsPath,
     promptPath: promptPath ?? this.promptPath,
     directories: directories,

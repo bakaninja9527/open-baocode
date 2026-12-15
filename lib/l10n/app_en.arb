@@ -9767,5 +9767,8 @@
   "turnDiffCreated": "Created",
   "turnDiffDeleted": "Deleted",
   "turnDiffRecreated": "Recreated",
-  "turnDiffRenamed": "Renamed"
+  "turnDiffRenamed": "Renamed",
+  "ompMissing": "Choose the Oh My Pi executable in Settings → Engines.",
+  "ompBilling": "The selected API channel bills these requests. Subscription accounts are excluded.",
+  "ompApiOption": "Oh My Pi · API"
 }

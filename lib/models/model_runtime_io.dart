@@ -58,6 +58,13 @@ final ModelProxy _proxy = ModelProxy(
   usage: () => UsageLedger.current,
 );
 
+Future<ProxyEndpoint> openOmpEndpoint(String provider, ChannelScope scope) {
+  if (!scope.mainOnly || scope.candidates(scope.origin).isEmpty) {
+    throw const UpstreamException('Oh My Pi needs an eligible API channel.');
+  }
+  return _proxy.channelEndpoint(provider, scope);
+}
+
 Future<NativeCodexEndpoint> openCodexEndpoint(
   NativeCodexTarget target,
   String session, {

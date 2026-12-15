@@ -43,6 +43,7 @@ jobs:
           test -x "$OPEN_BAOCODE_CLAUDE_SMOKE"
           export OPEN_BAOCODE_CODEX_SMOKE="$RUNNER_TEMP/codex/node_modules/.bin/codex"
           flutter test --no-pub test/kernel/{parallel_sessions,cross_engine_cli}_test.dart
+      - uses: ./.github/actions/omp-smoke
       - name: Run core regression tests
         run: |
           flutter test --no-pub \
@@ -78,7 +79,7 @@ jobs:
       - name: Check per-turn snapshots, background changes and read-only views
         run: |
           flutter test --no-pub test/chat/{change_review,change_journal,session_review,turn_diff_dialog}_test.dart \
-            test/kernel/{change_origin,native_codex_session,agy_mapping}_test.dart
+            test/kernel/{change_origin,native_codex_session,agy_mapping,omp_session}_test.dart
       - name: Check chat selection, linked content and recycled editor rows
         run: |
           flutter test --no-pub test/chat/{selection_copy_parity,composer_embeds,chat_find}_test.dart

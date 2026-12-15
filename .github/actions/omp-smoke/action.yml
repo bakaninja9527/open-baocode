@@ -1,0 +1,36 @@
+name: OMP desktop smoke
+description: Run the optional OMP adapter with two isolated local test upstreams
+runs:
+  using: composite
+  steps:
+    - if: runner.os != 'Windows'
+      shell: bash
+      run: |
+        set -eu
+        case "$RUNNER_OS:$RUNNER_ARCH" in
+          Linux:X64) platform=linux-x64 ;;
+          macOS:ARM64) platform=darwin-aarch64 ;;
+          macOS:X64) platform=darwin-x64 ;;
+          *) exit 1 ;;
+        esac
+        base="$RUNNER_TEMP/omp"
+        npm install --prefix "$base" --ignore-scripts --no-audit --no-fund "@oven/bun-$platform@1.4.5" @oh-my-pi/pi-coding-agent@19.6.1
+        mkdir -p "$base/bin"
+        ln -s "$base/node_modules/@oven/bun-$platform/bin/bun" "$base/bin/bun"
+        cat > "$base/bin/omp" <<'OMP'
+        #!/bin/sh
+        dir="$(CDPATH= cd "$(dirname "$0")" && pwd)"
+        exec "$dir/bun" "$dir/../node_modules/@oh-my-pi/pi-coding-agent/dist/cli.js" "$@"
+        OMP
+        chmod +x "$base/bin/omp"
+        export OPEN_BAOCODE_OMP_SMOKE="$base/bin/omp"
+        flutter test --no-pub test/kernel/omp_cli_test.dart
+    - if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        $base = "$env:RUNNER_TEMP\omp"
+        npm install --prefix $base --ignore-scripts --no-audit --no-fund @oven/bun-windows-x64@1.4.5 @oh-my-pi/pi-coding-agent@19.6.1
+        if ($LASTEXITCODE -ne 0) { throw 'Failed to install OMP' }
+        $env:Path = "$base\node_modules\@oven\bun-windows-x64\bin;$env:Path"
+        $env:OPEN_BAOCODE_OMP_SMOKE = "$base\node_modules\.bin\omp.cmd"
+        flutter test --no-pub test/kernel/omp_cli_test.dart

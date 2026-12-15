@@ -63,6 +63,7 @@ import 'icons/site_icons.dart';
 import 'kernel/claude_code/claude_code_kernel.dart';
 import 'kernel/claude_code/claude_core_setting.dart';
 import 'kernel/codex/codex_locator.dart';
+import 'kernel/omp/omp_locator.dart';
 import 'kernel/claude_code/claude_onboarding.dart';
 import 'kernel/claude_code/claude_path_setting.dart';
 import 'kernel/claude_code/claude_settings_guard.dart';
@@ -625,6 +626,7 @@ void followSettingsFiles(SettingsFiles files) {
   );
   // Settings → Models: the upstreams, kept in settings.json.
   ModelProviders.findCodex = CodexLocator.locate;
+  ModelProviders.findOmp = OmpLocator.locate;
   ModelProviders.current = ModelProviders.settings(files.settings);
   // The upstream that follows magpie: its models got again as it starts,
   // and now and then.

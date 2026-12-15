@@ -7,6 +7,7 @@ enum ModelEngine {
   builtin('Open-BaoCode'),
   claude('Claude Code'),
   codex('Codex'),
+  omp('Oh My Pi'),
   agy('Antigravity');
 
   const ModelEngine(this.label);
@@ -14,6 +15,7 @@ enum ModelEngine {
 
   String get profile => switch (this) {
     codex => 'GPT',
+    omp => 'OMP',
     claude => 'Claude',
     agy => 'Gemini',
     builtin => 'builtin',
@@ -34,6 +36,7 @@ abstract interface class SelectsEngine {
     'GPT',
     'Claude',
     'Gemini',
+    'OMP',
     'builtin',
     'none',
   ];

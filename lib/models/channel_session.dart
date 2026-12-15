@@ -208,13 +208,15 @@ class ChannelSession implements SelectsChannels {
     close();
     _launchedPrivate = restricted;
     _actual = null;
+    final mainOnly = model != null && engineFor?.call(model) == ModelEngine.omp;
     if (model == null ||
-        !enabled ||
+        (!enabled && !mainOnly) ||
         !providers.channels.members.containsKey(model)) {
       return null;
     }
     final launchedEngine = engineFor?.call(model) ?? ModelEngine.auto;
     final scope = ChannelScope(
+      mainOnly: mainOnly,
       compatible: (channel) =>
           providers.compatibleChannel(launchedEngine, channel),
       origin: model,

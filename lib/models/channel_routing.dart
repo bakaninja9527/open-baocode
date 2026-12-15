@@ -340,6 +340,7 @@ class ChannelScope {
     this.roleTemplate,
     this.onSelected,
     this.compatible,
+    this.mainOnly = false,
     this.firstResponseTimeout = const Duration(seconds: 90),
   }) : group = catalog().members[origin]?.group;
 
@@ -350,6 +351,10 @@ class ChannelScope {
   final String? pin;
   final String template;
   final bool localExtensions;
+  final bool mainOnly;
+  // OMP's global discovery is isolated. Its project layer stays with
+  // the conversation, including on channels that replace the global file.
+  String projectInstructions = '';
   final Future<String> Function(ModelChannel)? roleTemplate;
   final void Function(ModelChannel)? onSelected;
 
@@ -403,7 +408,7 @@ class ChannelScope {
       (group != null && catalog().members[ref]?.group == group);
 
   List<ModelChannel> candidates(String ref, {bool responsesOnly = false}) {
-    if (closed) return const [];
+    if (closed || (mainOnly && ref != origin)) return const [];
     final current = catalog();
     final source = current.members[ref];
     final originNow = current.members[origin];
@@ -441,9 +446,13 @@ class ChannelScope {
       ...clean,
       'model': '${channel.model.id}$suffix',
     };
-    if (countFragment || channel.preset || !localExtensions) return body;
+    if (countFragment) return body;
     final key = responses ? 'instructions' : 'system';
-    if (_core != null && channel.group == group && !responses) {
+    if (!channel.preset &&
+        localExtensions &&
+        _core != null &&
+        channel.group == group &&
+        !responses) {
       if (body[key] case [final Map first, ...final rest]
           when first['text'] is String) {
         final original = first['text'] as String;
@@ -456,9 +465,12 @@ class ChannelScope {
         }
       }
     }
-    final template = channel.group == group
-        ? this.template
-        : roleInstructions ?? '';
+    final template = [
+      if (channel.group == group && projectInstructions.isNotEmpty)
+        projectInstructions,
+      if (!channel.preset && localExtensions)
+        (channel.group == group ? this.template : roleInstructions ?? ''),
+    ].where((part) => part.trim().isNotEmpty).join('\n\n');
     if (template.trim().isEmpty) return body;
     final existing = body[key];
     if (existing is List && !responses) {

@@ -144,6 +144,16 @@ class ModelProviders extends ChangeNotifier {
     );
   }
 
+  static const ompPathKey = 'models.ompExecutable';
+  static String? Function(String? configured) findOmp = (_) => null;
+  String? get ompPath => switch (_read(ompPathKey)) {
+    final String value when value.trim().isNotEmpty => value.trim(),
+    _ => null,
+  };
+  String? get ompExecutable => findOmp(ompPath);
+  Future<void> setOmpPath(String path) =>
+      _write(ompPathKey, path.trim().isEmpty ? null : path.trim());
+
   static const enginesKey = 'models.engines';
   static const codexPathKey = 'models.codexExecutable';
   static const autoEngineKey = 'models.autoEngine';

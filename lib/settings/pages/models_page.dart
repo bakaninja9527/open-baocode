@@ -250,6 +250,7 @@ class _ModelsSettingsPageState extends State<ModelsSettingsPage> {
       'Claude' => ModelEngine.claude.label,
       'GPT' => ModelEngine.codex.label,
       'Gemini' => ModelEngine.agy.label,
+      'OMP' => ModelEngine.omp.label,
       _ => key.split(RegExp(r'[/\\]')).last,
     };
     final engine = options.length <= 2
@@ -261,7 +262,11 @@ class _ModelsSettingsPageState extends State<ModelsSettingsPage> {
             entries: () => [
               for (final engine in options)
                 IdeMenuAction(
-                  engine == ModelEngine.auto ? l.engineAuto : engine.label,
+                  engine == ModelEngine.auto
+                      ? l.engineAuto
+                      : engine == ModelEngine.omp
+                      ? l.ompApiOption
+                      : engine.label,
                   checked: plan.choice == engine,
                   onSelected: () => unawaited(_save(plan.key, engine: engine)),
                 ),
@@ -272,7 +277,9 @@ class _ModelsSettingsPageState extends State<ModelsSettingsPage> {
       child: _grid(
         context,
         Tooltip(
-          message: ref,
+          message: plan.engine == ModelEngine.omp
+              ? '$ref\n${_providers.ompExecutable == null ? l.ompMissing : l.ompBilling}'
+              : ref,
           child: Text(
             label,
             style: SettingsText.label,

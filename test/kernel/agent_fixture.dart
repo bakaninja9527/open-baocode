@@ -62,6 +62,17 @@ openAgentFixture({String? executable, String? codex}) async {
   );
   ClaudeEnvironment.use({
     'HOME': home,
+    if (Platform.isWindows) ...{
+      'USERPROFILE': home,
+      for (final name in [
+        'SYSTEMROOT',
+        'WINDIR',
+        'COMSPEC',
+        'PATHEXT',
+        'SystemDrive',
+      ])
+        name: ?Platform.environment[name],
+    },
     'PATH': Platform.environment['PATH'] ?? '/usr/bin:/bin',
     'CLAUDE_CONFIG_DIR': config.path,
     ClaudeEnvironment.dataPathVariable: config.path,

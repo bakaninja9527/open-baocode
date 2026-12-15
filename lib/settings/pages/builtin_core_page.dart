@@ -207,6 +207,13 @@ class _BuiltinCoreSettingsPageState extends State<BuiltinCoreSettingsPage> {
               executable: true,
               onSave: store.setCodexPath,
             ),
+            EngineFileRow(
+              label: 'Oh My Pi',
+              path: store.ompPath ?? '',
+              detected: store.ompExecutable ?? '',
+              executable: true,
+              onSave: store.setOmpPath,
+            ),
             if (widget.claudeStatus case final status?)
               _ClaudePathSetting(
                 status: status,

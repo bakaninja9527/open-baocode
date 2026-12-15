@@ -23,3 +23,16 @@ Google API、转发服务和第三方试点分别计费。Open-BaoCode 不把 AC
 - 同路径连续写入合并为净变化。前一个结束版本与后一个起始版本不同就分段并提示缺口。并发写入或补丁不匹配时显示冲突。记录时间范围内发生的变化不能单独证明作者。
 - Codex 的累计补丁按线程和原生轮次覆盖，空补丁也会替换，单次文件事件优先。ACP 会保留同一工具的多份差异，片段必须能从实际文件唯一定位才能还原，无法还原会提示缺少快照。
 - 对支持执行前回调的内核，小范围检查本轮编辑过或在命令中点名的源文件。命令可能通过脚本、重定向或外部程序写入其他文件。没有可靠起点时不把其他改动并入补丁。只保留可识别的简单测试命令和执行状态，不保存整段输出。
+
+## Oh My Pi
+
+本地桌面会话可选用 [Oh My Pi](https://github.com/can1357/oh-my-pi) 的 [RPC](https://github.com/can1357/oh-my-pi/blob/main/docs/rpc.md)。安装包不附带 OMP。当前验证基线为 `19.6.1`。保留自写内核和现有默认路由。
+
+1. 在「设置 → 内核」检查 `omp` 路径。macOS 支持 PATH、Homebrew 和 Bun 路径。Windows 优先使用 `omp.exe`，npm 的 `omp.cmd` 需要同机的 Bun 和标准 npm 包目录。
+2. 在「设置 → 模型」给已配置 API 的逻辑模型选择 Oh My Pi。单个对话可在提示词面板选择临时内核。改回自动即可恢复模型的默认选择。
+3. 全局规则默认跟随 OMP，使用 `PI_CODING_AGENT_DIR/AGENTS.md` 或 `~/.omp/agent/AGENTS.md`。模型指定文件优先，命中上游预设时跳过全局文件。保留项目根目录的 `AGENTS.md`、`.omp/AGENTS.md` 和 `CLAUDE.md`。
+4. 请求仅可在对应模型的兼容 API 渠道之间接力，按命中渠道计费。严格模式只用受信任渠道。不会导入 OMP 账号，也不会用 ChatGPT、Claude 或 Antigravity 订阅替代 API。即使 Gemini 的 ID 一样，ACP 和 API 仍有不同的计费入口。
+
+每个活跃窗口独占一个 RPC 子进程、临时主目录和本地连接。启动检查实际模型和地址，禁用 OMP 自动重试、扩展发现及自动标题。原生循环保留读写、编辑、搜索与 Shell 工具，按单次权限答复。应用的协作开关控制会话工具。会话结束等待 `prompt_result` 和空闲确认。重启通过公共会话历史提供有限上下文，不复制其他内核的私有状态。OMP 插件、原生账号轮转、SSH 运行、内置异步代理树及内部 VFS 日志尚未接入。
+
+验证时设置 `OPEN_BAOCODE_OMP_SMOKE` 为实际可执行文件的绝对路径，执行 `flutter test test/kernel/omp_cli_test.dart test/kernel/omp_session_test.dart`。测试使用虚拟账户和回环模型服务。
