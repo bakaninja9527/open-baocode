@@ -20,6 +20,7 @@ import '../kernel/claude_code/claude_haiku.dart';
 import '../kernel/claude_code/claude_storage_io.dart';
 import '../kernel/antigravity/agy_transport.dart';
 import '../kernel/codex/native_codex.dart';
+import '../kernel/local_cli_sessions.dart';
 import '../kernel/omp/native_omp.dart';
 import '../kernel/claude_code/dart_core_transport.dart';
 import '../kernel/claude_code/process_transport.dart';
@@ -53,9 +54,12 @@ String remoteClaudeNoModel(String host) =>
 Future<ClaudeCodeTransport> startClaude(ClaudeLaunch launch) async {
   final host = RemoteLocation.hostOf(launch.cwd);
   if (host == null) {
-    if (launch.agy) return startAgy(launch);
-    if (launch.codex != null) return startNativeCodex(launch);
-    if (launch.omp != null) return startNativeOmp(launch);
+    final sessions = LocalCliSessions.desktop;
+    if (launch.agy) return sessions.start(() => startAgy(launch));
+    if (launch.codex != null) {
+      return sessions.start(() => startNativeCodex(launch));
+    }
+    if (launch.omp != null) return sessions.start(() => startNativeOmp(launch));
     if (launch.claudeCli) return startClaudeProcess(launch);
     if (launch.builtinCore && launch.env != null) return startDartCore(launch);
     // On this machine: BaoCode's own core, unless the CLI is picked.

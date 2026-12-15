@@ -12,7 +12,9 @@ import 'package:baocode/kernel/claude_code/claude_code_transport.dart';
 import 'package:baocode/kernel/kernel_event.dart';
 import 'package:baocode/kernel/kernel_types.dart';
 import 'package:baocode/kernel/mock/mock_kernels.dart';
+import 'package:baocode/kernel/local_cli_sessions.dart';
 import 'package:baocode/kernel/omp/native_omp.dart';
+import 'package:baocode/kernel/omp/omp_session.dart';
 import 'package:baocode/kernel/omp/omp_locator.dart';
 import 'package:baocode/kernel/transcript.dart';
 import 'package:baocode/models/channel_routing.dart';
@@ -44,9 +46,13 @@ class _Window {
         workspace: () =>
             KernelWorkspace(folders: const [], instructions: 'PROJECT_$name'),
       ),
-      start: (launch) {
+      start: (launch) async {
         launches.add(launch);
-        return startClaude(launch);
+        final client = await startClaude(launch);
+        if (client is OmpSession && client.server is OmpProcess) {
+          profiles.add((client.server as OmpProcess).runtimeDirectory);
+        }
+        return client;
       },
     );
     kernel.events.listen((event) {
@@ -69,6 +75,7 @@ class _Window {
   final String name;
   late final ClaudeCodeKernel kernel;
   final launches = <ClaudeLaunch>[];
+  final profiles = <Directory>[];
   final transcript = Transcript();
   bool approve = false;
   int approvals = 0;
@@ -188,6 +195,7 @@ void main() {
     );
     expect(env.values, isNot(contains('do-not-pass')));
     expect(env['PI_CODING_AGENT_DIR'], '/mock/a');
+    expect(env['OMP_DAEMON_IDLE_GRACE_MS'], '350');
   });
 
   test(
@@ -242,9 +250,21 @@ void main() {
         if (!hold.isCompleted) hold.complete();
         a.kernel.dispose();
         b.kernel.dispose();
-        await Future.wait([a.kernel.stopped, b.kernel.stopped]);
-        ModelProviders.findOmp = finder;
-        DataDirectory.current = previous;
+        try {
+          await Future.wait([a.kernel.stopped, b.kernel.stopped]);
+          await LocalCliSessions.desktop.flush();
+          // A late detached worker must not recreate an already deleted profile.
+          await Future<void>.delayed(const Duration(milliseconds: 800));
+          final all = [...a.profiles, ...b.profiles];
+          expect(
+            all.map((d) => d.path).toSet(),
+            hasLength(a.launches.length + b.launches.length),
+          );
+          expect(all.where((d) => d.existsSync()).length, 0);
+        } finally {
+          ModelProviders.findOmp = finder;
+          DataDirectory.current = previous;
+        }
       });
       final writes = <String>{};
       server.listen((req) async {
@@ -322,7 +342,13 @@ void main() {
       a.kernel.restart();
       await a.send('TASK_LEFT_AGAIN');
       expect(b.launches, hasLength(1));
+      expect(b.profiles.single.existsSync(), isTrue);
       expect(a.launches, hasLength(greaterThan(1)));
+      await LocalCliSessions.desktop.stopAll();
+      expect(
+        [...a.profiles, ...b.profiles].any((d) => d.existsSync()),
+        isFalse,
+      );
       for (final entry in fixtures.entries) {
         expect(entry.key.readAsStringSync(), entry.value);
       }

@@ -10,6 +10,7 @@ import '../acp/agy_models.dart';
 import '../acp/agy_quota.dart';
 import '../acp/agy_release.dart';
 import '../acp/agy_runtime.dart';
+import '../acp/agy_spare.dart';
 import '../acp/swarm_watcher.dart';
 import '../claude/claude_environment.dart';
 import '../claude/claude_settings_file.dart';
@@ -93,12 +94,9 @@ class ServerAgyRuntime implements AgyRuntime, AgyCredentialSync {
   final AgyRelease? _releaseOverride;
 
   final Set<Process> _live = {};
-  AcpProcessTransport? _spare;
-  Timer? _spareEnds;
-  bool _warming = false;
+  final _spare = AgySpare<AcpProcessTransport>();
   final _updates = AgyAccountUpdates();
 
-  static const _spareFor = Duration(minutes: 10);
   static const _wait = Duration(seconds: 60);
 
   String get home => managed.home;
@@ -289,7 +287,7 @@ class ServerAgyRuntime implements AgyRuntime, AgyCredentialSync {
     }
     final env = await runEnvironment();
     await syncCredentials(env);
-    if (_takeSpare() case final spare?) {
+    if (_spare.take(home) case final spare?) {
       warm();
       return spare;
     }
@@ -325,54 +323,13 @@ class ServerAgyRuntime implements AgyRuntime, AgyCredentialSync {
     }
   }
 
-  AcpProcessTransport? _takeSpare() {
-    _spareEnds?.cancel();
-    _spareEnds = null;
-    final spare = _spare;
-    _spare = null;
-    return spare == null || spare.ended ? null : spare;
-  }
-
-  void _keepSpare(AcpProcessTransport transport) {
-    if (_spare case final kept? when !kept.ended) {
-      transport.close();
-      return;
-    }
-    _spare = transport;
-    _spareEnds?.cancel();
-    _spareEnds = Timer(_spareFor, dropSpare);
-  }
-
-  /// Drops any pre-warmed spare `antigravity acp` process (e.g. after sign-in,
-  /// sign-out, or upgrade).
-  void dropSpare() => _takeSpare()?.close();
+  /// Invalidate a pending warmup as well as the already idle process.
+  void dropSpare() => _spare.drop();
 
   @override
-  void warm() => unawaited(_warm());
-
-  Future<void> _warm() async {
-    if (_warming || (_spare?.ended == false)) return;
-    _warming = true;
-    try {
-      if (await version() == null) return;
-      await Directory(home).create(recursive: true);
-      final transport = await _launch(home);
-      final connection = _query(transport);
-      try {
-        await connection.request('initialize', agyHello).timeout(_wait);
-        await connection.request('session/list', {}).timeout(_wait);
-      } on Object {
-        connection.close();
-        return;
-      }
-      connection.detach();
-      _keepSpare(transport);
-    } on Object {
-      // Next start will launch its own process.
-    } finally {
-      _warming = false;
-    }
-  }
+  void warm() => unawaited(
+    _spare.warm(home, version: version, launch: _launch, timeout: _wait),
+  );
 
   static AcpConnection _query(AcpTransport transport) => AcpConnection(
     transport,
@@ -556,11 +513,7 @@ class ServerAgyRuntime implements AgyRuntime, AgyCredentialSync {
 
   @override
   Future<void> stopAll() async {
-    _spareEnds?.cancel();
-    _spareEnds = null;
-    final spare = _spare;
-    _spare = null;
-    spare?.close();
+    dropSpare();
     for (final process in [..._live]) {
       if (Platform.isWindows) {
         killProcessTree(process.pid);

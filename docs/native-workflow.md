@@ -11,7 +11,7 @@
 
 旧版 Antigravity 渠道仅供查看。设置 → 渠道，打开旧条目，选择 Antigravity ACP。在原生 CLI 中登录，刷新后按可用模型重新选择。原来的会话记录和渠道设置保留。旧订阅不能再用于模型发现、图片、后台请求、角色映射或渠道接力。引用旧渠道的角色和默认图片模型需要手动重选。回退应用版本可能重新启用旧协议。
 
-ACP 使用官方 `agy` 可执行文件。可用模型、登录和用量以 CLI 的实际返回为准，客户端不按套餐名称拦截 Pro 或 Ultra。外部终端换号后请刷新模型列表。无法识别的账户或余额保持未知。客户端只缓存展示信息，不读取或迁移 CLI 的登录凭据。应用中切换账户会丢弃预热进程和旧查询的过期结果。
+ACP 使用官方 `agy` 可执行文件。可用模型、登录和用量以 CLI 的实际返回为准，客户端不按套餐名称拦截 Pro 或 Ultra。外部终端换号后请刷新模型列表。无法识别的账户或余额保持未知。客户端只缓存展示信息，不读取或迁移 CLI 的登录凭据。应用中切换账户会丢弃预热进程和旧查询的过期结果。桌面与 SSH 端还会撤销尚未完成的预热，防止旧进程在换号之后重新进入待用状态。
 
 Google API、转发服务和第三方试点分别计费。Open-BaoCode 不把 ACP 作为通用推理接口，也不把 Google 或 Claude 的订阅登录交给其他内核。第三方试点的应用、账户资格、共享月度额度和截止日期见 [Google AI Connect](https://ai.dev/connect)。另见 [Antigravity FAQ](https://antigravity.google/docs/faq/)、[套餐](https://antigravity.google/docs/plans/) 和 [ACP](https://antigravity.google/docs/ide/extensions/acp/)。
 
@@ -33,7 +33,7 @@ Google API、转发服务和第三方试点分别计费。Open-BaoCode 不把 AC
 3. 全局规则默认跟随 OMP，使用 `PI_CODING_AGENT_DIR/AGENTS.md` 或 `~/.omp/agent/AGENTS.md`。模型指定文件优先，命中上游预设时跳过全局文件。保留项目根目录的 `AGENTS.md`、`.omp/AGENTS.md` 和 `CLAUDE.md`。
 4. 请求仅可在对应模型的兼容 API 渠道之间接力，按命中渠道计费。严格模式只用受信任渠道。不会导入 OMP 账号，也不会用 ChatGPT、Claude 或 Antigravity 订阅替代 API。即使 Gemini 的 ID 一样，ACP 和 API 仍有不同的计费入口。
 
-每个活跃窗口独占一个 RPC 子进程、临时主目录和本地连接。启动检查实际模型和地址，禁用 OMP 自动重试、扩展发现及自动标题。原生循环保留读写、编辑、搜索与 Shell 工具，按单次权限答复。应用的协作开关控制会话工具。会话结束等待 `prompt_result` 和空闲确认。重启通过公共会话历史提供有限上下文，不复制其他内核的私有状态。OMP 插件、原生账号轮转、SSH 运行、内置异步代理树及内部 VFS 日志尚未接入。
+每个活跃窗口独占一个 RPC 子进程、临时主目录和本地连接。结束时立即撤销连接。给独立启动的 OMP 后台进程留出关闭时间后再清理该窗口的目录，其他会话可照常启动。确认退出应用时会等待这些进程和待清理目录，超时则结束等待。启动检查实际模型和地址，禁用 OMP 自动重试、扩展发现及自动标题。原生循环保留读写、编辑、搜索与 Shell 工具，按单次权限答复。应用的协作开关控制会话工具。会话结束等待 `prompt_result` 和空闲确认。重启通过公共会话历史提供有限上下文，不复制其他内核的私有状态。OMP 插件、原生账号轮转、SSH 运行、内置异步代理树及内部 VFS 日志尚未接入。
 
 验证时设置 `OPEN_BAOCODE_OMP_SMOKE` 为实际可执行文件的绝对路径，执行 `flutter test test/kernel/omp_cli_test.dart test/kernel/omp_session_test.dart`。测试使用虚拟账户和回环模型服务。
 

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:bao_agent/bao_agent.dart' show newUuid;
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:path/path.dart' as p;
 
 import '../../chat/review/review_store.dart' show journalLocalPath;
@@ -14,6 +15,7 @@ import '../../platform/data_dir.dart';
 import '../claude_code/claude_code_transport.dart';
 import '../claude_code/claude_environment.dart';
 import '../conversation_store.dart';
+import '../local_cli_sessions.dart';
 import 'omp_session.dart';
 
 final _registry = ChildProcessRegistry(
@@ -109,6 +111,8 @@ class OmpProcess implements OmpWire {
 
   final Process _process;
   final Directory _home;
+  @visibleForTesting
+  Directory get runtimeDirectory => _home;
   final ChildProcessRegistry? _registry;
   final _out = StreamController<Map<String, Object?>>();
   bool _closed = false;
@@ -265,6 +269,8 @@ class OmpProcess implements OmpWire {
       'no_proxy': 'localhost,127.0.0.1',
       'DO_NOT_TRACK': '1',
       'OMP_SKIP_VERSION_CHECK': '1',
+      // This RPC client is the sole owner of its private OMP runtime.
+      'OMP_DAEMON_IDLE_GRACE_MS': '350',
       'BUN_CONFIG_NO_LOAD_ENV': '1',
     };
   }
@@ -296,6 +302,16 @@ class OmpProcess implements OmpWire {
     throw const ClaudeUnavailable(
       'Select omp.exe, or install Bun for the npm OMP package.',
     );
+  }
+
+  // OMP's optional helper is detached by the CLI. On a short turn it may
+  // still be starting after the RPC process has left. Deleting its home
+  // immediately makes it recreate logs, Bun cache and a worker database.
+  // Leave room for cold startup and the configured idle grace. This never
+  // blocks the conversation or targets a user's independent OMP process.
+  static Future<void> _retire(Directory home) async {
+    await Future<void>.delayed(const Duration(seconds: 2));
+    await _remove(home);
   }
 
   static Future<void> _remove(Directory home) async {
@@ -355,7 +371,7 @@ class OmpProcess implements OmpWire {
   Future<void> _ended() async {
     close();
     await _process.exitCode;
-    await _remove(_home);
+    LocalCliSessions.desktop.retire(_retire(_home));
     await _registry?.remove(_process.pid);
     await _out.close();
   }

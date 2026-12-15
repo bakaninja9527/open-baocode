@@ -6,6 +6,7 @@ import 'package:bao_remote/acp.dart'
         AcpProcessTransport,
         AgyAccountUpdates,
         AgyRelease,
+        AgySpare,
         ManagedAgy,
         adoptLegacyAgyRoot,
         runAgyModels,
@@ -161,7 +162,7 @@ class LocalAgyRuntime implements AgyRuntime, AgyCredentialSync {
       throw AgyUnavailable('The folder $cwd is gone');
     }
     await syncCredentials();
-    if (_takeSpare() case final spare?) {
+    if (_spare.take(home) case final spare?) {
       warm();
       return spare;
     }
@@ -197,61 +198,17 @@ class LocalAgyRuntime implements AgyRuntime, AgyCredentialSync {
   /// on at once: its backend boots on the first session asked of it,
   /// asking Google for the account and its models (seconds). Made as one
   /// is started, and on [warm].
-  static AgyProcessTransport? _spare;
-  static Timer? _spareEnds;
-  static bool _warming = false;
-  static const _spareFor = Duration(minutes: 10);
+  static final _spare = AgySpare<AgyProcessTransport>();
   static const _wait = Duration(seconds: 60);
 
-  static AgyProcessTransport? _takeSpare() {
-    _spareEnds?.cancel();
-    final spare = _spare;
-    _spare = null;
-    return spare == null || spare.ended ? null : spare;
-  }
-
-  static void _keepSpare(AgyProcessTransport transport) {
-    if (_spare case final kept? when !kept.ended) {
-      transport.close();
-      return;
-    }
-    _spare = transport;
-    _spareEnds?.cancel();
-    _spareEnds = Timer(_spareFor, dropSpare);
-  }
-
-  /// Ends the spare: one booted before a sign-in has the account before.
-  static void dropSpare() => _takeSpare()?.close();
+  /// Invalidate a pending warmup as well as the already idle process.
+  static void dropSpare() => _spare.drop();
 
   @override
-  void warm() => unawaited(_warm());
+  void warm() => unawaited(
+    _spare.warm(home, version: version, launch: _launch, timeout: _wait),
+  );
 
-  Future<void> _warm() async {
-    if (_warming || (_spare?.ended == false)) return;
-    _warming = true;
-    try {
-      if (await version() == null) return;
-      await Directory(home).create(recursive: true);
-      final transport = await _launch(home);
-      final connection = _query(transport);
-      try {
-        await connection.request('initialize', agyHello).timeout(_wait);
-        // Its backend boots on the first session asked of it.
-        await connection.request('session/list', {}).timeout(_wait);
-      } on Object {
-        connection.close();
-        return;
-      }
-      connection.detach();
-      _keepSpare(transport);
-    } on Object {
-      // None then: the next starts its own.
-    } finally {
-      _warming = false;
-    }
-  }
-
-  /// A connection that answers nothing agy asks.
   static AcpConnection _query(AcpTransport transport) => AcpConnection(
     transport,
     onRequest: (method, _) async =>
@@ -507,8 +464,7 @@ class LocalAgyRuntime implements AgyRuntime, AgyCredentialSync {
 
   @override
   Future<void> stopAll() async {
-    _spareEnds?.cancel();
-    _spare = null;
+    dropSpare();
     for (final process in [..._live]) {
       process.kill();
     }

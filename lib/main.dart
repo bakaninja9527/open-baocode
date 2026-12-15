@@ -67,6 +67,8 @@ import 'kernel/omp/omp_locator.dart';
 import 'kernel/claude_code/claude_onboarding.dart';
 import 'kernel/claude_code/claude_path_setting.dart';
 import 'kernel/claude_code/claude_settings_guard.dart';
+import 'kernel/antigravity/agy_runtime.dart' show AgyRuntime;
+import 'kernel/local_cli_sessions.dart';
 import 'kernel/claude_code/forked_runs.dart';
 import 'kernel/claude_code/process_transport.dart';
 import 'kernel/claude_code/turn_stats_stub.dart'
@@ -911,6 +913,8 @@ class _BaoCodeAppState extends State<BaoCodeApp>
       await _workspace.keepQueued();
       await Future.wait([
         stopClaudeProcesses(),
+        LocalCliSessions.desktop.stopAll(),
+        AgyRuntime.local.stopAll(),
         RemoteClaudeTransport.stopAll(),
         stopModelProxy(),
         stopLspProcesses(),
