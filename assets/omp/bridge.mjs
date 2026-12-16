@@ -47,20 +47,20 @@ process.env.PI_NOTIFICATIONS = "off";
 if (restricted || !config.terminal) process.env.PI_NO_PTY = "1";
 const dir = process.env.PI_CODING_AGENT_DIR;
 const sdk = file => import(pathToFileURL(path.join(root, "src", file + ".ts")).href);
-const ai = name => import(pathToFileURL(Bun.resolveSync("@oh-my-pi/pi-ai/" + name, root)).href);
+const ai = name => import(pathToFileURL(Bun.resolveSync("@oh-my-pi/pi-ai" + (name ? "/" + name : ""), root)).href);
 const [
   { createAgentSession, Settings }, { AuthStorage }, { ModelRegistry },
   { SessionManager }, { runRpcMode }, { EventBus }, { loadBundledAgents },
-  { streamAnthropic }, { streamOpenAICompletions }, { streamOpenAIResponses }, { streamGoogle },
+  { createAssistantMessageEventStream }, { streamAnthropic }, { streamOpenAICompletions }, { streamOpenAIResponses }, { streamGoogle },
 ] = await Promise.all([
   sdk("sdk"), sdk("session/auth-storage"), sdk("config/model-registry"),
   sdk("session/session-manager"), sdk("modes/rpc/rpc-mode"), sdk("utils/event-bus"),
-  sdk("task/agents"), ai("providers/anthropic"), ai("providers/openai-completions"),
+  sdk("task/agents"), ai(), ai("providers/anthropic"), ai("providers/openai-completions"),
   ai("providers/openai-responses"), ai("providers/google"),
 ]);
 
 const route = virtualProvider(config, new Map([
-  ["anthropic-messages", { stream: streamAnthropic, path: "/v1/messages", local: "messages" }],
+  ["anthropic-messages", { stream: streamAnthropic, createStream: createAssistantMessageEventStream, path: "/v1/messages", local: "messages" }],
   ["openai-completions", { stream: streamOpenAICompletions, path: "/chat/completions", local: "chat" }],
   ["openai-responses", { stream: streamOpenAIResponses, path: "/responses", local: "responses" }],
   ["google-generative-ai", { stream: streamGoogle, local: "generate" }],

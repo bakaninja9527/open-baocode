@@ -1,5 +1,6 @@
 // One Bun process per conversation. Only the desktop proxy knows the real
 // providers. The registry stores a placeholder, never a real or local key.
+import { createHash } from "node:crypto";
 import { AsyncLocalStorage } from "node:async_hooks";
 
 const invocation = new AsyncLocalStorage();
@@ -78,7 +79,9 @@ export function virtualProvider(config, protocols) {
     local.pathname = endpoint.pathname + "/v1/" + adapter.local;
     // Register the native API on the actual role model. Its own encoder
     // and parser own the full request/response including opaque items.
-    return adapter.stream(model, context, {
+    const owner = adapter.createStream && hash([id, options.sessionId]);
+    const native = owner ? restoreOpaque(context, owner) : context;
+    const result = adapter.stream(model, native, {
       ...options,
       apiKey: "open-bao-local",
       maxHttpAttempts: 1,
@@ -142,6 +145,7 @@ export function virtualProvider(config, protocols) {
           signal: init.signal, redirect: "error", timeout: false });
       },
     });
+    return owner ? retainOpaque(result, adapter.createStream, owner) : result;
   }
 
   function selector(role) {
@@ -175,4 +179,63 @@ export function virtualProvider(config, protocols) {
       rules: { "classifier-cot-extraction": true },
     },
   };
+}
+
+// OMP 19.6's leaked-tag projector recreates blocks from text, thinking
+// and tool deltas. Encrypted Messages blocks have no deltas. Preserve
+// their exact position on the *same* native message, never as model text,
+// a tool, or a session-global cache. No extra HTTP request or SSE parser.
+function retainOpaque(inner, createStream, owner) {
+  const output = createStream();
+  (async () => {
+    for await (const event of inner) {
+      if (event.type === "done") {
+        const message = event.message;
+        const slots = [];
+        for (const [i, block] of message.content.entries()) {
+          if (block.type === "redactedThinking" && block.data) {
+            slots.push({ i, block: { type: block.type, data: block.data } });
+          }
+        }
+        if (slots.length) {
+          const openBaoOpaque = { owner, slots, shape: shape(message.content) };
+          output.push({ ...event, message: { ...message, openBaoOpaque } });
+          continue;
+        }
+      }
+      output.push(event);
+    }
+    if (!output.done) output.end(await inner.result());
+  })().catch(error => output.fail(error));
+  return output;
+}
+
+function hash(value) {
+  return createHash("sha256").update(JSON.stringify(value)).digest("hex");
+}
+
+function shape(content) {
+  return hash(content.map(block => [block.type, block.id, block.thinkingSignature, block.data]));
+}
+
+function restoreOpaque(context, owner) {
+  const messages = context.messages.map(message => {
+    if (message.role !== "assistant" || !message.openBaoOpaque) return message;
+    const { openBaoOpaque, ...native } = message;
+    const { slots, shape: expected } = openBaoOpaque;
+    if (openBaoOpaque.owner !== owner) throw new Error("This continuation belongs to another agent.");
+    // Leave the SDK's own complete projection intact when it supports this.
+    if (shape(native.content) === expected) return native;
+    const content = [...native.content];
+    for (const { i, block } of slots) {
+      if (block.type !== "redactedThinking" || typeof block.data !== "string" ||
+          !Number.isInteger(i) || i < 0 || i > content.length) {
+        throw new Error("Invalid encrypted response block.");
+      }
+      content.splice(i, 0, { type: "redactedThinking", data: block.data });
+    }
+    if (shape(content) !== expected) throw new Error("The signed turn changed. Cannot replay it safely.");
+    return { ...native, content };
+  });
+  return { ...context, messages };
 }

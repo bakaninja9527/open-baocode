@@ -6,12 +6,14 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:baocode/kernel/local_cli_sessions.dart';
+import 'package:baocode/models/channel_routing.dart';
 import 'package:baocode/models/engine_route.dart';
 import 'package:baocode/models/model_provider.dart';
 import 'package:baocode/models/model_providers.dart';
 import 'package:baocode/models/omp_policy.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../kernel_test.dart' show shown;
 import 'agent_fixture.dart';
 import 'omp_fixture.dart';
 
@@ -456,6 +458,16 @@ void main() {
       expect(b.histories.last.resumed, isTrue);
       await a.send('RETRY_PROTECTED', success: false);
       expect(failed, isTrue);
+      expect(
+        shown(a.transcript).join(' '),
+        contains('different channel or account'),
+      );
+      await ModelProviders.current.setKey('right', 'changed-fixture');
+      await b.send('AFTER_ACCOUNT_CHANGE', success: false);
+      expect(
+        shown(b.transcript).join(' '),
+        contains('different channel or account'),
+      );
       expect(hits.where((p) => p == 'first'), hasLength(4));
       expect(hits.where((p) => p == 'right'), hasLength(3));
       expect(hits.toSet(), {'first', 'right'});
@@ -531,6 +543,7 @@ void main() {
       });
       await a.send('CLI_DEFAULT');
       expect(a.kernel.effectiveEngine, ModelEngine.claude);
+      a.kernel.restart();
       await a.send('CLI_NEXT');
       expect(requests, hasLength(3));
       for (final entry in requests.skip(1)) {
@@ -718,4 +731,220 @@ void main() {
     skip: skip,
     timeout: const Timeout(Duration(minutes: 2)),
   );
+
+  test(
+    'signed and redacted Anthropic blocks stay intact and cannot follow a manual account change',
+    () async {
+      const signature = 'EgxTeW50aGV0aWNTaWc=';
+      const redacted = 'cmVkYWN0ZWQtZml4dHVyZQ==';
+      const value = 'SIMULATED_SIGNED_BLOCK';
+      final setup = await openOmpWindows(
+        exe,
+        const OmpProfile(),
+        leftModel: ompOtherModel,
+        rightModel: ompFixtureModel,
+      );
+      final a = setup.a;
+      a.approve = true;
+      final input = File('${setup.cwd.path}/source.txt')
+        ..writeAsStringSync('ONLY_FOR_SIGNED');
+      var calls = 0;
+      setup.server.listen((req) async {
+        final raw = await utf8.decodeStream(req);
+        final body = jsonDecode(raw) as Map;
+        final out = req.response;
+        try {
+          expect(req.uri.path, '/first/v1/messages');
+          expect(req.headers.value('x-api-key'), 'fixture-first');
+          expect(req.headers.value('anthropic-version'), isNotEmpty);
+          if (calls++ == 0) {
+            _start(out);
+            void send(String type, Map<String, Object?> data) {
+              out.write('event: $type\n');
+              _event(out, {'type': type, ...data});
+            }
+
+            send('message_start', {
+              'message': {
+                'type': 'message',
+                'id': 'msg_closed',
+                'role': 'assistant',
+                'model': ompOtherModel,
+                'content': [],
+                'usage': {'input_tokens': 30, 'output_tokens': 0},
+              },
+            });
+            void start(int index, Map<String, Object?> block) => send(
+              'content_block_start',
+              {'index': index, 'content_block': block},
+            );
+            void delta(int index, Map<String, Object?> update) =>
+                send('content_block_delta', {'index': index, 'delta': update});
+            void end(int index) => send('content_block_stop', {'index': index});
+            start(0, {'type': 'thinking', 'thinking': ''});
+            delta(0, {'type': 'thinking_delta', 'thinking': value});
+            delta(0, {'type': 'signature_delta', 'signature': signature});
+            end(0);
+            start(1, {'type': 'redacted_thinking', 'data': redacted});
+            end(1);
+            start(2, {
+              'type': 'tool_use',
+              'name': 'read',
+              'id': 'toolu_key',
+              'input': {},
+            });
+            delta(2, {
+              'type': 'input_json_delta',
+              'partial_json': '{"path":"source.txt"}',
+            });
+            end(2);
+            send('message_delta', {
+              'delta': {'stop_reason': 'tool_use', 'stop_sequence': null},
+              'usage': {'output_tokens': 12},
+            });
+            send('message_stop', {});
+            return await out.close();
+          }
+          final messages = body['messages'] as List;
+          final previous =
+              messages.firstWhere((m) => m['role'] == 'assistant') as Map;
+          final blocks = (previous['content'] as List)
+              .whereType<Map>()
+              .toList();
+          expect(blocks.map((b) => b['type']), [
+            'thinking',
+            'redacted_thinking',
+            'tool_use',
+          ]);
+          expect(blocks.first['signature'], signature);
+          expect(blocks.first['thinking'], value);
+          expect(blocks[1]['data'], redacted);
+          expect(blocks.last['id'], 'toolu_key');
+          expect(raw.contains('ONLY_FOR_SIGNED'), isTrue);
+          expect(raw, isNot(contains('openBaoOpaque')));
+          expect(redacted.allMatches(raw), hasLength(1));
+          return await answerMessages(
+            out,
+            ompOtherModel,
+            calls == 2 ? 'OK_SIGNED' : 'OK_AFTER_SIGNED',
+          );
+        } catch (_) {
+          await out.close();
+          rethrow;
+        }
+      });
+      await a.send('SIGNED');
+      expect(calls, 2);
+      a.kernel.restart();
+      await a.send('AFTER_SIGNED');
+      expect(a.histories.last.resumed, isTrue);
+      expect(calls, 3);
+      expect(shown(a.transcript).join(' '), isNot(contains(redacted)));
+      a.kernel.channels.setChannel('@preset/$ompOtherModel');
+      await a.send('NEW_ACCOUNT', success: false);
+      expect(calls, 3);
+      expect(
+        shown(a.transcript).join(' '),
+        contains('different channel or account'),
+      );
+      expect(input.readAsStringSync(), 'ONLY_FOR_SIGNED');
+    },
+    skip: skip,
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+
+  for (final revoke in [true, false]) {
+    test(
+      'DeepSeek revalidates every issuer after a trusted retry and ${revoke ? 'trust removal' : 'account replacement'} while a peer is active',
+      () async {
+        final (:a, :b, :server, :cwd, :fixtures) = await openOmpWindows(
+          exe,
+          const OmpProfile(),
+          protocols: _chat,
+        );
+        final store = ModelProviders.current;
+        a.approve = true;
+        final file = File('${cwd.path}/source.txt')
+          ..writeAsStringSync('TRUSTED_TOOL_OUTPUT');
+        final peerReady = Completer<void>(), release = Completer<void>();
+        final calls = <String>[];
+        var peerCalls = 0;
+        server.listen((req) async {
+          final raw = await utf8.decodeStream(req);
+          final provider = req.uri.pathSegments.first;
+          final out = req.response;
+          if (provider == 'right') {
+            expect(raw, isNot(contains('FIRST_CONTINUATION')));
+            expect(raw, isNot(contains('TRUSTED_TOOL_OUTPUT')));
+            expect(raw, contains('PROJECT_RIGHT'));
+            if (++peerCalls == 1) {
+              peerReady.complete();
+              await release.future;
+            }
+            return answerMessages(
+              out,
+              ompOtherModel,
+              peerCalls == 1 ? 'OK_PEER' : 'OK_PEER_AGAIN',
+            );
+          }
+          calls.add(provider);
+          if (calls.length > 3 || provider == 'public') return _limit(out, 403);
+          expect(raw, isNot(contains('PROJECT_RIGHT')));
+          if (calls.length == 1) {
+            return _chatReply(
+              out,
+              ompFixtureModel,
+              '',
+              thought: 'FIRST_CONTINUATION',
+              tool: 'read',
+              args: {'path': 'source.txt'},
+            );
+          }
+          expect(raw, contains('FIRST_CONTINUATION'));
+          expect(raw, contains('TRUSTED_TOOL_OUTPUT'));
+          if (calls.length == 2) return _limit(out);
+          return _chatReply(
+            out,
+            ompFixtureModel,
+            'OK_AUTH_ONE',
+            thought: 'SECOND_CONTINUATION',
+          );
+        });
+        final pending = b.send('PEER', timeout: const Duration(seconds: 95));
+        try {
+          await peerReady.future.timeout(const Duration(seconds: 35));
+          await a.send('AUTH_ONE');
+          expect(calls, ['first', 'first', 'preset']);
+          a.kernel.restart();
+          if (revoke) {
+            await store.setChannelRule(
+              'provider:first',
+              const ChannelRule(priority: 50),
+            );
+          } else {
+            await store.setKey('first', 'fixture-rotated');
+          }
+          await a.send('AUTH_CHECK', success: false);
+          expect(calls, ['first', 'first', 'preset']);
+          expect(
+            shown(a.transcript).join(' '),
+            contains('different channel or account'),
+          );
+          expect(a.prompted, hasLength(1));
+          expect(file.readAsStringSync(), 'TRUSTED_TOOL_OUTPUT');
+        } finally {
+          release.complete();
+          await pending;
+        }
+        await b.send('PEER_AGAIN');
+        expect(peerCalls, 2);
+        expect(b.sessions, hasLength(1));
+        for (final fixture in fixtures.entries) {
+          expect(fixture.key.readAsStringSync(), fixture.value);
+        }
+      },
+      skip: skip,
+      timeout: const Timeout(Duration(minutes: 3)),
+    );
+  }
 }

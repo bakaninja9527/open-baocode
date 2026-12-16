@@ -105,9 +105,10 @@ extension OmpNative on ModelProxy {
     if (url == null || protocol != provider.protocol) {
       throw const _ChannelFailure(400, 'Invalid native model endpoint.');
     }
+    replay.track(channel);
     final key = await _key(provider.id);
     final receipt = replay.receipt(channel, key);
-    if (!replay.authorized(channel, receipt)) {
+    if (!await replay.authorized(channel, receipt, _key)) {
       throw const _ChannelFailure(409, _ReplayGuard.blocked);
     }
     if (protocol == ProviderProtocol.openaiResponses) {
@@ -191,6 +192,7 @@ extension OmpNative on ModelProxy {
           }
           response.writeln(line);
         }
+        replay.complete(receipt);
       }
       await response.close();
     } on Object catch (error) {
@@ -358,7 +360,24 @@ final class _ReplayGuard implements _Continuation {
     required bool compacting,
   }) : slot = _digest([grant.role.name, actor]),
        kind = _protectedInput(grant.protocol, body),
-       summary = compacting;
+       summary = compacting {
+    if (_isDeepChat && kind == _Protection.text) {
+      // Multiple trusted providers can have contributed different turns.
+      // An unrecognized block must never borrow the latest turn's issuer.
+      for (final message in _maps(body['messages'])) {
+        if (message['role'] != 'assistant' || !_chatState(message)) continue;
+        final value = _plainChatState(message);
+        final stamps = value == null ? null : grant.origins[_block(value)];
+        if (stamps == null || stamps.isEmpty) {
+          _missing = true;
+        } else {
+          _required.addAll(stamps);
+        }
+      }
+    } else if (bound && saved != null) {
+      _required.add(saved!);
+    }
+  }
 
   final OmpGrant grant;
   final String slot;
@@ -369,7 +388,18 @@ final class _ReplayGuard implements _Continuation {
   static String _digest(List<Object?> data) =>
       sha256.convert(utf8.encode(jsonEncode(data))).toString();
 
-  String? get saved => grant.origins[slot];
+  String? get saved => grant.origins[slot]?.firstOrNull;
+  final _required = <String>{};
+  final _versions = <String, int>{};
+  bool _missing = false;
+  bool get _isDeepChat =>
+      grant.deepSeek && grant.protocol == ProviderProtocol.openaiChat;
+  String _block(String text) => _digest([grant.nativeSession, slot, text]);
+  void track(ModelChannel channel) {
+    final id = channel.provider.id;
+    _versions.putIfAbsent(id, () => grant.scope.reasoning.version(id));
+  }
+
   @override
   bool get bound => kind != _Protection.none || (summary && saved != null);
 
@@ -379,6 +409,7 @@ final class _ReplayGuard implements _Continuation {
     c.ref,
     c.protocol.id,
     c.provider.launchFingerprint,
+    if (_isDeepChat) c.trusted,
   ]);
 
   String receipt(ModelChannel c, String? key) {
@@ -390,36 +421,102 @@ final class _ReplayGuard implements _Continuation {
     return '$source$account';
   }
 
-  bool _portable(ModelChannel channel) {
-    final stamp = saved;
-    if (kind != _Protection.text ||
-        summary ||
-        !grant.deepSeek ||
-        grant.protocol != ProviderProtocol.openaiChat ||
-        !channel.trusted ||
-        stamp == null ||
-        !OmpGrant.isDeepSeek(channel)) {
-      return false;
+  // The destination must be authorized by this role. Issuers from earlier
+  // turns may be outside a new manual pin, but must still be present and
+  // trusted. A pin does not authorize sending anything to those issuers.
+  Map<String, ModelChannel>? _issuers(ModelChannel channel) {
+    if (_missing || (bound && _required.isEmpty)) return null;
+    final own = _source(channel);
+    final result = <String, ModelChannel>{};
+    final portable =
+        kind == _Protection.text &&
+        !summary &&
+        _isDeepChat &&
+        channel.trusted &&
+        OmpGrant.isDeepSeek(channel);
+    for (final stamp in _required) {
+      if (stamp.startsWith(own)) {
+        result[stamp] = channel;
+        continue;
+      }
+      if (!portable) return null;
+      final previous = grant.scope
+          .catalog()
+          .inGroup(channel.group, restricted: true)
+          .where(
+            (c) =>
+                c.protocol == grant.protocol &&
+                OmpGrant.isDeepSeek(c) &&
+                c.provider.id != channel.provider.id &&
+                stamp.startsWith(_source(c)),
+          )
+          .firstOrNull;
+      if (previous == null) return null;
+      result[stamp] = previous;
     }
-    return grant.scope
-        .candidates(grant.scope.origin)
-        .any(
-          (previous) =>
-              previous.trusted &&
-              OmpGrant.isDeepSeek(previous) &&
-              previous.provider.id != channel.provider.id &&
-              stamp.startsWith(_source(previous)),
-        );
+    return result;
   }
 
   @override
   bool matches(ModelChannel channel) =>
-      !bound ||
-      saved?.startsWith(_source(channel)) == true ||
-      _portable(channel);
+      _versions.entries.every(
+        (e) => grant.scope.reasoning.version(e.key) == e.value,
+      ) &&
+      (!bound || _issuers(channel) != null);
 
-  bool authorized(ModelChannel channel, String candidate) =>
-      !bound || saved == candidate || _portable(channel);
+  Future<bool> authorized(
+    ModelChannel channel,
+    String candidate,
+    Future<String?> Function(String) key,
+  ) async {
+    final sources = _issuers(channel);
+    if (sources == null) return false;
+    for (final entry in sources.entries) {
+      final issuer = entry.value;
+      track(issuer);
+      final actual = issuer.ref == channel.ref
+          ? candidate
+          : receipt(issuer, await key(issuer.provider.id));
+      if (actual != entry.key) return false;
+    }
+    return matches(channel);
+  }
+
+  final _text = StringBuffer();
+  bool _tooLong = false;
+  static String? _plainChatState(Map m) {
+    for (final key in ['reasoning_content', 'reasoning', 'reasoning_text']) {
+      final text = m[key];
+      if (text is String && text.isNotEmpty) return text;
+    }
+    return null;
+  }
+
+  void _save(String key, List<String> values) {
+    final cache = grant.origins;
+    cache.remove(key);
+    if (cache.length >= 512) cache.remove(cache.keys.first);
+    cache[key] = values;
+  }
+
+  void complete(String candidate) {
+    if (!_isDeepChat ||
+        _tooLong ||
+        _text.isEmpty ||
+        summary ||
+        grant.scope.closed) {
+      return;
+    }
+    final key = _block(_text.toString());
+    final previous = grant.origins[key];
+    if (previous == null) {
+      _save(key, [candidate]);
+    } else if (previous.isNotEmpty && !previous.contains(candidate)) {
+      // Identical output can occur on more than one route. Retain all
+      // issuers or fail closed when provenance cannot be bounded.
+      _save(key, previous.length < 16 ? [...previous, candidate] : []);
+    }
+  }
 
   void observe(String line, String candidate) {
     // Persist no model data, tool input, account identifier, or rule here.
@@ -467,11 +564,20 @@ final class _ReplayGuard implements _Continuation {
       ),
       _ => false,
     };
-    if (witnessed) {
-      if (!grant.origins.containsKey(slot) && grant.origins.length >= 96) {
-        grant.origins.remove(grant.origins.keys.first);
+    if (!witnessed) return;
+    if (saved != candidate && !summary) _save(slot, [candidate]);
+    if (_isDeepChat && !summary && !_tooLong) {
+      final first = _maps(event['choices']).firstOrNull;
+      final value = first?['delta'] ?? first?['message'];
+      final chunk = value is Map ? _plainChatState(value) : null;
+      if (chunk != null) {
+        if (_text.length + chunk.length > 1024 * 1024) {
+          _tooLong = true;
+          _text.clear();
+        } else {
+          _text.write(chunk);
+        }
       }
-      grant.origins[slot] = candidate;
     }
   }
 

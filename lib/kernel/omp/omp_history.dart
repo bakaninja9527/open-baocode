@@ -38,7 +38,7 @@ final class OmpHistory {
   bool _resumed = false;
   bool _checkpointed = false;
   bool _closed = false;
-  final origins = <String, Map<String, String>>{};
+  final origins = <String, Map<String, List<String>>>{};
   bool get resumed => _resumed;
   String? get resumeFile => _resumed ? p.join(directory.path, _file!) : null;
 
@@ -120,7 +120,7 @@ final class OmpHistory {
   void _open(String? leaf) {
     if (leaf != null &&
         _plain(_marker.path) &&
-        _marker.lengthSync() <= 128 * 1024) {
+        _marker.lengthSync() <= 2 * 1024 * 1024) {
       try {
         final row = jsonDecode(_marker.readAsStringSync());
         if (row is Map &&
@@ -141,16 +141,28 @@ final class OmpHistory {
             if (row['origins'] case final Map saved) {
               for (final role in saved.entries) {
                 if (role.key is! String || role.value is! Map) continue;
-                origins[role.key as String] = {
-                  for (final entry in (role.value as Map).entries)
-                    if (entry.key is String &&
-                        entry.value is String &&
-                        RegExp(r'^[0-9a-f]{64}$')
-                            .hasMatch(entry.key as String) &&
-                        RegExp(r'^[0-9a-f]{128}$')
-                            .hasMatch(entry.value as String))
-                      entry.key as String: entry.value as String,
-                };
+                final entries = <String, List<String>>{};
+                for (final item in (role.value as Map).entries) {
+                  final key = item.key;
+                  if (key is! String ||
+                      !RegExp(r'^[0-9a-f]{64}$').hasMatch(key)) {
+                    continue;
+                  }
+                  // A single hash was used for an entire agent in the first
+                  // native protocol build. Never invent missing block receipts.
+                  final values = item.value is List
+                      ? item.value as List
+                      : [item.value];
+                  if (values.length <= 16 &&
+                      values.every(
+                        (v) =>
+                            v is String &&
+                            RegExp(r'^[0-9a-f]{128}$').hasMatch(v),
+                      )) {
+                    entries[key] = values.cast<String>().toList();
+                  }
+                }
+                origins[role.key as String] = entries;
               }
             }
             id = native;

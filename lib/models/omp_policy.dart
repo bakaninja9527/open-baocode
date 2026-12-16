@@ -120,7 +120,7 @@ class OmpGrant {
   final bool preserveThinking;
   // Channel identity only, never a prompt or provider credential. Populated
   // from this specific native conversation once its history lock is held.
-  final origins = <String, String>{};
+  final origins = <String, List<String>>{};
   String? nativeSession;
 
   String get api => switch (protocol) {
@@ -213,6 +213,7 @@ class OmpGrant {
       if (!active()) break;
       final scope = ChannelScope(
         origin: ref,
+        reasoning: ConversationReasoning(parent.reasoning.credentialVersion),
         mainOnly: true,
         catalog: parent.catalog,
         restricted: parent.restricted,
