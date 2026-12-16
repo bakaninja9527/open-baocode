@@ -1,12 +1,16 @@
 @TestOn('vm')
 library;
 
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:baocode/kernel/omp/native_omp.dart';
 import 'package:baocode/kernel/omp/omp_locator.dart';
+
+import 'package:baocode/kernel/omp/omp_retirement.dart';
 
 import 'omp_fixture.dart';
 
@@ -90,4 +94,80 @@ void main() {
   );
 
   verifyOmpIsolation(exe, compatibility: true);
+
+  test(
+    'retire only the daemon of the closed private runtime, while an identical peer remains live',
+    () async {
+      final sdk = OmpInstallation.find(exe!, Platform.environment)!;
+      final homes = <Directory>[];
+      final processes = <Process>[];
+      final exits = <int>{};
+      addTearDown(() async {
+        for (final peer in processes) {
+          if (!exits.contains(peer.pid)) peer.kill();
+          await peer.exitCode.timeout(const Duration(seconds: 5));
+        }
+        for (final dir in homes) {
+          if (await dir.exists()) await dir.delete(recursive: true);
+        }
+      });
+      Future<({OmpRetirement owner, Process peer, Directory home})>
+      boot() async {
+        final home = await Directory.systemTemp.createTemp('open-bao-omp-');
+        homes.add(home);
+        final agent = await Directory(p.join(home.path, 'agent')).create();
+        final owner = (await OmpRetirement.prepare(home, sdk))!;
+        final env = OmpProcess.isolatedEnvironment(
+          Platform.environment,
+          home.path,
+          agent.path,
+          exe,
+        );
+        // Outlast desktop shutdown unless the SDK asks this exact helper
+        // to close. A global process-name cleanup would also stop its peer.
+        env['OMP_DAEMON_IDLE_GRACE_MS'] = '45000';
+        final entry = p.join(sdk.root, 'src', 'daemon', 'server.ts');
+        final peer = await Process.start(
+          sdk.bun,
+          [
+            '--no-install',
+            '--no-env-file',
+            '--eval',
+            'const {startDaemonFromEnvironment}=await import(${jsonEncode(Uri.file(entry).toString())}); await startDaemonFromEnvironment();',
+          ],
+          workingDirectory: home.path,
+          environment: env,
+          includeParentEnvironment: false,
+        );
+        processes.add(peer);
+        unawaited(peer.stdout.drain<void>());
+        unawaited(peer.stderr.drain<void>());
+        unawaited(peer.stdin.close());
+        unawaited(peer.exitCode.then<void>((_) => exits.add(peer.pid)));
+        final db = File(p.join(home.path, 'daemon', 'daemon.db'));
+        for (
+          var i = 0;
+          i < 300 && !db.existsSync() && !exits.contains(peer.pid);
+          i++
+        ) {
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        }
+        expect(db.existsSync(), isTrue);
+        await Future<void>.delayed(const Duration(milliseconds: 250));
+        return (owner: owner, peer: peer, home: home);
+      }
+
+      final a = await boot(), b = await boot();
+      expect(exits, isEmpty);
+      expect(await a.owner.shutdown(), isTrue);
+      expect(await a.peer.exitCode.timeout(const Duration(seconds: 10)), 0);
+      expect(exits.contains(b.peer.pid), isFalse);
+      expect(await a.owner.shutdown(), isFalse);
+      expect(exits.contains(b.peer.pid), isFalse);
+      expect(await b.owner.shutdown(), isTrue);
+      expect(await b.peer.exitCode.timeout(const Duration(seconds: 10)), 0);
+    },
+    skip: exe == null ? 'Set OPEN_BAOCODE_OMP_SMOKE.' : false,
+    timeout: const Timeout(Duration(minutes: 1)),
+  );
 }

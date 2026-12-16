@@ -18,6 +18,8 @@ import '../conversation_store.dart';
 import '../local_cli_sessions.dart';
 import 'omp_history.dart';
 import 'omp_session.dart';
+import 'omp_locator.dart';
+import 'omp_retirement.dart';
 import 'omp_runtime.dart';
 
 final _registry = ChildProcessRegistry(
@@ -115,7 +117,13 @@ Future<String> _projectInstructions(ClaudeLaunch launch) async {
 /// Only a revocable, model-bound loopback capability reaches the agent.
 /// No provider login, key, .env, profile or global rule file is copied.
 class OmpProcess implements OmpWire {
-  OmpProcess._(this._process, this._home, this._registry, this._history) {
+  OmpProcess._(
+    this._process,
+    this._home,
+    this._registry,
+    this._history,
+    this._retirement,
+  ) {
     _exit = _observeExit(_registry?.add(_process.pid));
     _process.stdin.done.catchError((Object _) {});
     _process.stderr.drain<void>().catchError((Object _) {});
@@ -136,6 +144,7 @@ class OmpProcess implements OmpWire {
   final Process _process;
   late final Future<void> _exit;
   final OmpHistory? _history;
+  final OmpRetirement? _retirement;
   final Directory _home;
   @visibleForTesting
   Directory get runtimeDirectory => _home;
@@ -171,6 +180,12 @@ class OmpProcess implements OmpWire {
     try {
       final agent = await Directory(p.join(home.path, 'agent')).create();
       final env = isolatedEnvironment(environment, home.path, agent.path, exe);
+      // Compatibility mode can use the same installed npm binary. Both
+      // paths can launch a daemon that outlives the controlling RPC process.
+      final retirement = await OmpRetirement.prepare(
+        home,
+        runtime?.sdk ?? OmpInstallation.find(exe, environment),
+      );
       if (runtime != null) {
         final script = await runtime.installBridge(home);
         final process = await Process.start(
@@ -191,7 +206,13 @@ class OmpProcess implements OmpWire {
           environment: env,
           includeParentEnvironment: false,
         );
-        final transport = OmpProcess._(process, home, registry, history);
+        final transport = OmpProcess._(
+          process,
+          home,
+          registry,
+          history,
+          retirement,
+        );
         try {
           transport.write({
             ...runtime.init(launch, history),
@@ -277,7 +298,7 @@ class OmpProcess implements OmpWire {
         environment: env,
         includeParentEnvironment: false,
       );
-      return OmpProcess._(process, home, registry, history);
+      return OmpProcess._(process, home, registry, history, retirement);
     } on Object {
       await _remove(home);
       rethrow;
@@ -377,17 +398,21 @@ class OmpProcess implements OmpWire {
   // Unlike the RPC client, the optional daemon may still be *starting*
   // when the conversation ends. A cold worker can recreate a profile that
   // was already deleted. Wait only for this session's runtime directory.
-  static Future<void> _retire(Directory home) async {
-    await waitForHelper(home);
+  static Future<void> _retire(Directory home, OmpRetirement? owner) async {
+    await waitForHelper(home, owner: owner);
     await _remove(home);
   }
 
   @visibleForTesting
-  static Future<void> waitForHelper(Directory home) async {
+  static Future<void> waitForHelper(
+    Directory home, {
+    OmpRetirement? owner,
+  }) async {
     final dir = Directory(p.join(home.path, 'daemon'));
     final elapsed = Stopwatch()..start();
     final quiet = Stopwatch()..start();
     DateTime? modified;
+    var requested = false;
     Future<bool> marker(String name) async =>
         await FileSystemEntity.type(
           p.join(dir.path, name),
@@ -395,8 +420,9 @@ class OmpProcess implements OmpWire {
         ) !=
         FileSystemEntityType.notFound;
     // OMP 19 writes a launch claim before detaching, then opens its store.
-    // Treat these as optional lifecycle hints. Do not read the database,
-    // contact the daemon, or signal processes discovered from a PID file.
+    // Hints only. Never read the database or signal a PID from a file.
+    // Windows uses named pipes. An unchanged directory and no .sock files
+    // cannot prove that the daemon has stopped or released its handles.
     // A cold OMP daemon can take its entire 10s connection window.
     while (elapsed.elapsed < const Duration(seconds: 10)) {
       try {
@@ -410,9 +436,18 @@ class OmpProcess implements OmpWire {
             modified = changed;
             quiet.reset();
           }
+          final opened = await marker('daemon.db');
+          if (!requested &&
+              opened &&
+              owner != null &&
+              elapsed.elapsed >= const Duration(milliseconds: 450)) {
+            requested = true;
+            await owner.shutdown();
+            quiet.reset();
+          }
           final starting =
               await marker('launch.claim') &&
-              !await marker('daemon.db') &&
+              !opened &&
               !await marker('start-failure.json');
           // Start the quiet interval *after* the helper boots. Allow for
           // its idle grace as well as delayed log writes and Windows locks.
@@ -432,12 +467,17 @@ class OmpProcess implements OmpWire {
   }
 
   static Future<void> _remove(Directory home) async {
-    for (var i = 0; i < 3; i++) {
+    final timer = Stopwatch()..start();
+    final limit = Duration(milliseconds: Platform.isWindows ? 9500 : 1100);
+    while (true) {
       try {
         if (await home.exists()) await home.delete(recursive: true);
         return;
       } on FileSystemException {
-        await Future<void>.delayed(Duration(milliseconds: 150 * (i + 1)));
+        // On Windows a successful shutdown acknowledgement precedes the
+        // release of the process cwd and SQLite file handles.
+        if (timer.elapsed >= limit) return;
+        await Future<void>.delayed(const Duration(milliseconds: 160));
       }
     }
   }
@@ -490,15 +530,15 @@ class OmpProcess implements OmpWire {
   Future<void> _observeExit(Future<void>? registered) async {
     await _process.exitCode;
     _history?.release();
-    _retireHome(_home);
+    _retireHome(_home, _retirement);
     // The process may exit before its asynchronous lookup has finished.
     await registered;
     await _registry?.remove(_process.pid);
   }
 
-  static void _retireHome(Directory home) {
+  static void _retireHome(Directory home, OmpRetirement? owner) {
     LocalCliSessions.desktop.retire(
-      _retire(home),
+      _retire(home, owner),
       recheck: () async {
         await Future<void>.delayed(const Duration(milliseconds: 500));
         if (await FileSystemEntity.type(home.path, followLinks: false) ==
