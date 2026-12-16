@@ -31,9 +31,17 @@ Settings → Engines → Oh My Pi lets you choose a logical model per role. Task
 
 Select individual `SKILL.md` files to load skills. Tools from extensions and MCP require explicit trust. Approval covers the entry file only. Executed code and dependencies can read files and use the network. Restricted mode disables the OMP shell, interactive terminal, language servers, extensions and MCP. It also restricts model requests, including retries, to eligible trusted channels.
 
+### Protocols and retries
+
+DeepSeek defaults to Claude Code. Select Oh My Pi in the model row to override it. Each SDK role uses a native codec for its own active API. A retry keeps that codec. The portable CLI path still uses the Messages adapter.
+
+The SDK preserves [DeepSeek Chat tool history](https://api-docs.deepseek.com/guides/thinking_mode), [Messages signatures and encrypted blocks](https://platform.claude.com/docs/en/build-with-claude/thinking), [stateless Responses reasoning items](https://developers.openai.com/api/docs/guides/reasoning/) and [Gemini thought signatures](https://docs.cloud.google.com/gemini/platform/models/capabilities/thinking/thought-signatures). The desktop binds signed and encrypted history to the issuing channel and account. Plain DeepSeek Chat reasoning may move between explicitly trusted API channels for the same logical model. It stops if an issuer cannot be verified. Restore the original route or start a new conversation.
+
+An empty Chat role event can precede an error. Automatic retry stops once an upstream returns reasoning, visible text or a tool call. Fast requests ask for priority. A service can return a different tier. OMP tasks, titles and summaries do not inherit the foreground Fast or persistent option.
+
 ### Storage and compatibility
 
-Each native session uses its own temporary runtime and loopback capabilities. Logs in `state/omp` may contain source and tool output. Resume requires a matching completed conversation, project, delegation, privacy scope and role configuration. A mismatch falls back to bounded desktop history. Desktop edits and native journal snapshots are reconciled by task and turn. Gaps and competing edits stay visible in the review.
+Each native session uses its own temporary runtime and loopback capabilities. The desktop requests shutdown only from the daemon assigned to that runtime. Logs in `state/omp` may contain source and tool output. Resume requires a matching completed conversation, project, delegation, privacy scope and role configuration. A mismatch falls back to bounded desktop history. Desktop edits and native journal snapshots are reconciled by task and turn. Gaps and competing edits stay visible in the review.
 
 The lightweight `bao_agent` engine remains available for existing conversations, remote helpers and installations without a CLI. Shared code belongs in `packages/bao_shared`. Import `conversation.dart` for storage and handoff, `encoding.dart` for codecs, and `system.dart` for local process, path and file index services. Legacy import paths remain available. The shared package has no dependency on an execution engine.
 

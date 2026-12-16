@@ -28,6 +28,21 @@ Google API、转发服务和第三方试点分别计费。Open-BaoCode 不把 AC
 3. 在「设置 → 内核 → Oh My Pi」选择子任务、审查、随轮审查和任务标题使用的模型。子任务、审查默认跟随对话模型，后两项默认关闭。每次额外请求都可能计费。指定的模型没有可用渠道时，该角色无法使用。固定主渠道还会限制其他模型能用的供应商。
 4. 规则默认读取 `PI_CODING_AGENT_DIR/AGENTS.md` 或 `~/.omp/agent/AGENTS.md`，模型单独指定的文件优先。同模型角色继承会话设置，换模型的角色按自己的逻辑模型解析。每次接力重新检查上游预设，只在已含预设的渠道跳过全局模板。项目级 `AGENTS.md`、`.omp/AGENTS.md`、`.omp/RULES.md` 和 `CLAUDE.md` 保留。SDK 还解析项目的 `.omp/rules/*.md`。
 
+### 模型协议与续接
+
+DeepSeek 默认仍用 Claude Code。要让它使用 Oh My Pi，请在模型行手动选择。SDK 为每个角色按可用渠道确定一种接口，同一次接力只切换兼容该接口的渠道。主代理用 Chat、子任务用 Messages 时，两者各自编码请求。兼容模式走 Messages 和客户端已有的转换流程，无法保证其他接口的原生字段全部保留。
+
+| 渠道接口 | 工具调用后如何续接 |
+| --- | --- |
+| [DeepSeek Chat](https://api-docs.deepseek.com/guides/thinking_mode) | 保留工具 ID 和已收到的 `reasoning_content`。V4 系列关闭思考时显式发送 `disabled`。 |
+| [Messages](https://platform.claude.com/docs/en/build-with-claude/thinking) | 按原顺序回传签名、加密块和工具调用。使用 [DeepSeek 的 Messages 接口](https://api-docs.deepseek.com/guides/anthropic_api)时，V4 思考档位放在 `output_config.effort`。 |
+| [OpenAI Responses](https://developers.openai.com/api/docs/guides/reasoning/) | 使用 `store: false` 和加密推理项，保留函数调用 ID。Fast 请求使用 `priority`，服务端返回的实际档位可能不同。 |
+| [Gemini API](https://docs.cloud.google.com/gemini/platform/models/capabilities/thinking/thought-signatures) | 保留原始内容分段、工具调用和对应的 `thoughtSignature`。不使用 Antigravity 订阅。 |
+
+带签名或加密块的续接限于原渠道和账号。DeepSeek Chat 的普通推理字段只允许在同一逻辑模型的两个受信任渠道之间接力。每次请求都核对所带记录的来源。改变信任、替换密钥或移除渠道后，旧记录可能无法继续使用。遇到续接错误，请恢复原渠道和账号，或新建空白会话。手动固定渠道也不能解除限制。
+
+主会话的 Fast 和长时推理选项不会自动授予 OMP 子任务、标题或压缩请求。跨内核交接只传递选定的可见内容，不传递模型内部状态。
+
 ### 子任务与工具
 
 OMP 自行决定是否使用原生 Task。支持两层子任务，展开任务可查看消息和进度，并可指导或停止运行中的子任务。允许创建子任务不会一并批准后续文件编辑或命令。审查角色只开放读取及搜索工具。跨内核任务通过会话工具明确交接，接收委派的会话不能继续跨会话派工。
@@ -43,14 +58,14 @@ OMP 自行决定是否使用原生 Task。支持两层子任务，展开任务�
 
 SDK 读取原生 ChangeJournal 并与桌面编辑事件对照，按会话、轮次、工具与子任务归属合并。后台命令保留启动轮次。快照缺失、同一文件多方并发或记录不连续时，审查页标明缺口或冲突。没有可靠证据的变更不算作该代理独立完成。未启用全局脚本追踪。
 
-进程退出时撤销连接并清理临时文件。客户端会在 45 秒后或退出时复查迟到的助手写入。强退或文件被占用时可能留有临时缓存。需要排查 SDK 兼容问题时打开「使用兼容模式」，保留已选角色和文件。兼容模式不提供原生子代理、交互终端和扩展集成。
+进程退出时撤销连接并清理临时文件。使用匹配的 SDK 时，客户端会请求当前会话的专属后台助手退出，不按进程名称批量清理。客户端会在 45 秒后或退出时复查迟到的助手写入。强退或文件被占用时可能留有临时缓存。需要排查 SDK 兼容问题时打开「使用兼容模式」，保留已选角色和文件。兼容模式不提供原生子代理、交互终端和扩展集成。
 
 ### 本地验证
 
 设置 `OPEN_BAOCODE_OMP_SMOKE` 为上述 npm 安装的可执行文件绝对路径。跨 Claude Code 的用例还需设置 `OPEN_BAOCODE_CLAUDE_SMOKE`。测试运行真实进程并使用回环服务、临时项目和虚拟账号。
 
 ```sh
-flutter test --no-pub test/kernel/omp_history_test.dart test/kernel/omp_session_test.dart test/kernel/omp_cli_test.dart test/kernel/omp_sdk_test.dart test/kernel/omp_workspace_test.dart test/kernel/omp_isolation_test.dart
+flutter test --no-pub test/kernel/omp_history_test.dart test/kernel/omp_session_test.dart test/kernel/omp_cli_test.dart test/kernel/omp_sdk_test.dart test/kernel/omp_workspace_test.dart test/kernel/omp_isolation_test.dart test/kernel/omp_protocol_test.dart test/models/channel_routing_test.dart
 ```
 
 ## 交给 Claude Code 独立审查
