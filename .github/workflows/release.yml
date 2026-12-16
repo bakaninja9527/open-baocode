@@ -122,6 +122,8 @@ jobs:
             $bundle = "build/windows/${{ matrix.arch }}/runner/Release"
             if ((Get-FileHash "$dest/$file").Hash -ne (Get-FileHash "$bundle/$file").Hash) { throw "Mismatch $file" }
           }
+          python tool/verify_community_release.py --installed "$dest/data/flutter_assets" "$dest/data/app.so" "$env:GITHUB_SHA"
+          if ($LASTEXITCODE -ne 0) { throw 'Installed Windows runtime verification failed' }
           flutter test --no-pub test/platform/windows_desktop_tool_test.dart test/models/windows_rules_test.dart test/models/engine_route_test.dart
       - name: Verify native Windows clients and npm shims with local test servers
         id: native_win
@@ -167,6 +169,10 @@ jobs:
       - if: runner.os == 'macOS'
         run: |
           dart run tool/build_macos.dart --remote-built
+          verify_app() {
+            local framework="$1/Contents/Frameworks/App.framework"
+            python3 tool/verify_community_release.py --installed "$framework/Resources/flutter_assets" "$framework/App" "$GITHUB_SHA"
+          }
           for dmg in build/installers/*.dmg; do
             hdiutil verify "$dmg"
             mount=$(mktemp -d)
@@ -177,12 +183,14 @@ jobs:
             if [[ "$dmg" == *-x64.dmg ]]; then expected=x86_64; fi
             test "$(lipo -archs "$app/Contents/MacOS/Open-BaoCode")" = "$expected"
             test -s "$app/Contents/Resources/licenses/NOTICE.md"
+            verify_app "$app"
             hdiutil detach "$mount"
           done
           for package in build/installers/*.zip; do
             folder=$(mktemp -d)
             ditto -xk "$package" "$folder"
             codesign --verify --deep --strict "$folder/Open-BaoCode.app"
+            verify_app "$folder/Open-BaoCode.app"
             test "$(plutil -extract CFBundleIdentifier raw "$folder/Open-BaoCode.app/Contents/Info.plist")" = io.github.bakaninja9527.openbaocode
           done
       - if: runner.os == 'Linux'
@@ -194,6 +202,8 @@ jobs:
           test -x "$RUNNER_TEMP/installed/usr/bin/open-baocode"
           test -x "$RUNNER_TEMP/installed/opt/open-baocode/baocode"
           cmp build/remote/servers.json "$RUNNER_TEMP/installed/opt/open-baocode/remote/servers.json"
+          root="$RUNNER_TEMP/installed/opt/open-baocode"
+          python3 tool/verify_community_release.py --installed "$root/data/flutter_assets" "$root/lib/libapp.so" "$GITHUB_SHA"
       - uses: actions/upload-artifact@v6
         with:
           name: desktop-${{ matrix.runner }}

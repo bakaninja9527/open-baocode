@@ -2,6 +2,7 @@
 import gzip
 import hashlib
 import json
+import mmap
 import re
 import sys
 from pathlib import Path
@@ -11,6 +12,24 @@ from zipfile import ZipFile
 def check(condition, message):
     if not condition:
         raise ValueError(message)
+
+
+def verify_install(resources, binary, revision):
+    """Check what the installer put on disk, including the RPC fallback."""
+    check(re.fullmatch(r'[a-f0-9]{40}', revision), 'Invalid build revision')
+    check(binary.is_file() and binary.stat().st_size, f'Missing AOT image {binary}')
+    with binary.open('rb') as source:
+        with mmap.mmap(source.fileno(), 0, access=mmap.ACCESS_READ) as image:
+            check(image.find(revision[:10].encode('ascii')) >= 0, 'AOT revision mismatch')
+    root = Path(__file__).resolve().parents[1]
+    modules = Path('assets/omp')
+    expected = {f.name for f in (root / modules).glob('*.mjs')}
+    actual = {f.name for f in (resources / modules).glob('*.mjs')}
+    check('bridge.mjs' in expected and actual == expected, 'Unexpected installed OMP module set')
+    for name in sorted(expected):
+        check((root / modules / name).read_bytes() == (resources / modules / name).read_bytes(),
+              f'Installed OMP module mismatch in {name}')
+    print(f'Checked installed AOT revision {revision[:10]} and {len(expected)} OMP modules.')
 
 
 def verify(assets, version, *, desktop_preview=False):
@@ -54,5 +73,9 @@ def verify(assets, version, *, desktop_preview=False):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--installed"]:
+        _, _, resources, binary, revision = sys.argv
+        verify_install(Path(resources), Path(binary), revision)
+        sys.exit(0)
     marketing = re.search(r"^version:\s*([0-9]+\.[0-9]+\.[0-9]+)", Path("pubspec.yaml").read_text(), re.M)
     verify(Path(sys.argv[1]), marketing.group(1), desktop_preview=sys.argv[2:] == ["--desktop-preview"])
