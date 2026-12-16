@@ -116,10 +116,15 @@ openAgentFixture({String? executable, String? codex}) async {
   return (cwd: cwd, server: server, fixtures: fixtures);
 }
 
-Future<void> answerMessages(HttpResponse out, String model, String text) async {
+Future<void> answerMessages(
+  HttpResponse out,
+  String model,
+  String text, {
+  int inputTokens = 10,
+}) async {
   out.headers.contentType = ContentType('text', 'event-stream');
   for (final data in [
-    '{"type":"message_start","message":{"id":"msg_$text","type":"message","role":"assistant","model":"$model","content":[],"usage":{"input_tokens":10,"output_tokens":0}}}',
+    '{"type":"message_start","message":{"id":"msg_$text","type":"message","role":"assistant","model":"$model","content":[],"usage":{"input_tokens":$inputTokens,"output_tokens":0}}}',
     '{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}',
     '{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"$text"}}',
     '{"type":"content_block_stop","index":0}',

@@ -63,7 +63,7 @@ function serverConfig(data) {
   }
   if ((data.type && data.type !== "stdio") || !validLine(data.command) ||
       (!localFile(data.command) && !/^[\w.-]+$/.test(data.command)) ||
-      !Array.isArray(data.args ?? []) || !data.args?.every(validLine) && data.args !== undefined ||
+      !Array.isArray(data.args ?? []) || !(data.args ?? []).every(validLine) ||
       data.env && !Object.values(data.env).every(validLine)) return;
   return { type: "stdio", command: data.command, args: data.args ?? [],
     env: data.env, envPolicy: "literal" };

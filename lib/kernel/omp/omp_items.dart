@@ -161,6 +161,8 @@ extension _OmpItems on OmpSession {
           final num n => n.toInt(),
           _ => 0,
         };
+        _usageGeneration++;
+        _refreshUsage = false;
         _used = units('totalTokens');
         _usage = {
           'input_tokens': units('input'),

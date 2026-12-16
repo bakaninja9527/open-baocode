@@ -471,4 +471,228 @@ void main() {
     skip: skip,
     timeout: const Timeout(Duration(minutes: 3)),
   );
+  test(
+    'one Task label, live Advisor and read-only reviewer use only their explicit route',
+    () async {
+      final setup = await openOmpWindows(exe, const OmpProfile());
+      final a = setup.a..approve = true;
+      final providers = ModelProviders.current;
+      final other = providers.channels.members['@right/$ompOtherModel']!.group;
+      await providers.setOmpProfile(
+        OmpProfile(
+          models: {
+            OmpRole.review: other,
+            OmpRole.advisor: other,
+            OmpRole.helper: other,
+          },
+        ),
+      );
+      File(p.join(setup.cwd.path, 'check.txt'))
+          .writeAsStringSync('approved advisor read');
+      final actions = <String, int>{};
+      setup.server.listen((req) async {
+        try {
+          final text = await utf8.decodeStream(req);
+          final data = jsonDecode(text) as Map;
+          final tools = (data['tools'] as List? ?? [])
+              .map((e) => e['name'])
+              .toSet();
+          final role = tools.contains('advise')
+              ? 'advisor'
+              : tools.isEmpty
+              ? 'label'
+              : tools.contains('write')
+              ? 'main'
+              : 'review';
+          final count = actions[role] = (actions[role] ?? 0) + 1;
+          final main = role == 'main';
+          final model = main ? ompFixtureModel : ompOtherModel;
+          expect(req.uri.pathSegments.first, main ? 'first' : 'right');
+          expect(
+            req.headers.value('x-api-key'),
+            main ? 'fixture-first' : 'fixture-right',
+          );
+          expect(data['model'], model);
+          expect(text.contains('ONLY_DEEP_FILE'), main);
+          expect(text.contains('ONLY_CLAUDE_FILE'), !main);
+          expect('BOTH_PROJECT_RULE'.allMatches(text).length, 1);
+          if (main && count == 1) {
+            return await respondOmpTool(req.response, model, 'task', {
+              'context': 'Review an example',
+              'tasks': [
+                {
+                  'agent': 'reviewer',
+                  'name': 'Check',
+                  'task': 'Read the small fixture',
+                },
+              ],
+            });
+          }
+          if (role == 'advisor' && count == 1) {
+            return await respondOmpTool(req.response, model, 'read', {
+              'path': 'check.txt',
+            }, callId: 'advice-1');
+          }
+          if (role == 'label') {
+            expect(text.contains('PRIMARY_ONLY'), isFalse);
+            req.response.statusCode = 503;
+            req.response.write('unavailable');
+            return await req.response.close();
+          }
+          if (role == 'review') {
+            expect(tools, contains('read'));
+            expect(
+              tools.intersection({
+                'edit',
+                'write',
+                'bash',
+                'session_new',
+                'lsp',
+              }),
+              isEmpty,
+            );
+          }
+          await answerMessages(
+            req.response,
+            model,
+            main ? 'OK_PRIMARY_ONLY' : 'OK',
+          );
+        } on Object {
+          await req.response.close();
+          rethrow;
+        }
+      });
+      await a.send('PRIMARY_ONLY');
+      expect(actions['label'], 1, reason: '$actions');
+      expect(actions['review'], 1);
+      expect(actions['advisor'], greaterThanOrEqualTo(1));
+      expect(a.prompted, contains('Read'));
+      expect(a.kernel.channels.actualChannel, '@first/$ompFixtureModel');
+      final view = await a.kernel.inspectPrompt();
+      expect(view['system'].toString().contains('BOTH_PROJECT_RULE'), isTrue);
+      expect(view['system'].toString().length, greaterThan(400));
+      expect(view['system'].toString().contains('fixture-first'), isFalse);
+    },
+    skip: skip,
+    timeout: const Timeout(Duration(minutes: 3)),
+  );
+
+  for (final auto in [false, true]) {
+    test(
+      'native ${auto ? "automatic" : "manual"} compaction keeps the assigned model and does not replay history',
+      () async {
+        final setup = await openOmpWindows(exe, const OmpProfile());
+        final a = setup.a;
+        final providers = ModelProviders.current;
+        final other =
+            providers.channels.members['@right/$ompOtherModel']!.group;
+        await providers.setOmpProfile(
+          OmpProfile(models: {OmpRole.helper: other}),
+        );
+        final summaries = <int>[];
+        var after = false;
+        var before = 0;
+        setup.server.listen((req) async {
+          try {
+            final text = await utf8.decodeStream(req);
+            final body = jsonDecode(text) as Map;
+            expect(req.uri.pathSegments.first, 'first');
+            expect(body['model'], ompFixtureModel);
+            expect('ONLY_DEEP_FILE'.allMatches(text).length, 1);
+            expect('BOTH_PROJECT_RULE'.allMatches(text).length, 1);
+            expect(text.contains('ONLY_CLAUDE_FILE'), isFalse);
+            if ((body['tools'] as List? ?? []).isEmpty) {
+              summaries.add(body['max_tokens'] as int);
+              return await answerMessages(
+                req.response,
+                ompFixtureModel,
+                'SYNTHETIC_SUMMARY',
+              );
+            }
+            if (after) {
+              expect(text.contains('SYNTHETIC_SUMMARY'), isTrue);
+              expect(
+                'BEFORE_COMPACT'.allMatches(text).length,
+                lessThanOrEqualTo(1),
+              );
+              return await answerMessages(
+                req.response,
+                ompFixtureModel,
+                'OK_FOLLOW_UP',
+              );
+            }
+            before++;
+            final limit = a.launches.last.autocompact ?? 200000;
+            await answerMessages(
+              req.response,
+              ompFixtureModel,
+              'SAVED',
+              inputTokens: auto && before == 2 ? limit - 5 : 25000,
+            );
+          } on Object {
+            await req.response.close();
+            rethrow;
+          }
+        });
+        await a.send(
+          'BEFORE_COMPACT ${'entry 12345 example ' * 8400}',
+          success: false,
+        );
+        await a.send('LAST_CHANGE', success: false);
+        if (!auto) await a.send('/compact', success: false);
+        expect(
+          summaries,
+          isNotEmpty,
+          reason: '$before foreground requests, ${a.kernel.health.status}',
+        );
+        expect(a.sessions, hasLength(1));
+        after = true;
+        await a.send('FOLLOW_UP');
+        expect(a.sessions, hasLength(1));
+        expect(a.kernel.channels.actualChannel, '@first/$ompFixtureModel');
+      },
+      skip: skip,
+      timeout: const Timeout(Duration(minutes: 3)),
+    );
+  }
+  test(
+    'exhausting a private group cannot trigger a second SDK retry chain, public channel or warmed request',
+    () async {
+      final setup = await openOmpWindows(exe, const OmpProfile());
+      final hits = <String>[];
+      final ready = Completer<void>(), unblock = Completer<void>();
+      addTearDown(() {
+        if (!unblock.isCompleted) unblock.complete();
+      });
+      setup.server.listen((req) async {
+        final body = await utf8.decodeStream(req);
+        final id = req.uri.pathSegments.first;
+        hits.add(id);
+        if (id == 'right') {
+          expect(body.contains('LEFT'), isFalse);
+          return answerMessages(req.response, ompOtherModel, 'OK_RIGHT');
+        }
+        if (id == 'first') {
+          if (!ready.isCompleted) ready.complete();
+          await unblock.future;
+        }
+        req.response.headers.set('Retry-After', '1');
+        req.response.statusCode = id == 'first' ? 429 : 503;
+        req.response.write('Quota temporarily unavailable.');
+        await req.response.close();
+      });
+      final blocked = setup.a.send('LEFT', success: false);
+      await ready.future.timeout(const Duration(seconds: 30));
+      await setup.b.send('RIGHT');
+      unblock.complete();
+      await blocked;
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(hits, ['first', 'right', 'preset']);
+      expect(setup.a.kernel.channels.actualChannel, isNull);
+      expect(setup.b.kernel.channels.actualChannel, '@right/$ompOtherModel');
+      expect(setup.b.sessions, hasLength(1));
+    },
+    skip: skip,
+    timeout: const Timeout(Duration(minutes: 3)),
+  );
 }

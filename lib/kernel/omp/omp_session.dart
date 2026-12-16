@@ -15,6 +15,7 @@ import 'omp_history.dart';
 import 'omp_runtime.dart';
 
 part 'omp_items.dart';
+part 'omp_context.dart';
 part 'omp_gate.dart';
 part 'omp_agents.dart';
 part 'omp_tools.dart';
@@ -79,6 +80,11 @@ class OmpSession
   var _stopping = false;
   var _approvals = 0;
   var _used = 0;
+  String? _nativeId;
+  String _nativePrompt = '';
+  bool _refreshUsage = false;
+  int _usageGeneration = 0;
+  int? _window;
   var _failedStart = false;
   bool _settled = false;
   bool _promptDone = false;
@@ -94,7 +100,10 @@ class OmpSession
   @override
   String get promptEngine => runtime == null ? 'Oh My Pi RPC' : 'Oh My Pi SDK';
   @override
-  String? get submittedPrompt => launch.channelScope?.projectInstructions;
+  String? get submittedPrompt => [
+    if (_nativePrompt.isNotEmpty) _nativePrompt,
+    ?launch.channelScope?.projectInstructions,
+  ].join('\n\n');
   @override
   Stream<OmpFrame> get messages => _out.stream;
   @override
@@ -152,7 +161,9 @@ class OmpSession
     final job = _requests[id] = Completer<OmpFrame>();
     try {
       server.write({'id': id, 'type': type, ...fields});
-      return await job.future.timeout(const Duration(seconds: 28));
+      return await job.future.timeout(
+        type == 'compact' ? stallAfter : const Duration(seconds: 28),
+      );
     } finally {
       _requests.remove(id);
     }
@@ -182,6 +193,7 @@ class OmpSession
       );
     }
     history?.confirm(state);
+    if (runtime != null) _readNativeContext(state);
     await _rpc('set_auto_retry', {'enabled': false});
     if (runtime != null) {
       final sub = await _rpc('set_subagent_subscription', {'level': 'events'});
@@ -213,7 +225,11 @@ class OmpSession
           if (request['hooks'] case final OmpFrame hooks) _hooks = hooks;
           await _initialize();
           _reply(id, {
-            'commands': _skills,
+            'commands': [
+              if (runtime != null)
+                {'name': 'compact', 'description': 'Oh My Pi', 'builtin': true},
+              ..._skills,
+            ],
             'models': const [],
             'current_permission_mode': _mode,
           });
@@ -223,9 +239,10 @@ class OmpSession
             'applied': {'model': launch.model, 'effort': launch.omp?.effort},
           });
         case 'get_context_usage':
+          await _syncAfterCompact();
           _reply(id, {
             'totalTokens': _used,
-            'maxTokens': launch.autocompact ?? 200000,
+            'maxTokens': _window ?? launch.autocompact ?? 200000,
             'categories': [
               if (_used > 0) {'name': 'Messages', 'tokens': _used},
             ],
@@ -352,6 +369,12 @@ class OmpSession
     // Wrapping a leading slash keeps arbitrary user text out of OMP's
     // local command dispatcher. No agent-generated flags are interpreted.
     final command = prompt.trimLeft().split(RegExp(r'\s+')).first;
+    if (runtime != null && command == '/compact' && images.isEmpty) {
+      return _manualCompact(
+        id,
+        prompt.trimLeft().substring(command.length).trim(),
+      );
+    }
     final skill = _skills.any((s) => command == '/${s['name']}');
     await _rpc('prompt', {
       'message': !skill && prompt.trimLeft().startsWith('/')
@@ -433,11 +456,10 @@ class OmpSession
           unawaited(_hostTool(frame));
         case 'host_tool_cancel':
           _hostCalls.remove(id);
-        case 'auto_compaction_start':
+        case 'auto_compaction_start' || 'manual_compaction_start':
           _system('status', {'status': 'compacting'});
-        case 'auto_compaction_end':
-          _system('status', {'status': null});
-          if (frame['error'] != null) _turnError = _safe(frame['error']!);
+        case 'auto_compaction_end' || 'manual_compaction_end':
+          _compacted(frame);
         case 'message_update' ||
             'message_end' ||
             'tool_execution_start' ||

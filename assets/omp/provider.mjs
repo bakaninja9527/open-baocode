@@ -23,6 +23,32 @@ export function virtualProvider(config, streamAnthropic) {
     return grant;
   };
 
+  // A Task label has a single-use grant keyed by OMP's reserved spawn
+  // identity. Merely setting the tiny role must never authorize sending
+  // transcript compaction, warmups or arbitrary helper traffic to it.
+  const labels = new Set();
+  function allowLabel(spawn) {
+    if (byRole.has("helper") && typeof spawn === "string" && labels.size < 128) {
+      labels.add(spawn);
+    }
+  }
+
+  // OMP 19.6's summary side stream can bypass before_provider_request.
+  // Bind that short interval to its own SDK session, actor and model. The
+  // agent, other children and the advisor may all be active concurrently.
+  const summaries = new Map();
+  function observe(pi) {
+    const clear = (_event, ctx) => { summaries.delete(ctx.sessionManager.getSessionId()); };
+    pi.on("session_before_compact", (event, ctx) => {
+      const key = ctx.sessionManager.getSessionId();
+      if (!key || !ctx.model || event.signal?.aborted) return;
+      summaries.set(key, { id: ctx.model.id, actor: ctx.agent, signal: event.signal });
+    });
+    for (const event of ["session_compact", "auto_compaction_end", "session_shutdown",
+      "agent_start", "input"]) pi.on(event, clear);
+    pi.on("before_provider_request", identify);
+  }
+
   // This runs inside the actual model's agent, including a nested child.
   // The role is never derived from prompt text, request JSON or a tool argument.
   function identify(_event, ctx) {
@@ -38,7 +64,12 @@ export function virtualProvider(config, streamAnthropic) {
     // A label can be attempted even with --no-title. Auxiliary calls must
     // resolve their own opted-in role. Do not let a model fallback re-enter
     // the parent under a guessed name.
-    if (!options.onPayload && role !== "helper") {
+    const summary = summaries.get(options.sessionId);
+    const compact = summary?.id === id && !summary.signal?.aborted &&
+      !context.tools?.length && role !== "advisor" && role !== "helper";
+    const label = role === "helper" && !options.onPayload && !context.tools?.length &&
+      context.messages.length === 1 && options.maxTokens <= 1024 && labels.delete(options.sessionId);
+    if ((role === "helper" && !label) || (!options.onPayload && !compact && !label)) {
       throw new Error("No background route for this role.");
     }
     return streamAnthropic(model, context, {
@@ -51,7 +82,10 @@ export function virtualProvider(config, streamAnthropic) {
       },
       async fetch(input, init) {
         const target = new URL(typeof input === "string" ? input : input.url ?? input);
-        const actor = call.agent;
+        const actor = compact ? summary.actor : call.agent;
+        if (compact && (summary.signal?.aborted || summaries.get(options.sessionId) !== summary)) {
+          throw new Error("This summary request is no longer active.");
+        }
         const child = actor?.kind === "sub";
         const main = actor?.kind === "main";
         const isReview = ["reviewer", "security-reviewer"].includes(actor?.name);
@@ -59,8 +93,8 @@ export function virtualProvider(config, streamAnthropic) {
           role === "main" ? main :
           role === "task" ? child && !isReview :
           role === "review" ? child && (isReview || actor.name === "scout") :
-          role === "advisor" ? main || actor?.kind === "advisor" :
-          role === "helper" && !actor && !options.onPayload;
+          role === "advisor" ? main :
+          label && !actor;
         if (!permitted || sent || target.origin !== endpoint.origin ||
             target.pathname !== endpoint.pathname + "/v1/messages" ||
             init?.method !== "POST" || typeof init.body !== "string" ||
@@ -72,7 +106,7 @@ export function virtualProvider(config, streamAnthropic) {
         headers.delete("x-api-key");
         headers.set("authorization", "Bearer " + grant.token);
         if (config.session) headers.set("x-baocode-session", config.session);
-        headers.set("x-claude-code-request-class", child ? "subagent" :
+        headers.set("x-claude-code-request-class", compact ? "compaction" : child ? "subagent" :
           role === "main" ? "main" : "auxiliary");
         if (child) {
           headers.set("x-claude-code-agent-id", encodeURIComponent(actor.id).slice(0, 240));
@@ -95,7 +129,7 @@ export function virtualProvider(config, streamAnthropic) {
     cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
   }));
   return {
-    provider, identify, selector, binding,
+    provider, observe, allowLabel, selector, binding,
     config: { baseUrl: url, api, apiKey: "open-bao-local", models, stream },
   };
 }

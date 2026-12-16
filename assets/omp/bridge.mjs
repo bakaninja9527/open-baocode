@@ -88,6 +88,10 @@ const settings = Settings.isolated({
   "models.offline": true,
   "retry.enabled": false, "retry.modelFallback": false,
   "providers.cacheWarming": "off",
+  // Translated API channels have no shared provider-side conversation.
+  // Use OMP's portable summary on the current model, never a helper or
+  // a server-native /compact call bound to the previous physical channel.
+  "compaction.methodOrder": ["soft"],
   "task.perCallModel": "off", "task.speculativeLaunch": false,
   "task.crossInstance": false, "task.peerMessaging": false,
   // Keep the policy closures and the desktop approval channel in this VM.
@@ -111,7 +115,7 @@ const settings = Settings.isolated({
     default: selector("main"),
     ...(selector("task") && { task: selector("task") }),
     ...(selector("advisor") && { advisor: selector("advisor") }),
-    ...(selector("helper") && { tiny: selector("helper"), smol: selector("helper"), commit: selector("helper") }),
+    ...(selector("helper") && { tiny: selector("helper") }),
   },
 });
 const auth = await AuthStorage.create(path.join(dir, "local.db"));
@@ -143,7 +147,7 @@ function guard(pi) {
   pi.on("session_shutdown", async (_event, ctx) => {
     if (ctx.agent.kind === "main") await extras.close();
   });
-  pi.on("before_provider_request", route.identify);
+  route.observe(pi);
   pi.on("before_subagent_spawn", (event, ctx) => {
     if (!agents.has(event.agent) || event.invocationKind !== "task" || ctx.agent.depth >= 2) return denied;
     const parent = route.binding(ctx.model).role;
@@ -154,12 +158,24 @@ function guard(pi) {
         !(parent === "task" && requested === "task") &&
         !(parent === "review" && event.agent === "scout")) return denied;
     const selected = selector(parent === "review" ? parent : requested);
-    return selected ? { model: selected } : denied;
+    if (!selected) return denied;
+    route.allowLabel(event.spawnKey);
+    return { model: selected };
   });
   pi.on("tool_call", async (event, ctx) => {
     const { toolCallId, toolName, input } = event;
     const actor = ctx.agent;
     const main = actor.kind === "main";
+    if (actor.kind === "sub" && actor.depth === 0 && actor.id === "advisor" &&
+        actor.name === "advisor" && actor.parentId === "Main") {
+      const advisor = config.grants.find(grant => grant.role === "advisor");
+      if (!desktop || !advisor || !read.includes(toolName)) return denied;
+      const ok = await desktop.confirm(config.gate, JSON.stringify({
+        toolCallId, toolName, input, actor, model: advisor.id,
+      }), { signal: ctx.signal, timeout: 890000 });
+      if (!ok) return denied;
+      return;
+    }
     const allowed = main ? tools : agents.get(actor.name)?.tools ?? [];
     const spawn = toolName === "task" && actor.depth < 2 &&
       (main || agents.get(actor.name)?.spawns);

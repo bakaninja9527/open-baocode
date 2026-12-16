@@ -39,6 +39,33 @@ extension _OmpGate on OmpSession {
           actor['kind'] == 'main' &&
           actor['depth'] == 0 &&
           actor['id'] == 'Main';
+      if (grant.role == OmpRole.advisor) {
+        // OMP's advisor shares the main extension runner, but carries a
+        // distinct native identity at depth zero. It gets read access only,
+        // one explicit operation at a time. No Task, shell or host tools.
+        if (actor['kind'] != 'sub' ||
+            actor['id'] != 'advisor' ||
+            actor['name'] != 'advisor' ||
+            actor['depth'] != 0 ||
+            actor['parentId'] != 'Main' ||
+            _readOnly ||
+            !const {'read', 'grep', 'glob', 'find', 'ast_grep'}.contains(raw) ||
+            _remoteTarget(input) ||
+            !_seen.add(jsonEncode(['advisor', nativeId]))) {
+          return;
+        }
+        final call = _newCall(raw, input, null);
+        final response = await _bridge.request('can_use_tool', {
+          'tool_name': call.name,
+          'tool_use_id': call.id,
+          'input': {...call.input, 'agent': 'Advisor'},
+        }, const Duration(minutes: 14));
+        allowed =
+            response['behavior'] == 'allow' &&
+            !_readOnly &&
+            sdk.permitted(grant);
+        return;
+      }
       final child = main ? null : _agents[actor['id']];
       if (main) {
         if (grant.role != OmpRole.main) return;
