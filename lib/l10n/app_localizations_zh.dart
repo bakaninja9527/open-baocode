@@ -14704,10 +14704,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get turnDiffRenamed => '重命名';
 
   @override
-  String get ompMissing => '请在设置 → 内核中指定 Oh My Pi 路径。';
+  String get ompMissing => '请在设置 → 内核中检查 Oh My Pi。';
 
   @override
-  String get ompMissingCli => '未找到 Oh My Pi。';
+  String get ompMissingCli => 'Oh My Pi 不可用。请检查安装或选择外部程序。';
+
+  @override
+  String get ompBundled => '内置';
+
+  @override
+  String get ompRestore => '恢复内置版本';
 
   @override
   String get ompPortable => '使用兼容模式';

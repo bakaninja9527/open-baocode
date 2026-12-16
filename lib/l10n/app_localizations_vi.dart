@@ -15639,10 +15639,17 @@ class AppLocalizationsVi extends AppLocalizations {
   String get turnDiffRenamed => 'Đã đổi tên';
 
   @override
-  String get ompMissing => 'Chọn tệp thực thi Oh My Pi trong Cài đặt → Bộ máy.';
+  String get ompMissing => 'Kiểm tra Oh My Pi trong Cài đặt → Bộ máy.';
 
   @override
-  String get ompMissingCli => 'Không tìm thấy tệp thực thi Oh My Pi.';
+  String get ompMissingCli =>
+      'Kiểm tra bản cài đặt Oh My Pi hoặc chọn tệp thực thi bên ngoài.';
+
+  @override
+  String get ompBundled => 'Tích hợp';
+
+  @override
+  String get ompRestore => 'Dùng bản tích hợp';
 
   @override
   String get ompPortable => 'Dùng chế độ tương thích';

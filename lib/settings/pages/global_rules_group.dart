@@ -80,6 +80,8 @@ class EngineFileRow extends StatelessWidget {
     required this.onSave,
     this.executable = false,
     this.missingLabel,
+    this.invalidExecutable = false,
+    this.resetLabel,
   });
   final String label;
   final String path;
@@ -87,6 +89,8 @@ class EngineFileRow extends StatelessWidget {
   final Future<void> Function(String) onSave;
   final bool executable;
   final String? missingLabel;
+  final bool invalidExecutable;
+  final String? resetLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -140,7 +144,7 @@ class EngineFileRow extends StatelessWidget {
                   icon: const Icon(Icons.clear, size: 14),
                   color: SettingsColors.textSecondary,
                   padding: EdgeInsets.zero,
-                  tooltip: l.ruleClear,
+                  tooltip: resetLabel ?? l.ruleClear,
                   onPressed: () => unawaited(onSave('')),
                 ),
             ],
@@ -161,7 +165,7 @@ class EngineFileRow extends StatelessWidget {
                 ),
               if (!executable && file.isNotEmpty)
                 _RuleStatus(key: ValueKey(file), path: file),
-              if (executable && file.isEmpty)
+              if (executable && (file.isEmpty || invalidExecutable))
                 Text(
                   missingLabel ?? l.engineCliMissing,
                   style: SettingsText.description,

@@ -21,9 +21,9 @@ Google API、转发服务和第三方试点分别计费。Open-BaoCode 不把 AC
 
 ## Oh My Pi
 
-本地桌面会话可以选用 [Oh My Pi](https://github.com/can1357/oh-my-pi)。没有安装时，现有内核和旧对话照常使用。切换内核不会迁移原生账号或覆盖已有手动选择。
+本地桌面会话可以选用 [Oh My Pi](https://github.com/can1357/oh-my-pi)。Windows、macOS 和 Linux 安装包包含 OMP 19.6.1、Bun 1.4.5 和对应架构的原生组件。首次使用无需安装 npm 或下载运行时。安装和卸载均不修改系统的 OMP 或 Bun。原有内核选择、对话和手动路径保留。
 
-1. 在「设置 → 内核」检查 `omp` 的位置。完整的桌面集成需要 Bun 和含 SDK 源文件的 `@oh-my-pi/pi-coding-agent@19.6.1`，测试使用 Bun 1.4.5。macOS 可指定 npm 安装的 `omp`，Windows 可指定 npm 的 `omp.cmd`。检测到独立可执行文件或未验证的 SDK 版本时，使用受控 [RPC](https://github.com/can1357/oh-my-pi/blob/main/docs/rpc.md) 兼容模式。兼容模式仍要求 CLI 支持相应命令。
+1. 「设置 → 内核」默认显示「内置 19.6.1」。如需使用外部版本，可选 macOS 或 Linux 上的 `omp`、Windows 上的 `omp.cmd` 或 `omp.exe`。清空路径恢复内置版。外部 SDK 集成需要完整的 `@oh-my-pi/pi-coding-agent@19.6.1` 和对应的 Bun，单文件或其他版本使用受控 [RPC](https://github.com/can1357/oh-my-pi/blob/main/docs/rpc.md) 兼容模式，仍需支持相应命令。选定的程序缺失时请检查路径。内置版损坏时请重新安装或指定外部程序。
 2. 在「设置 → 模型」给兼容的 API 模型选择 Oh My Pi。单个对话可在提示词面板临时切换。选「自动」可恢复模型设置。OMP 只通过客户端已配置的 API 渠道请求模型，不读取 OMP 订阅或 CLI 账号。即使模型同名，Antigravity ACP 与 Gemini API 也各自独立。
 3. 在「设置 → 内核 → Oh My Pi」选择子任务、审查、随轮审查和任务标题使用的模型。子任务、审查默认跟随对话模型，后两项默认关闭。每次额外请求都可能计费。指定的模型没有可用渠道时，该角色无法使用。固定主渠道还会限制其他模型能用的供应商。
 4. 规则默认读取 `PI_CODING_AGENT_DIR/AGENTS.md` 或 `~/.omp/agent/AGENTS.md`，模型单独指定的文件优先。同模型角色继承会话设置，换模型的角色按自己的逻辑模型解析。每次接力重新检查上游预设，只在已含预设的渠道跳过全局模板。项目级 `AGENTS.md`、`.omp/AGENTS.md`、`.omp/RULES.md` 和 `CLAUDE.md` 保留。SDK 还解析项目的 `.omp/rules/*.md`。

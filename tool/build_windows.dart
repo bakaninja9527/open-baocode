@@ -171,6 +171,7 @@ Future<void> main(List<String> arguments) async {
       'build',
       'windows',
       '--release',
+      '--dart-define=OPEN_BAOCODE_BUNDLED_OMP=true',
       if (Platform.environment['GITHUB_SHA'] case final sha?)
         '--dart-define=OPEN_BAOCODE_COMMIT=${sha.substring(0, 10)}',
       // Not --split-debug-info, which would also leave the app's stack
@@ -248,6 +249,14 @@ Future<void> main(List<String> arguments) async {
   }
 
   bundleLicenses(root, bundle);
+  _step('Bundling Oh My Pi and Bun for Windows $arch');
+  await _run('python', [
+    '-B',
+    'tool/omp/runtime.py',
+    'stage',
+    'win32-$arch',
+    bundle.path,
+  ], root.path);
   _step('Compiling the installer');
   final iscc = _findIscc();
   installers.createSync(recursive: true);

@@ -33,6 +33,7 @@ if [ -f "$root/build/remote/servers.json" ]; then
 fi
 
 dart run "$root/tool/bundle_licenses.dart" "$bundle"
+python3 -B "$root/tool/omp/runtime.py" stage "linux-$arch" "$bundle"
 
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT

@@ -1,0 +1,4 @@
+# Preserve original upstream license files, including the original whitespace.
+licenses/* -text
+licenses/JavaScriptCore-COPYING.LIB -whitespace
+licenses/TinyCC-COPYING -whitespace

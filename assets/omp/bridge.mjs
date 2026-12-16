@@ -1,4 +1,4 @@
-// Loaded into its own Bun process, using the user's compatible OMP install.
+// Loaded in a separate Bun process from the selected desktop runtime.
 // There is one RPC reader. The first line configures this process; afterwards
 // the OMP SDK owns all input, output, scheduling and task lifecycles.
 import path from "node:path";

@@ -8,7 +8,7 @@ Open-BaoCode is a community-maintained coding assistant and IDE for Windows, mac
 
 - [Use native Codex and delegate across engines](docs/community-engines.md). Choose an engine per model or override it in a conversation. Codex CLI is a separate installation.
 - [Review a previous edit](docs/community-engines.md#independent-review) in Claude Code from a Codex conversation. Select files before sending the recorded versions. The review flags missing evidence and files that changed again.
-- Choose Oh My Pi for native tasks, interactive terminals and language services on compatible API channels. It is optional. The built-in engine remains available without a CLI. Antigravity subscriptions use the official CLI.
+- Desktop installers include Oh My Pi and its runtime. Select it for a compatible API model to use native tasks, interactive terminals or language services. Settings → Engines accepts an external executable. Clear its path to restore the bundled version. Antigravity subscriptions use the official CLI.
 - ChatGPT users can opt in to spending available credits after the five-hour window fills. Server limits and weekly restrictions still apply.
 - [Group channels by model](docs/channel-routing.md), order compatible endpoints, or pin a conversation to one. Enable project or conversation restrictions before sending private code. Shared routing may send conversation history to any compatible channel in the group.
 - Configure global files in Settings → Engines. Models inherit their engine’s file unless you choose a different file in Settings → Models. Channels with a server preset skip the local extension and retain project instructions. The prompt viewer shows instructions the desktop can inspect.

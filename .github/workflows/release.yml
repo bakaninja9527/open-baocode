@@ -4,6 +4,10 @@ on:
     tags: ['v*']
   workflow_dispatch:
     inputs:
+      test_pair:
+        description: Windows x64 and Apple silicon test installers for a checked PR
+        type: boolean
+        default: false
       desktop_preview:
         description: Test desktop packages without macOS SSH helpers (never publish)
         type: boolean
@@ -20,14 +24,34 @@ env:
 jobs:
   version:
     runs-on: ubuntu-latest
+    outputs:
+      targets: ${{ steps.targets.outputs.matrix }}
     steps:
       - uses: actions/checkout@v5
+      - name: Select desktop targets
+        id: targets
+        env:
+          MAC: ${{ inputs.desktop_preview && format('{0}-intel', inputs.macos_image || 'macos-26') || inputs.macos_image || 'macos-26' }}
+          PAIR: ${{ inputs.test_pair == true }}
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os
+          targets = [dict(runner="windows-latest", arch="x64"),
+                     dict(runner=os.environ["MAC"], arch="universal")]
+          if os.environ["PAIR"] != "true":
+              targets.extend([dict(runner="windows-11-arm", arch="arm64"),
+                              dict(runner="ubuntu-22.04", arch="x64"),
+                              dict(runner="ubuntu-24.04-arm", arch="arm64")])
+          print("matrix=" + json.dumps({"include": targets}))
+          PY
       - name: Match the release tag to the version used in SSH download links
         if: startsWith(github.ref, 'refs/tags/v')
         run: |
           version=$(sed -n 's/^version: *\([^+ ]*\).*/\1/p' pubspec.yaml)
           test "$GITHUB_REF_NAME" = "v$version"
   checks:
+    # The pair uses the PR checks on the same commit. Tags always run checks.
+    if: inputs.test_pair != true
     uses: ./.github/workflows/checks.yml
   remote:
     needs: version
@@ -36,17 +60,10 @@ jobs:
       desktop_preview: ${{ inputs.desktop_preview == true }}
       macos_image: ${{ inputs.macos_image || 'macos-26' }}
   desktop:
-    needs: remote
+    needs: [version, remote]
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - {runner: windows-latest, arch: x64}
-          - {runner: windows-11-arm, arch: arm64}
-          - runner: ${{ inputs.desktop_preview && format('{0}-intel', inputs.macos_image || 'macos-26') || inputs.macos_image || 'macos-26' }}
-            arch: universal
-          - {runner: ubuntu-22.04, arch: x64}
-          - {runner: ubuntu-24.04-arm, arch: arm64}
+      matrix: ${{ fromJSON(needs.version.outputs.targets) }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     steps:
@@ -111,7 +128,7 @@ jobs:
         shell: pwsh
         run: |
           $exe = (Get-Item "build/installers/Open-BaoCode-*-setup*.exe").FullName
-          $dest = "$env:RUNNER_TEMP\Open-BaoCode"
+          $dest = "$env:RUNNER_TEMP\Desktop Test\Open-BaoCode"
           $setup = Start-Process -FilePath $exe -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER /DIR=`"$dest`"" -PassThru -Wait
           if ($setup.ExitCode -ne 0) { throw "Setup failed $($setup.ExitCode)" }
           $image = [IO.File]::ReadAllBytes("$dest/baocode.exe")
@@ -124,6 +141,12 @@ jobs:
           }
           python tool/verify_community_release.py --installed "$dest/data/flutter_assets" "$dest/data/app.so" "$env:GITHUB_SHA"
           if ($LASTEXITCODE -ne 0) { throw 'Installed Windows runtime verification failed' }
+          python -B tool/omp/runtime.py verify win32-${{ matrix.arch }} "$dest" --compare "$bundle"
+          if ($LASTEXITCODE -ne 0) { throw 'Installed runtime differs from staged files' }
+          python -B tool/omp/smoke.py win32-${{ matrix.arch }} "$dest" "$dest/data/flutter_assets"
+          if ($LASTEXITCODE -ne 0) { throw 'Installed OMP could not complete a clean-profile turn' }
+          "OPEN_BAOCODE_INSTALLED_HOST=$dest\baocode.exe" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "OPEN_BAOCODE_OMP_SMOKE=$dest\omp\node_modules\@oh-my-pi\pi-coding-agent\dist\cli.js" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           flutter test --no-pub test/platform/windows_desktop_tool_test.dart test/models/windows_rules_test.dart test/models/engine_route_test.dart
       - name: Verify native Windows clients and npm shims with local test servers
         id: native_win
@@ -162,16 +185,21 @@ jobs:
           test -x "$OPEN_BAOCODE_CLAUDE_SMOKE"
           echo "claude=$OPEN_BAOCODE_CLAUDE_SMOKE" >> "$GITHUB_OUTPUT"
           flutter test --no-pub test/kernel/{review_cli,cross_engine_cli}_test.dart
-      - uses: ./.github/actions/omp-smoke
-        if: runner.os == 'macOS' || (runner.os == 'Windows' && matrix.arch == 'x64')
-        env:
-          OPEN_BAOCODE_CLAUDE_SMOKE: ${{ steps.native_win.outputs.claude || steps.native_mac.outputs.claude }}
       - if: runner.os == 'macOS'
         run: |
-          dart run tool/build_macos.dart --remote-built
+          dart run tool/build_macos.dart --remote-built ${{ inputs.test_pair && '--arm64-only' || '' }}
           verify_app() {
             local framework="$1/Contents/Frameworks/App.framework"
+            local resources="$1/Contents/Resources"
+            local arch=arm64
+            if [[ $(lipo -archs "$1/Contents/MacOS/Open-BaoCode") == x86_64 ]]; then arch=x64; fi
             python3 tool/verify_community_release.py --installed "$framework/Resources/flutter_assets" "$framework/App" "$GITHUB_SHA"
+            codesign --verify --strict "$resources/omp/bin/bun"
+            codesign --verify --strict "$resources/omp/node_modules/@oh-my-pi/pi-natives-darwin-$arch/pi_natives.darwin-$arch.node"
+            python3 -B tool/omp/runtime.py verify "darwin-$arch" "$resources" --compare "build/macos/thin/$arch/Open-BaoCode.app/Contents/Resources"
+            if [[ $(lipo -archs "$1/Contents/MacOS/Open-BaoCode") == "$(uname -m)" ]]; then
+              python3 -B tool/omp/smoke.py "darwin-$arch" "$resources" "$framework/Resources/flutter_assets"
+            fi
           }
           for dmg in build/installers/*.dmg; do
             hdiutil verify "$dmg"
@@ -192,10 +220,22 @@ jobs:
             codesign --verify --deep --strict "$folder/Open-BaoCode.app"
             verify_app "$folder/Open-BaoCode.app"
             test "$(plutil -extract CFBundleIdentifier raw "$folder/Open-BaoCode.app/Contents/Info.plist")" = io.github.bakaninja9527.openbaocode
+            if [[ $(lipo -archs "$folder/Open-BaoCode.app/Contents/MacOS/Open-BaoCode") == "$(uname -m)" ]]; then
+              echo "OPEN_BAOCODE_INSTALLED_HOST=$folder/Open-BaoCode.app/Contents/MacOS/Open-BaoCode" >> "$GITHUB_ENV"
+              echo "OPEN_BAOCODE_OMP_SMOKE=$folder/Open-BaoCode.app/Contents/Resources/omp/node_modules/@oh-my-pi/pi-coding-agent/dist/cli.js" >> "$GITHUB_ENV"
+            fi
           done
+          if [[ "${{ inputs.test_pair && inputs.desktop_preview }}" != "true" ]]; then
+            grep -q '^OPEN_BAOCODE_INSTALLED_HOST=' "$GITHUB_ENV"
+          fi
+      - name: Exercise installed OMP with isolated desktop sessions
+        if: (runner.os == 'macOS' && !(inputs.test_pair && inputs.desktop_preview)) || (runner.os == 'Windows' && matrix.arch == 'x64')
+        env:
+          OPEN_BAOCODE_CLAUDE_SMOKE: ${{ steps.native_win.outputs.claude || steps.native_mac.outputs.claude }}
+        run: flutter test --no-pub --concurrency=2 test/kernel/omp_bundle_test.dart test/kernel/omp_cli_test.dart test/kernel/omp_sdk_test.dart test/kernel/omp_workspace_test.dart test/kernel/omp_isolation_test.dart test/kernel/omp_protocol_test.dart
       - if: runner.os == 'Linux'
         run: |
-          flutter build linux --release --dart-define=OPEN_BAOCODE_COMMIT="${GITHUB_SHA:0:10}"
+          flutter build linux --release --dart-define=OPEN_BAOCODE_BUNDLED_OMP=true --dart-define=OPEN_BAOCODE_COMMIT="${GITHUB_SHA:0:10}"
           sh tool/package_linux_deb.sh
           dpkg-deb --info build/installers/*.deb
           dpkg-deb --extract build/installers/*.deb "$RUNNER_TEMP/installed"
@@ -204,10 +244,13 @@ jobs:
           cmp build/remote/servers.json "$RUNNER_TEMP/installed/opt/open-baocode/remote/servers.json"
           root="$RUNNER_TEMP/installed/opt/open-baocode"
           python3 tool/verify_community_release.py --installed "$root/data/flutter_assets" "$root/lib/libapp.so" "$GITHUB_SHA"
+          python3 -B tool/omp/smoke.py linux-${{ matrix.arch }} "$root" "$root/data/flutter_assets"
       - uses: actions/upload-artifact@v6
         with:
           name: desktop-${{ matrix.runner }}
           path: build/installers/Open-BaoCode-*
+          compression-level: 0
+          retention-days: 2
           if-no-files-found: error
   stage:
     needs: [desktop, remote]
@@ -225,25 +268,27 @@ jobs:
         with:
           name: remote
           path: dist
+      - name: Include matching Bun, WebKit, TinyCC, OMP and MPL sources
+        run: python3 -B tool/omp/sources.py dist
       - name: Verify all desktop packages and SSH helper hashes
         env:
           PREVIEW: ${{ inputs.desktop_preview == true }}
+          PAIR: ${{ inputs.test_pair == true }}
         run: |
           version=$(sed -n 's/^version: *\([^+ ]*\).*/\1/p' pubspec.yaml)
           git archive --prefix=open-baocode/ --format=tar.gz HEAD > "dist/Open-BaoCode-v$version-source.tar.gz"
           cp LICENSE NOTICE.md dist/
           (cd browser_extension && zip -qr ../dist/browser-extension.zip .)
           zip -qj dist/browser-extension.zip LICENSE NOTICE.md
-          if [[ "$PREVIEW" == true ]]; then
-            python3 tool/verify_community_release.py dist --desktop-preview
-          else
-            python3 tool/verify_community_release.py dist
-          fi
+          options=()
+          if [[ "$PREVIEW" == true ]]; then options+=(--desktop-preview); fi
+          if [[ "$PAIR" == true ]]; then options+=(--test-pair); fi
+          python3 tool/verify_community_release.py dist "${options[@]}"
           (cd dist && sha256sum * > ../SHA256SUMS)
           mv SHA256SUMS dist/
       - uses: actions/upload-artifact@v6
         with:
-          name: ${{ inputs.desktop_preview && 'desktop-preview' || 'verified-assets' }}
+          name: ${{ inputs.test_pair && 'desktop-pair' || inputs.desktop_preview && 'desktop-preview' || 'verified-assets' }}
           path: dist/
           compression-level: 0
           retention-days: 7

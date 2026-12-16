@@ -25,7 +25,9 @@ Only channels compatible with that engine participate in [failover](channel-rout
 
 ## Oh My Pi on desktop
 
-The native integration uses Bun and the npm installation of `@oh-my-pi/pi-coding-agent@19.6.1` with its SDK sources. The integration tests use Bun 1.4.5. Select the npm `omp` entry point on macOS or `omp.cmd` on Windows. A standalone binary or a different SDK version selects the limited RPC path, which still needs a compatible CLI. You can also turn on compatibility mode to diagnose an issue without clearing saved role selections.
+Desktop installers include a private OMP 19.6.1 SDK, Bun 1.4.5 and the native module for the installed architecture. Select Oh My Pi on a compatible API model. No global install or first-run package download is needed. Existing model choices and external paths are preserved.
+
+To use an external version, set its executable under Settings → Engines. Clear the path to restore the bundled version. For the external SDK use the npm `omp` on macOS or Linux or `omp.cmd` on Windows with the matching SDK and a local Bun installation. A standalone binary or a different SDK version selects the limited RPC path, which still needs a compatible CLI. Compatibility mode also works with the private runtime. Missing or incomplete installations never silently switch to a global executable.
 
 Settings → Engines → Oh My Pi lets you choose a logical model per role. Tasks and reviewers follow the current model by default. Advisor and task labels require an explicit selection and may cost extra. Native workers run inside their own parent conversation. Open the task to see messages, guide it or stop it. The SDK handles scheduling, compaction and native tools. Open-BaoCode checks model access, routing, templates and tool approvals.
 

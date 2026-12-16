@@ -1,10 +1,90 @@
 import 'dart:convert';
+import 'dart:ffi' show Abi;
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
 import '../../platform/app_paths.dart';
+
+/// A private installation has a fixed layout. Never search the project,
+/// preferences or PATH for any part of it, including in compatibility mode.
+class OmpBundle {
+  const OmpBundle(this.directory);
+  final String directory;
+  static const bunVersion = '1.4.5';
+  static const requiredInBuild = bool.fromEnvironment(
+    'OPEN_BAOCODE_BUNDLED_OMP',
+  );
+  static const _entry = 'node_modules/@oh-my-pi/pi-coding-agent/dist/cli.js';
+
+  static String get target => switch (Abi.current()) {
+    Abi.macosArm64 => 'darwin-arm64',
+    Abi.macosX64 => 'darwin-x64',
+    Abi.windowsArm64 => 'win32-arm64',
+    Abi.windowsX64 => 'win32-x64',
+    Abi.linuxArm64 => 'linux-arm64',
+    Abi.linuxX64 => 'linux-x64',
+    _ => 'unsupported',
+  };
+
+  static OmpBundle forHost(String executable) {
+    final dir = p.dirname(executable);
+    return OmpBundle(
+      Platform.isMacOS
+          ? p.join(p.dirname(dir), 'Resources', 'omp')
+          : p.join(dir, 'omp'),
+    );
+  }
+
+  String get entry => p.joinAll([directory, ..._entry.split('/')]);
+  String get bun =>
+      p.join(directory, 'bin', Platform.isWindows ? 'bun.exe' : 'bun');
+  String get sdk => p.dirname(p.dirname(entry));
+  String get native => p.join(
+    directory,
+    'node_modules',
+    '@oh-my-pi',
+    'pi-natives-$target',
+    'pi_natives.$target.node',
+  );
+
+  static OmpBundle? fromEntry(String file) {
+    if (!p.isAbsolute(file) || p.basename(file) != 'cli.js') return null;
+    final parts = p.split(file);
+    final depth = parts.length - _entry.split('/').length;
+    if (depth < 2) return null;
+    final dir = p.joinAll(parts.take(depth));
+    if (p.basename(dir) != 'omp') return null;
+    final bundle = OmpBundle(dir);
+    return p.equals(file, bundle.entry) ? bundle : null;
+  }
+
+  OmpInstallation? resolve() {
+    try {
+      final file = File(p.join(directory, 'runtime.json'));
+      if (file.lengthSync() > 4096) return null;
+      final meta = jsonDecode(file.readAsStringSync());
+      if (meta is! Map ||
+          meta['format'] != 1 ||
+          meta['target'] != target ||
+          meta['omp'] != OmpInstallation.supported ||
+          meta['bun'] != bunVersion ||
+          !OmpLocator._executable(bun) ||
+          !OmpInstallation._matches(sdk)) {
+        return null;
+      }
+      for (final path in [entry, native]) {
+        if (File(path).lengthSync() == 0) return null;
+      }
+      return OmpInstallation(bun, sdk);
+    } on FileSystemException {
+      return null;
+    } on FormatException {
+      return null;
+    }
+  }
+}
 
 /// Locate a native executable. Windows package shims are resolved to Bun
 /// and a fixed entry point at start, never invoked through cmd.exe.
@@ -22,15 +102,38 @@ abstract final class OmpLocator {
     }
     _checked = now;
     _configured = configured;
-    return _result = find(
+    return _result = forHost(
+      host: Platform.resolvedExecutable,
       configured: configured,
       env: Platform.environment,
+    );
+  }
+
+  static bool _executable(String file) {
+    final stat = FileStat.statSync(file);
+    return stat.type == FileSystemEntityType.file &&
+        (Platform.isWindows || (stat.mode & 0x49) != 0);
+  }
+
+  @visibleForTesting
+  static String? forHost({
+    required String host,
+    required String? configured,
+    required Map<String, String> env,
+    bool packaged = OmpBundle.requiredInBuild,
+  }) {
+    if (configured == null || configured.trim().isEmpty) {
+      final bundled = OmpBundle.forHost(host);
+      // A damaged install must not silently run a different global CLI.
+      if (packaged || Directory(bundled.directory).existsSync()) {
+        return bundled.resolve() == null ? null : bundled.entry;
+      }
+    }
+    return find(
+      configured: configured,
+      env: env,
       windows: Platform.isWindows,
-      exists: (file) {
-        final stat = FileStat.statSync(file);
-        return stat.type == FileSystemEntityType.file &&
-            (Platform.isWindows || (stat.mode & 0x49) != 0);
-      },
+      exists: _executable,
     );
   }
 
@@ -89,7 +192,30 @@ class OmpInstallation {
   final String root;
   static const supported = '19.6.1';
 
+  static bool _matches(String root) {
+    final manifest = File(p.join(root, 'package.json'));
+    if (!manifest.existsSync() ||
+        manifest.lengthSync() > 512 * 1024 ||
+        !File(p.join(root, 'src', 'sdk.ts')).existsSync() ||
+        !File(p.join(root, 'src', 'modes', 'rpc', 'rpc-mode.ts'))
+            .existsSync()) {
+      return false;
+    }
+    return switch (jsonDecode(manifest.readAsStringSync())) {
+      {
+        'name': '@oh-my-pi/pi-coding-agent',
+        'version': supported,
+        'bin': {'omp': 'dist/cli.js'},
+      } =>
+        true,
+      _ => false,
+    };
+  }
+
   static OmpInstallation? find(String executable, Map<String, String> env) {
+    if (OmpBundle.fromEntry(executable) case final bundle?) {
+      return bundle.resolve();
+    }
     if (!p.isAbsolute(executable) ||
         p.extension(executable).toLowerCase() == '.exe') {
       return null;
@@ -134,19 +260,7 @@ class OmpInstallation {
             p.join(modules, '@oh-my-pi', 'pi-coding-agent'),
       };
       for (final root in targets) {
-        final manifest = File(p.join(root, 'package.json'));
-        if (!manifest.existsSync() ||
-            manifest.lengthSync() > 512 * 1024 ||
-            !File(p.join(root, 'src', 'sdk.ts')).existsSync() ||
-            !File(p.join(root, 'src', 'modes', 'rpc', 'rpc-mode.ts'))
-                .existsSync()) {
-          continue;
-        }
-        if (jsonDecode(manifest.readAsStringSync()) case {
-          'name': '@oh-my-pi/pi-coding-agent',
-          'version': supported,
-          'bin': {'omp': 'dist/cli.js'},
-        }) {
+        if (_matches(root)) {
           return OmpInstallation(
             bun,
             Directory(root).resolveSymbolicLinksSync(),

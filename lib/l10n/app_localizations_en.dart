@@ -15567,11 +15567,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get turnDiffRenamed => 'Renamed';
 
   @override
-  String get ompMissing =>
-      'Choose the Oh My Pi executable in Settings → Engines.';
+  String get ompMissing => 'Check Oh My Pi in Settings → Engines.';
 
   @override
-  String get ompMissingCli => 'Oh My Pi executable unavailable.';
+  String get ompMissingCli =>
+      'Check the Oh My Pi installation or select an external executable.';
+
+  @override
+  String get ompBundled => 'Bundled';
+
+  @override
+  String get ompRestore => 'Use the bundled version';
 
   @override
   String get ompPortable => 'Use compatibility mode';

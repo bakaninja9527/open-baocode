@@ -1,0 +1,15 @@
+{
+  "name": "open-baocode-omp-runtime",
+  "private": true,
+  "dependencies": {
+    "@oh-my-pi/pi-coding-agent": "19.6.1"
+  },
+  "optionalDependencies": {
+    "@oven/bun-darwin-aarch64": "1.4.5",
+    "@oven/bun-darwin-x64": "1.4.5",
+    "@oven/bun-linux-aarch64": "1.4.5",
+    "@oven/bun-linux-x64": "1.4.5",
+    "@oven/bun-windows-aarch64": "1.4.5",
+    "@oven/bun-windows-x64": "1.4.5"
+  }
+}

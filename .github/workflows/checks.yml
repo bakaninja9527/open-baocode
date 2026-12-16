@@ -19,7 +19,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Verify preserved licenses and independent distribution assets
-        run: python3 tool/check_community.py
+        run: |
+          python3 tool/check_community.py
+          python3 -B -m unittest discover -s tool/omp
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -46,6 +48,8 @@ jobs:
       - uses: ./.github/actions/omp-smoke
         env:
           OPEN_BAOCODE_CLAUDE_SMOKE: ${{ runner.temp }}/claude/node_modules/@anthropic-ai/claude-code-linux-x64/claude
+      - name: Validate default OMP selection and external overrides
+        run: flutter test --no-pub test/kernel/omp_bundle_test.dart
       - name: Run core regression tests
         run: |
           flutter test --no-pub \

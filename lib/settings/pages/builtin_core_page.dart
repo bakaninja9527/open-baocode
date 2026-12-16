@@ -9,6 +9,7 @@ import '../../ide/ide_input.dart';
 import '../../ide/ide_menu.dart';
 import '../../kernel/claude_code/claude_core_setting.dart';
 import '../../kernel/claude_code/claude_path_setting.dart';
+import '../../kernel/omp/omp_locator.dart';
 import '../../models/model_providers.dart';
 import '../../theme/workbench_theme.dart' show themeColors;
 import 'global_rules_group.dart';
@@ -211,8 +212,12 @@ class _BuiltinCoreSettingsPageState extends State<BuiltinCoreSettingsPage> {
             EngineFileRow(
               label: 'Oh My Pi',
               path: store.ompPath ?? '',
-              detected: store.ompExecutable ?? '',
+              detected: OmpBundle.fromEntry(store.ompExecutable ?? '') != null
+                  ? '${l.ompBundled} ${OmpInstallation.supported}'
+                  : store.ompExecutable ?? '',
               executable: true,
+              invalidExecutable: store.ompExecutable == null,
+              resetLabel: OmpBundle.requiredInBuild ? l.ompRestore : null,
               onSave: store.setOmpPath,
               missingLabel: l.ompMissingCli,
             ),

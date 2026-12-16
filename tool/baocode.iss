@@ -119,6 +119,9 @@ Source: "{#BundleDir}\baocode-browser-host.exe"; DestDir: "{app}"; \
   Flags: ignoreversion; BeforeInstall: ReplaceBrowserHost
 
 [InstallDelete]
+; Only the private, immutable runtime. Avoid retaining stale modules on upgrade.
+; Conversation data and manually selected CLIs are stored elsewhere.
+Type: filesandordirs; Name: "{app}\omp\node_modules"; Check: HasBundledOmp
 ; A host ReplaceBrowserHost moved out of the way, at an install before.
 Type: files; Name: "{app}\baocode-browser-host.exe.*.old"
 
@@ -288,6 +291,12 @@ function WaitForSingleObject(hHandle: THandle; dwMilliseconds: DWORD): DWORD;
   external 'WaitForSingleObject@kernel32.dll stdcall';
 function CloseHandle(hObject: THandle): BOOL;
   external 'CloseHandle@kernel32.dll stdcall';
+
+function HasBundledOmp: Boolean;
+begin
+  Result := FileExists(ExpandConstant('{app}\omp\runtime.json')) and
+            FileExists(ExpandConstant('{app}\omp\licenses\inventory.json'));
+end;
 
 // An update the app runs (lib/update/installer_io.dart) starts Setup as the
 // app quits, with /WAITPID=<the app's process>, so the elevation it asks

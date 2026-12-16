@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:baocode/kernel/claude_code/claude_code_kernel.dart';
 import 'package:baocode/kernel/claude_code/claude_core_setting.dart';
+import 'package:baocode/kernel/omp/omp_locator.dart';
 import 'package:baocode/settings/user_settings.dart';
 import 'package:baocode/l10n/l10n.dart';
 import 'package:baocode/models/channel_routing.dart';
@@ -12,6 +13,7 @@ import 'package:baocode/settings/pages/omp_group.dart';
 import 'package:baocode/models/model_provider.dart';
 import 'package:baocode/models/model_providers.dart';
 import 'package:baocode/settings/pages/builtin_core_page.dart';
+import 'package:baocode/settings/pages/global_rules_group.dart';
 import 'package:baocode/settings/pages/channels_page.dart';
 import 'package:baocode/settings/pages/models_page.dart';
 import 'package:baocode/settings/pages/settings_dropdown.dart';
@@ -229,6 +231,39 @@ void main() {
       }
     });
   }
+  testWidgets(
+    'OMP shows the bundled version and clearing an override restores it',
+    (tester) async {
+      final finder = ModelProviders.findOmp;
+      addTearDown(() => ModelProviders.findOmp = finder);
+      final bundle = OmpBundle.forHost(Platform.resolvedExecutable);
+      ModelProviders.findOmp = (custom) => custom ?? bundle.entry;
+      await show(tester, BuiltinCoreSettingsPage(store: store));
+      final row = find.byWidgetPredicate(
+        (widget) =>
+            widget is EngineFileRow &&
+            widget.executable &&
+            widget.label == 'Oh My Pi',
+      );
+      EngineFileRow value() => tester.widget<EngineFileRow>(row);
+      expect(value().detected, 'Bundled 19.6.1');
+      expect(value().path, isEmpty);
+      const selected = '/external/omp';
+      await value().onSave(selected);
+      await tester.pumpAndSettle();
+      expect(value().path, selected);
+      expect(store.ompExecutable, selected);
+      await tester.tap(
+        find.descendant(of: row, matching: find.byIcon(Icons.clear)),
+      );
+      await tester.pumpAndSettle();
+      expect(store.ompPath, isNull);
+      expect(store.ompExecutable, bundle.entry);
+      expect(value().detected, 'Bundled 19.6.1');
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets(
     'OMP model roles show one logical API model and survive compatibility mode',
     (tester) async {

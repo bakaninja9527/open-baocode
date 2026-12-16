@@ -146,6 +146,7 @@ Future<void> main(List<String> arguments) async {
       'build',
       'macos',
       '--release',
+      '--dart-define=OPEN_BAOCODE_BUNDLED_OMP=true',
       if (Platform.environment['GITHUB_SHA'] case final sha?)
         '--dart-define=OPEN_BAOCODE_COMMIT=${sha.substring(0, 10)}',
       // Its symbols kept, to be saved before it is stripped below.
@@ -233,12 +234,28 @@ Future<void> main(List<String> arguments) async {
   // Finder for each.
   final finishing = <Future<List<File>>>[];
   for (final MapEntry(key: lipoArch, value: arch) in _architectures.entries) {
+    if (arguments.contains('--arm64-only') && arch != 'arm64') continue;
     _step('Making the $arch app');
     final app = Directory('${root.path}/$_thinRelative/$arch/Open-BaoCode.app');
     if (app.parent.existsSync()) app.parent.deleteSync(recursive: true);
     app.parent.createSync(recursive: true);
     await _run('ditto', ['--arch', lipoArch, bundle.path, app.path], root.path);
     await _checkArchitecture(app, lipoArch);
+    _step('Bundling Oh My Pi and Bun for macOS $arch');
+    await _run('python3', [
+      '-B',
+      'tool/omp/runtime.py',
+      'stage',
+      'darwin-$arch',
+      '${app.path}/Contents/Resources',
+    ], root.path);
+    final omp = '${app.path}/Contents/Resources/omp';
+    // Bun ships signed by its publisher, with its own JIT entitlements.
+    // Preserve those and sign the architecture-specific Node-API library.
+    await _run('codesign', ['--verify', '--strict', '$omp/bin/bun'], root.path);
+    await signing.sign(
+      '$omp/node_modules/@oh-my-pi/pi-natives-darwin-$arch/pi_natives.darwin-$arch.node',
+    );
     _step(
       'Signing the $arch app${signing.adHoc ? '' : ' as ${signing.identity}'}',
     );

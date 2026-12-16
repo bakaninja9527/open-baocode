@@ -25278,14 +25278,26 @@ abstract class AppLocalizations {
   /// No description provided for @ompMissing.
   ///
   /// In en, this message translates to:
-  /// **'Choose the Oh My Pi executable in Settings → Engines.'**
+  /// **'Check Oh My Pi in Settings → Engines.'**
   String get ompMissing;
 
   /// No description provided for @ompMissingCli.
   ///
   /// In en, this message translates to:
-  /// **'Oh My Pi executable unavailable.'**
+  /// **'Check the Oh My Pi installation or select an external executable.'**
   String get ompMissingCli;
+
+  /// No description provided for @ompBundled.
+  ///
+  /// In en, this message translates to:
+  /// **'Bundled'**
+  String get ompBundled;
+
+  /// No description provided for @ompRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the bundled version'**
+  String get ompRestore;
 
   /// No description provided for @ompPortable.
   ///

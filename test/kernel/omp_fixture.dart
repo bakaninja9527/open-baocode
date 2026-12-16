@@ -15,6 +15,7 @@ import 'package:baocode/kernel/mock/mock_kernels.dart';
 import 'package:baocode/kernel/local_cli_sessions.dart';
 import 'package:baocode/kernel/omp/native_omp.dart';
 import 'package:baocode/kernel/omp/omp_history.dart';
+import 'package:baocode/kernel/omp/omp_locator.dart';
 import 'package:baocode/kernel/omp/omp_session.dart';
 import 'package:baocode/kernel/transcript.dart';
 import 'package:baocode/models/channel_routing.dart';
@@ -204,7 +205,15 @@ openOmpWindows(
   final previous = DataDirectory.current;
   final finder = ModelProviders.findOmp;
   DataDirectory.current = DataDirectory(p.join(cwd.parent.path, 'app data'));
-  ModelProviders.findOmp = (_) => exe;
+  final installedHost = Platform.environment['OPEN_BAOCODE_INSTALLED_HOST'];
+  ModelProviders.findOmp = installedHost == null
+      ? (_) => exe
+      : (configured) => OmpLocator.forHost(
+          host: installedHost,
+          configured: configured,
+          env: const {},
+          packaged: true,
+        );
   final store = ModelProviders.current = ModelProviders.memory(
     providers: [
       for (final id in ['first', 'preset', 'right', 'public'])

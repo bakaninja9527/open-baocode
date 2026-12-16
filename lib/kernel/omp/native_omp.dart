@@ -178,20 +178,23 @@ class OmpProcess implements OmpWire {
     }
     final home = await Directory.systemTemp.createTemp('open-bao-omp-');
     try {
+      final bundle = OmpBundle.fromEntry(exe);
+      final sdk = runtime?.sdk ?? OmpInstallation.find(exe, environment);
+      if (bundle != null && sdk == null) {
+        throw const ClaudeUnavailable('Bundled Oh My Pi is incomplete.');
+      }
       final agent = await Directory(p.join(home.path, 'agent')).create();
       final env = isolatedEnvironment(environment, home.path, agent.path, exe);
       // Compatibility mode can use the same installed npm binary. Both
       // paths can launch a daemon that outlives the controlling RPC process.
-      final retirement = await OmpRetirement.prepare(
-        home,
-        runtime?.sdk ?? OmpInstallation.find(exe, environment),
-      );
+      final retirement = await OmpRetirement.prepare(home, sdk);
       if (runtime != null) {
         final script = await runtime.installBridge(home);
         final process = await Process.start(
           runtime.sdk.bun,
           [
             '--no-install',
+            '--no-env-file',
             script,
             '--mode',
             'rpc',
@@ -248,7 +251,9 @@ class OmpProcess implements OmpWire {
           },
         }),
       );
-      final (command, prefix) = _program(exe, environment);
+      final (command, prefix) = bundle == null
+          ? _program(exe, environment)
+          : (bundle.bun, ['--no-install', '--no-env-file', bundle.entry]);
       final process = await Process.start(
         command,
         [
@@ -300,10 +305,14 @@ class OmpProcess implements OmpWire {
     String agent,
     String executable,
   ) {
+    final bundle = OmpBundle.fromEntry(executable);
     final path = {
-      p.dirname(executable),
-      if (Platform.isMacOS) ...['/opt/homebrew/bin', '/usr/local/bin'],
-      if (Platform.isWindows && parent['USERPROFILE'] != null)
+      p.dirname(bundle?.bun ?? executable),
+      if (bundle == null && Platform.isMacOS) ...[
+        '/opt/homebrew/bin',
+        '/usr/local/bin',
+      ],
+      if (bundle == null && Platform.isWindows && parent['USERPROFILE'] != null)
         p.join(parent['USERPROFILE']!, '.bun', 'bin'),
       for (final dir in (parent['PATH'] ?? parent['Path'] ?? '').split(
         Platform.isWindows ? ';' : ':',
@@ -352,6 +361,7 @@ class OmpProcess implements OmpWire {
       'OMP_DAEMON_DIR': p.join(home, 'daemon'),
       'OMP_DAEMON_IDLE_GRACE_MS': '350',
       'BUN_CONFIG_NO_LOAD_ENV': '1',
+      if (bundle != null) 'BUN_INSTALL_CACHE_DIR': p.join(home, 'bun-cache'),
     };
   }
 

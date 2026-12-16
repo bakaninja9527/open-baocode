@@ -32,7 +32,7 @@ def verify_install(resources, binary, revision):
     print(f'Checked installed AOT revision {revision[:10]} and {len(expected)} OMP modules.')
 
 
-def verify(assets, version, *, desktop_preview=False):
+def verify(assets, version, *, desktop_preview=False, test_pair=False):
     platforms = (
         "linux-x64", "linux-arm64", "linux-riscv64", "darwin-arm64",
         "darwin-x64", "windows-x64", "windows-arm64",
@@ -44,6 +44,8 @@ def verify(assets, version, *, desktop_preview=False):
         "mac-arm64.zip", "mac-x64.zip", "linux-amd64.deb", "linux-arm64.deb",
         "linux-amd64.tar.gz", "linux-arm64.tar.gz",
     }
+    if test_pair:
+        expected = {"setup.exe", "arm64.dmg", "mac-arm64.zip"}
     for suffix in sorted(expected):
         asset = assets / f"Open-BaoCode-{version}-{suffix}"
         check(asset.is_file() and asset.stat().st_size > 0, f"Missing {asset}")
@@ -51,6 +53,10 @@ def verify(assets, version, *, desktop_preview=False):
             with ZipFile(asset) as archive:
                 check("Open-BaoCode.app/Contents/MacOS/Open-BaoCode" in archive.namelist(),
                       f"Unexpected macOS bundle in {asset}")
+                for path in ("bin/bun", "runtime.json", "licenses/inventory.json",
+                             "node_modules/@oh-my-pi/pi-coding-agent/src/sdk.ts"):
+                    check("Open-BaoCode.app/Contents/Resources/omp/" + path in archive.namelist(),
+                          f"Missing bundled runtime file {path} in {asset}")
                 check(archive.testzip() is None, f"Invalid ZIP {asset}")
     manifest = json.loads((assets / "servers.json").read_text())
     check(manifest["version"] == (assets / "VERSION").read_text().strip(),
@@ -69,6 +75,8 @@ def verify(assets, version, *, desktop_preview=False):
         check(extension.testzip() is None, "Invalid browser extension")
     for name in ["LICENSE", "NOTICE.md", f"Open-BaoCode-v{version}-source.tar.gz"]:
         check((assets / name).stat().st_size > 0, f"Missing {name}")
+    kits = list(assets.glob("Open-BaoCode-OMP-*-Bun-*-sources.tar"))
+    check(len(kits) == 1 and kits[0].stat().st_size > 0, "Missing matching runtime source kit")
     print(f"Verified {len(expected)} desktop packages and {len(platforms)} SSH helpers.")
 
 
@@ -78,4 +86,7 @@ if __name__ == "__main__":
         verify_install(Path(resources), Path(binary), revision)
         sys.exit(0)
     marketing = re.search(r"^version:\s*([0-9]+\.[0-9]+\.[0-9]+)", Path("pubspec.yaml").read_text(), re.M)
-    verify(Path(sys.argv[1]), marketing.group(1), desktop_preview=sys.argv[2:] == ["--desktop-preview"])
+    flags = set(sys.argv[2:])
+    check(flags <= {"--desktop-preview", "--test-pair"}, "Invalid verification options")
+    verify(Path(sys.argv[1]), marketing.group(1), desktop_preview="--desktop-preview" in flags,
+           test_pair="--test-pair" in flags)

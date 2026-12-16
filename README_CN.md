@@ -7,7 +7,8 @@ Open-BaoCode 是由社区维护的桌面编程助手和 IDE，支持 Windows、m
 ## 配置模型
 
 - 在「设置 → 渠道」添加供应商或订阅账号。给不同渠道的模型填入相同的统一模型名，聊天时就能从一个入口选用它们。可设置优先级、相对成本、信任和上游预设。
-- 在「设置 → 内核」检查程序和全局规则文件。使用原生 Codex 需要单独安装 [Codex CLI](https://developers.openai.com/codex/cli/)。ChatGPT 和兼容 Responses 的 GPT 优先使用 Codex，Claude 和 DeepSeek 默认使用可用的 Claude Code 或内置内核，Antigravity 订阅使用官方 agy。内置内核无需另装 CLI。兼容的 API 模型还可以选择 [Oh My Pi](docs/native-workflow.md#oh-my-pi)，使用原生子任务、交互终端和语言服务。
+- 在「设置 → 内核」检查程序和全局规则文件。使用原生 Codex 需要单独安装 [Codex CLI](https://developers.openai.com/codex/cli/)。ChatGPT 和兼容 Responses 的 GPT 优先使用 Codex，Claude 和 DeepSeek 默认使用可用的 Claude Code 或内置内核，Antigravity 订阅使用官方 agy。
+- 桌面安装包已包含 [Oh My Pi](docs/native-workflow.md#oh-my-pi) 和运行所需组件。在「设置 → 模型」为兼容的 API 模型选择它即可使用。也可以在「设置 → 内核」指定外部版本，清空路径即可恢复内置版。
 - 在「设置 → 模型」选择每个模型的内核和全局规则。默认跟随内核，也能选择原始文件。切换兼容渠道时保留选择。上游自带预设时跳过本地扩展，项目规则仍然生效。
 
 聊天标题栏的文档按钮可查看本地提示词、指定当前会话的渠道或开启隔离。开启会话工具后，可以对 Codex 说「让 Claude Code 独立审查刚才的修改」。核对文件和渠道后，审查会话按需读取冻结的差异，完成后自动回报。重试中断任务前请先检查已执行的操作。
