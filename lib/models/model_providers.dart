@@ -8,6 +8,7 @@ import 'channel_routing.dart';
 import 'engine_route.dart';
 import 'global_rules.dart';
 import 'model_provider.dart';
+import 'omp_policy.dart';
 import 'secret_store.dart';
 
 part 'model_plan.dart';
@@ -143,6 +144,11 @@ class ModelProviders extends ChangeNotifier {
       paths.isEmpty ? null : paths.toList(),
     );
   }
+
+  static const ompProfileKey = 'models.ompProfile';
+  OmpProfile get ompProfile => OmpProfile.read(_read(ompProfileKey));
+  Future<void> setOmpProfile(OmpProfile profile) =>
+      _write(ompProfileKey, profile.toJson());
 
   static const ompPathKey = 'models.ompExecutable';
   static String? Function(String? configured) findOmp = (_) => null;

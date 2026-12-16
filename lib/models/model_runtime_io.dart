@@ -21,6 +21,7 @@ import 'launch_environment.dart';
 import 'model_provider.dart';
 import 'model_providers.dart';
 import 'model_runtime.dart';
+import 'omp_policy.dart';
 import 'provider_accounts_io.dart';
 import 'proxy/model_proxy.dart';
 import 'upstream.dart';
@@ -57,6 +58,9 @@ final ModelProxy _proxy = ModelProxy(
   ),
   usage: () => UsageLedger.current,
 );
+
+Future<ProxyEndpoint> openOmpGrant(String connection, OmpGrant grant) =>
+    _proxy.ompEndpoint(connection, grant);
 
 Future<ProxyEndpoint> openOmpEndpoint(String provider, ChannelScope scope) {
   if (!scope.mainOnly || scope.candidates(scope.origin).isEmpty) {

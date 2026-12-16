@@ -201,19 +201,46 @@ class _ChannelAttempt {
   }
 }
 
+typedef _ChannelLease = ({
+  String provider,
+  ChannelScope scope,
+  OmpGrant? grant,
+});
+
 extension ChannelDispatch on ModelProxy {
   /// Scope the credential to this process, including role overrides. Only the
   /// in-memory proxy knows the policy, so omitting a header cannot remove it.
   Future<ProxyEndpoint> channelEndpoint(String id, ChannelScope scope) async {
+    return _lease(id, scope);
+  }
+
+  /// Each native role gets a separate capability for the lifetime of this
+  /// process. The virtual URL contains neither an upstream nor an account.
+  Future<ProxyEndpoint> ompEndpoint(String connection, OmpGrant grant) {
+    final scope = grant.scope;
+    if (!scope.mainOnly ||
+        scope.reviewOnly ||
+        scope.candidates(scope.origin).isEmpty ||
+        !RegExp(r'^[a-zA-Z0-9_-]{1,80}$').hasMatch(connection)) {
+      throw StateError('No authorized channel for this role.');
+    }
+    return _lease('omp-$connection', scope, grant);
+  }
+
+  Future<ProxyEndpoint> _lease(
+    String id,
+    ChannelScope scope, [
+    OmpGrant? grant,
+  ]) async {
     final base = await endpoint(id);
     if (scope.closed) throw StateError('This conversation was closed.');
     final key = ModelProxy._newToken();
-    _scopes[key] = (provider: id, scope: scope);
+    _scopes[key] = (provider: id, scope: scope, grant: grant);
     scope.onClose(() => _scopes.remove(key));
     return (baseUrl: base.baseUrl, token: key);
   }
 
-  ChannelScope? _scopeOf(HttpRequest request) {
+  _ChannelLease? _scopeOf(HttpRequest request) {
     final auth = request.headers.value(HttpHeaders.authorizationHeader);
     final key = auth != null && auth.startsWith('Bearer ')
         ? auth.substring(7).trim()
@@ -226,7 +253,7 @@ extension ChannelDispatch on ModelProxy {
         lease.scope.closed) {
       return null;
     }
-    return lease.scope;
+    return lease;
   }
 
   Future<void> _dispatch(

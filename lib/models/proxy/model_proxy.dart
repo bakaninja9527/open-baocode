@@ -19,6 +19,7 @@ import '../codex/codex_api.dart';
 import '../codex/codex_service.dart';
 import '../launch_environment.dart';
 import '../model_provider.dart';
+import '../omp_policy.dart';
 import '../upstream.dart';
 import 'prompt_cache_key.dart';
 import 'translate/antigravity_request.dart';
@@ -128,7 +129,7 @@ class ModelProxy {
         String,
         ({NativeCodexTarget target, String session, ChannelScope? scope})
       >{};
-  final _scopes = <String, ({String provider, ChannelScope scope})>{};
+  final _scopes = <String, _ChannelLease>{};
   // An endpoint may reject one conversation's input while another works.
   // Only authoritative provider account limits are shared between sessions.
   final _cooldowns = Expando<Map<String, DateTime>>();
@@ -266,7 +267,8 @@ class ModelProxy {
       if (segments.length >= 4 && segments[3] == 'responses') {
         return await _nativeResponses(request);
       }
-      final scope = _scopeOf(request);
+      final lease = _scopeOf(request);
+      final scope = lease?.scope;
       if (scope == null && !_authorized(request)) {
         return await _fail(response, 401, 'Not this proxy\'s token');
       }
@@ -294,6 +296,15 @@ class ModelProxy {
           'No such endpoint: ${request.uri.path}',
         );
       }
+      final grant = lease?.grant;
+      if (grant != null && body['model'] != grant.wireId) {
+        response.headers.set('x-should-retry', 'false');
+        return await _fail(
+          response,
+          403,
+          'This model is not assigned to this Oh My Pi role.',
+        );
+      }
       // A model of another upstream (a subagent's, `@<id>/<model>`): to
       // that one, by its own name.
       final ref = parseModelRef('${body['model'] ?? ''}');
@@ -303,7 +314,7 @@ class ModelProxy {
       }
       final suffix = parseSuffix(ref?.model ?? '${body['model'] ?? ''}');
       final name = suffix.modelName.trim();
-      final logical = modelRef(wanted, name);
+      final logical = grant?.scope.origin ?? modelRef(wanted, name);
       // Claude Code calls count_tokens once per tool or message fragment.
       // Repeating the entire user file in these probes inflates the sum.
       // A full system prompt still gets the same rules as generation does.
@@ -319,7 +330,8 @@ class ModelProxy {
         logical,
         response,
         (channel) async {
-          final extra = channel.protocol.proxied && suffix.hasSuffix
+          final extra =
+              grant == null && channel.protocol.proxied && suffix.hasSuffix
               ? '(${suffix.rawSuffix})'
               : '';
           final original = jsonDecode(text) as Map<String, Object?>;
@@ -336,7 +348,7 @@ class ModelProxy {
                 ? await scope.roleTemplate?.call(channel)
                 : null,
           );
-          if (ref != null) {
+          if (grant == null && ref != null) {
             outgoing['model'] = modelRef(
               channel.provider.id,
               '${outgoing['model']}',
@@ -353,6 +365,7 @@ class ModelProxy {
         },
         background:
             countTokens ||
+            (grant != null && grant.role != OmpRole.main) ||
             request.headers.value(UsageHeaders.agentId) != null ||
             request.headers.value(UsageHeaders.session) != null ||
             switch (UsageClass.parse(

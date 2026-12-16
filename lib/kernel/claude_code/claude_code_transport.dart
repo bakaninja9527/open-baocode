@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../../models/channel_routing.dart';
 import '../../models/launch_environment.dart';
+import '../../models/omp_policy.dart';
 import '../commit_attribution.dart';
 import '../delegation.dart';
 import '../extension_switches.dart';
@@ -75,6 +76,7 @@ class ClaudeLaunch {
     this.codexExecutable,
     this.omp,
     this.ompExecutable,
+    this.ompProfile,
     this.settingsPath,
     this.promptPath,
     this.directories = const [],
@@ -214,6 +216,7 @@ class ClaudeLaunch {
   final String? codexExecutable;
   final ({String providerId, String modelId, String? effort})? omp;
   final String? ompExecutable;
+  final OmpProfile Function()? ompProfile;
 
   /// A file the flag settings ([settings]) are written to, given in their
   /// place: so that a key in them is in no command line.
@@ -281,6 +284,7 @@ class ClaudeLaunch {
     codexExecutable: codexExecutable,
     omp: omp,
     ompExecutable: ompExecutable,
+    ompProfile: ompProfile,
     settingsPath: settingsPath ?? this.settingsPath,
     promptPath: promptPath ?? this.promptPath,
     directories: directories,

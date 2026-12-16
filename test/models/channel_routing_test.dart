@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:baocode/models/channel_routing.dart';
+import 'package:baocode/models/launch_environment.dart';
+import 'package:baocode/models/omp_policy.dart';
 import 'package:baocode/models/model_provider.dart';
 import 'package:baocode/models/model_providers.dart';
 import 'package:baocode/models/proxy/model_proxy.dart';
@@ -218,6 +220,225 @@ void main() {
     await proxy.close();
     await server.close(force: true);
     providers.dispose();
+  });
+
+  Future<int> roleRequest(
+    ProxyEndpoint endpoint,
+    String model, {
+    String? path,
+  }) async {
+    final client = HttpClient()..findProxy = (_) => 'DIRECT';
+    try {
+      final req = await client.postUrl(
+        Uri.parse('${path ?? endpoint.baseUrl}/v1/messages'),
+      );
+      req.headers.set('authorization', 'Bearer ${endpoint.token}');
+      req.headers.contentType = ContentType.json;
+      req.write(
+        jsonEncode({
+          'model': model,
+          'max_tokens': 2048,
+          'system': [
+            {'type': 'text', 'text': 'Native core'},
+          ],
+          'messages': [
+            {'role': 'user', 'content': _secret},
+          ],
+        }),
+      );
+      final result = await req.close();
+      await result.drain<void>();
+      return result.statusCode;
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  ChannelScope ompParent({String? pin, String project = 'project'}) =>
+      ChannelScope(
+        origin: origin,
+        catalog: () => providers.channels,
+        restricted: () => restricted,
+        pin: pin,
+        mainOnly: true,
+        template: _template,
+        compatible: OmpGrant.supports,
+        roleTemplate: (c) async => 'role-${c.group}',
+        onSelected: (c) => selected.add(c.provider.id),
+      )..projectInstructions = project;
+
+  Future<Map<OmpRole, OmpGrant>> issue(
+    ChannelScope parent, {
+    OmpProfile profile = const OmpProfile(),
+    bool delegated = false,
+    bool Function()? active,
+  }) async => {
+    for (final grant in await OmpGrant.issue(
+      parent: parent,
+      model: _model,
+      window: 120000,
+      profile: profile,
+      delegated: delegated,
+      current: active ?? () => true,
+    ))
+      grant.role: grant,
+  };
+
+  test(
+    'virtual OMP roles bind one model, project and endpoint per window',
+    () async {
+      await add('a');
+      await add('b', alias: 'Review');
+      final first = ompParent(project: 'first project');
+      final second = ompParent(project: 'second project');
+      const profile = OmpProfile(models: {OmpRole.review: 'group:review'});
+      final a = await issue(first, profile: profile);
+      final b = await issue(second, profile: profile);
+      expect(a.keys, [OmpRole.main, OmpRole.task, OmpRole.review]);
+      final main = await proxy.ompEndpoint('first', a[OmpRole.main]!);
+      final grant = a[OmpRole.review]!;
+      final review = await proxy.ompEndpoint('first', grant);
+      final other = await proxy.ompEndpoint('second', b[OmpRole.review]!);
+      expect({main.token, review.token, other.token}, hasLength(3));
+      expect(main.baseUrl, review.baseUrl);
+      expect(main.baseUrl, isNot(other.baseUrl));
+      expect(await roleRequest(main, grant.wireId), 403);
+      expect(await roleRequest(review, _model), 403);
+      expect(await roleRequest(review, grant.scope.origin), 403);
+      expect(await roleRequest(review, grant.wireId, path: other.baseUrl), 401);
+      expect(hits, isEmpty);
+      expect(await roleRequest(main, _model), 200);
+      expect(await roleRequest(review, grant.wireId), 200);
+      first.close();
+      expect(await roleRequest(review, grant.wireId), 401);
+      expect(await roleRequest(other, grant.wireId), 200);
+      expect(hits, ['a', 'b', 'b']);
+      expect(selected, ['a']);
+      expect(
+        keys.every(
+          (key) =>
+              key != null &&
+              ![main.token, review.token, other.token].any(key.contains),
+        ),
+        isTrue,
+      );
+      expect(bodies[0]['system'].toString(), contains(_template));
+      expect(bodies[1]['model'], 'b/$_model');
+      expect(
+        bodies[1]['system'].toString(),
+        allOf(
+          contains('Native core'),
+          contains('first project'),
+          contains('role-group:review'),
+          isNot(contains(_template)),
+        ),
+      );
+      expect(
+        bodies.last['system'].toString(),
+        allOf(contains('second project'), isNot(contains('first project'))),
+      );
+      second.close();
+    },
+  );
+
+  test('OMP background roles follow trust changes and preset-to-raw relay independently', () async {
+    restricted = true;
+    await add('a', trusted: true);
+    await add('p', alias: 'Utility', priority: 1);
+    await add('b', alias: 'Utility', trusted: true, preset: true, priority: 2);
+    await add('c', alias: 'Utility', trusted: true, priority: 3);
+    failure('b', 429);
+    var active = true;
+    final parent = ompParent();
+    final choices = await issue(
+      parent,
+      active: () => active,
+      profile: const OmpProfile(
+        models: {
+          OmpRole.task: OmpProfile.off,
+          OmpRole.review: 'missing',
+          OmpRole.advisor: 'group:utility',
+          OmpRole.helper: 'group:utility',
+        },
+      ),
+    );
+    expect(choices.keys, [OmpRole.main, OmpRole.advisor, OmpRole.helper]);
+    final helper = choices[OmpRole.helper]!;
+    final endpoint = await proxy.ompEndpoint('parent', helper);
+    expect(await roleRequest(endpoint, helper.wireId), 200);
+    expect(selected, isEmpty);
+    expect(hits, ['b', 'c']);
+    expect(
+      bodies[0]['system'].toString(),
+      allOf(contains('project'), isNot(contains('role-'))),
+    );
+    expect(
+      bodies[1]['system'].toString(),
+      allOf(contains('project'), contains('role-group:utility')),
+    );
+    final advisor = choices[OmpRole.advisor]!;
+    final review = await proxy.ompEndpoint('parent', advisor);
+    replies['b'] = (out) async {
+      await providers.setChannelRule(
+        ChannelRule.providerKey('c'),
+        const ChannelRule(),
+      );
+      out.statusCode = 503;
+    };
+    expect(await roleRequest(review, advisor.wireId), 503);
+    expect(hits, ['b', 'c', 'b']);
+    active = false;
+    expect(await roleRequest(endpoint, helper.wireId), 403);
+    expect(hits, ['b', 'c', 'b']);
+    parent.close();
+  });
+
+  test('OMP pins, delegated tasks and subscription models cannot widen an assignment', () async {
+    await add('a');
+    await add('b', alias: 'Worker');
+    await add('c', alias: 'Account', protocol: ProviderProtocol.codex);
+    const options = OmpProfile(
+      models: {
+        OmpRole.task: 'group:worker',
+        OmpRole.review: 'group:account',
+        OmpRole.helper: 'group:deleted',
+      },
+    );
+    final normal = await issue(ompParent(), profile: options);
+    expect(normal.keys, [OmpRole.main, OmpRole.task]);
+    final pinned = await issue(ompParent(pin: origin), profile: options);
+    expect(pinned.keys, [OmpRole.main]);
+    final child = await issue(ompParent(), profile: options, delegated: true);
+    expect(child.keys, [OmpRole.main]);
+    final endpoint = await proxy.ompEndpoint('child', child.values.first);
+    restricted = true;
+    expect(await roleRequest(endpoint, _model), 403);
+    expect(hits, isEmpty);
+  });
+
+  test('OMP accepts only explicit optional role assignments and preserves user choices', () async {
+    final defaults = providers.ompProfile;
+    expect(defaults.choice(OmpRole.task), '');
+    expect(defaults.choice(OmpRole.helper), OmpProfile.off);
+    expect(defaults.choice(OmpRole.advisor), OmpProfile.off);
+    final custom = defaults
+        .withRole(OmpRole.advisor, 'group:extra')
+        .withRole(OmpRole.review, OmpProfile.off);
+    await providers.setOmpProfile(custom);
+    expect(providers.ompProfile.fingerprint, custom.fingerprint);
+    expect(providers.ompProfile.choice(OmpRole.advisor), 'group:extra');
+    expect(
+      OmpProfile.read({
+        'models': {'task': 123},
+      }).choice(OmpRole.task),
+      OmpProfile.off,
+    );
+    expect(
+      OmpProfile.read({
+        'models': {'main': 'group:other'},
+      }).choice(OmpRole.main),
+      '',
+    );
   });
 
   test('automatic mapping is opt-in and preserves model variants', () async {

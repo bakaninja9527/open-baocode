@@ -1206,6 +1206,7 @@ class ClaudeCodeKernel
                 )
               : null,
           ompExecutable: useOmp ? _providers.ompExecutable : null,
+          ompProfile: useOmp ? () => _providers.ompProfile : null,
           directories: [...?workspace?.folders, ...?workspace?.reaches],
           folderInstructions: workspace?.folders.isNotEmpty ?? false,
           // Long pastes are kept on this machine: only its agent reads them.
@@ -4106,7 +4107,8 @@ class ClaudeCodeKernel
         ),
         // Which one, when it is too old: another, newer, may be the
         // terminal's.
-        detail: _launchedEngine == ModelEngine.claude &&
+        detail:
+            _launchedEngine == ModelEngine.claude &&
                 _tooOld(stderr) &&
                 executable != null
             ? '$printed\n\nThe one run: $executable'
@@ -4870,6 +4872,7 @@ class ClaudeCodeKernel
     final native = route == ModelEngine.codex || route == ModelEngine.omp
         ? jsonEncode([
             info.id,
+            if (route == ModelEngine.omp) _providers.ompProfile.fingerprint,
             _effortFor(provider, info),
             _pickedFast[model] ?? false,
             route == ModelEngine.omp

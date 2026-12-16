@@ -228,9 +228,7 @@ extension ModelPlanning on ModelProviders {
   bool compatibleChannel(ModelEngine engine, ModelChannel channel) =>
       switch (engine) {
         ModelEngine.codex => channel.responses,
-        ModelEngine.omp =>
-          ProviderProtocol.forModels.contains(channel.protocol) &&
-              !channel.provider.protocol.usesAccounts,
+        ModelEngine.omp => OmpGrant.supports(channel),
         ModelEngine.claude => !builtinCoreOnly(channel.provider),
         ModelEngine.agy => false,
         ModelEngine.builtin || ModelEngine.auto => true,

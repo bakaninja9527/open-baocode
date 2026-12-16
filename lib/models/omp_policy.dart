@@ -1,0 +1,200 @@
+import 'dart:convert';
+
+import 'channel_routing.dart';
+import 'model_provider.dart';
+
+/// Only these roles can receive a local, revocable model capability.
+/// An empty choice follows the conversation. Other choices are the logical
+/// group keys from ChannelCatalog, including the @provider/id of a singleton.
+enum OmpRole { main, task, review, advisor, helper }
+
+class OmpProfile {
+  const OmpProfile({
+    this.compatibility = false,
+    this.models = const {},
+    this.skills = const [],
+    this.extensions = const [],
+    this.mcp = '',
+    this.languageServers = false,
+    this.terminal = false,
+  });
+
+  static const off = '!';
+  final bool compatibility;
+  final Map<OmpRole, String> models;
+  final List<String> skills;
+  final List<String> extensions;
+  final String mcp;
+  final bool languageServers;
+  final bool terminal;
+
+  String choice(OmpRole role) => switch (role) {
+    OmpRole.main => '',
+    OmpRole.task || OmpRole.review => models[role] ?? '',
+    // Auxiliary model calls and external processes require an explicit choice.
+    OmpRole.advisor || OmpRole.helper => models[role] ?? off,
+  };
+
+  static OmpProfile read(Object? data) {
+    if (data is! Map) return const OmpProfile();
+    final models = data['models'];
+    List<String> paths(String key) => switch (data[key]) {
+      final List items => List.unmodifiable(
+        items
+            .whereType<String>()
+            .map((p) => p.trim())
+            .where((p) => p.isNotEmpty)
+            .toSet(),
+      ),
+      _ => const [],
+    };
+    return OmpProfile(
+      compatibility: data['compatibility'] == true,
+      models: Map.unmodifiable({
+        if (models is Map)
+          for (final role in OmpRole.values.skip(1))
+            if (models.containsKey(role.name))
+              role: models[role.name] is String
+                  ? models[role.name] as String
+                  : off,
+      }),
+      skills: paths('skills'),
+      extensions: paths('extensions'),
+      mcp: data['mcp'] is String ? (data['mcp'] as String).trim() : '',
+      languageServers: data['languageServers'] == true,
+      terminal: data['terminal'] == true,
+    );
+  }
+
+  Map<String, Object?> toJson() => {
+    if (compatibility) 'compatibility': true,
+    'models': {
+      for (final role in OmpRole.values.skip(1)) role.name: choice(role),
+    },
+    if (skills.isNotEmpty) 'skills': skills,
+    if (extensions.isNotEmpty) 'extensions': extensions,
+    if (mcp.isNotEmpty) 'mcp': mcp,
+    if (languageServers) 'languageServers': true,
+    if (terminal) 'terminal': true,
+  };
+
+  String get fingerprint => jsonEncode(toJson());
+
+  OmpProfile withRole(OmpRole role, String value) => read({
+    ...toJson(),
+    'models': {
+      for (final r in OmpRole.values.skip(1))
+        r.name: r == role ? value : choice(r),
+    },
+  });
+}
+
+class OmpGrant {
+  const OmpGrant(this.role, this.wireId, this.scope, this.window);
+  final OmpRole role;
+  final String wireId;
+  final ChannelScope scope;
+  final int window;
+
+  static bool supports(ModelChannel channel) =>
+      ProviderProtocol.forModels.contains(channel.protocol) &&
+      !channel.provider.protocol.usesAccounts;
+
+  /// The role never supplies a provider or an arbitrary ref. Its entire
+  /// authority is one model in this conversation. Recheck the parent,
+  /// settings, trust, group membership and pin on every outbound attempt.
+  static Future<List<OmpGrant>> issue({
+    required ChannelScope parent,
+    required String model,
+    required int window,
+    required OmpProfile profile,
+    required bool Function() current,
+    bool delegated = false,
+  }) async {
+    if (!parent.mainOnly ||
+        parent.reviewOnly ||
+        parent.closed ||
+        parent.group == null ||
+        !current()) {
+      throw StateError('No active Oh My Pi conversation.');
+    }
+    final grants = <OmpGrant>[];
+    final templates = <String, String>{parent.group!: parent.template};
+    final names = {model};
+    final initiallyPrivate = parent.restricted();
+    // Becoming private also invalidates optional networked integrations.
+    // Only a freshly launched private profile can continue in that case.
+    bool active() =>
+        !parent.closed &&
+        current() &&
+        initiallyPrivate == parent.restricted() &&
+        parent.candidates(parent.origin).any(supports);
+    for (final role in OmpRole.values) {
+      final choice = profile.choice(role);
+      if (choice == OmpProfile.off) continue;
+      final group = choice.isEmpty ? parent.group! : choice;
+      final same = group == parent.group;
+      if (delegated && !same) continue;
+      final pin = parent.pin;
+      bool allowed(ModelChannel c) =>
+          active() &&
+          c.group == group &&
+          supports(c) &&
+          (parent.compatible?.call(c) ?? true) &&
+          (pin == null ||
+              (same
+                  ? c.ref == pin
+                  : c.provider.id ==
+                        parent.catalog().members[pin]?.provider.id));
+      final available = parent
+          .catalog()
+          .inGroup(group, restricted: initiallyPrivate)
+          .where(allowed)
+          .toList();
+      // A revoked or missing explicit selection cannot fall back to the
+      // parent's (possibly unrelated) model. Omit its native tool instead.
+      if (available.isEmpty) continue;
+      final source = available.first;
+      final ref = same ? parent.origin : source.ref;
+      if (parent.localExtensions && !templates.containsKey(group)) {
+        templates[group] = await parent.roleTemplate?.call(source) ?? '';
+      }
+      if (!active()) break;
+      final scope = ChannelScope(
+        origin: ref,
+        mainOnly: true,
+        catalog: parent.catalog,
+        restricted: parent.restricted,
+        compatible: allowed,
+        pin: same ? pin : null,
+        template: templates[group] ?? '',
+        localExtensions: parent.localExtensions,
+        onSelected: role == OmpRole.main ? parent.onSelected : null,
+        firstResponseTimeout: parent.firstResponseTimeout,
+      )..projectInstructions = parent.projectInstructions;
+      parent.onClose(scope.close);
+      var alias = model;
+      if (role != OmpRole.main) {
+        alias = 'open-bao-${role.name}';
+        while (!names.add(alias)) {
+          alias = 'v-$alias';
+        }
+      }
+      final size = available.fold<int>(same ? window : 1000000, (limit, item) {
+        final tokens = item.model.contextWindow ?? (same ? window : 200000);
+        return tokens < limit ? tokens : limit;
+      });
+      grants.add(OmpGrant(role, alias, scope, size.clamp(4096, 1000000)));
+    }
+    if (!active() ||
+        grants.isEmpty ||
+        grants.first.role != OmpRole.main ||
+        grants.first.scope.candidates(parent.origin).isEmpty) {
+      for (final grant in grants) {
+        grant.scope.close();
+      }
+      throw StateError('No eligible Oh My Pi channel.');
+    }
+    return grants;
+  }
+}
