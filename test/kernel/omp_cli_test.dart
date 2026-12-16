@@ -111,8 +111,9 @@ void main() {
           if (await dir.exists()) await dir.delete(recursive: true);
         }
       });
-      Future<({OmpRetirement owner, Process peer, Directory home})>
-      boot() async {
+      Future<({OmpRetirement owner, Process peer, Directory home})> boot({
+        bool cold = false,
+      }) async {
         final home = await Directory.systemTemp.createTemp('open-bao-omp-');
         homes.add(home);
         final agent = await Directory(p.join(home.path, 'agent')).create();
@@ -126,14 +127,21 @@ void main() {
         // Outlast desktop shutdown unless the SDK asks this exact helper
         // to close. A global process-name cleanup would also stop its peer.
         env['OMP_DAEMON_IDLE_GRACE_MS'] = '45000';
+        // Reproduce the gap between opening the store and listening on
+        // IPC. This is a new empty test directory. The daemon itself is
+        // the installed OMP SDK and has a much longer idle timeout.
+        final db = File(p.join(home.path, 'daemon', 'daemon.db'));
         final entry = p.join(sdk.root, 'src', 'daemon', 'server.ts');
+        final delay = cold
+            ? 'await Bun.write(${jsonEncode(db.path)}, ""); await Bun.sleep(720);'
+            : '';
         final peer = await Process.start(
           sdk.bun,
           [
             '--no-install',
             '--no-env-file',
             '--eval',
-            'const {startDaemonFromEnvironment}=await import(${jsonEncode(Uri.file(entry).toString())}); await startDaemonFromEnvironment();',
+            'const {startDaemonFromEnvironment}=await import(${jsonEncode(Uri.file(entry).toString())}); $delay await startDaemonFromEnvironment();',
           ],
           workingDirectory: home.path,
           environment: env,
@@ -144,7 +152,6 @@ void main() {
         unawaited(peer.stderr.drain<void>());
         unawaited(peer.stdin.close());
         unawaited(peer.exitCode.then<void>((_) => exits.add(peer.pid)));
-        final db = File(p.join(home.path, 'daemon', 'daemon.db'));
         for (
           var i = 0;
           i < 300 && !db.existsSync() && !exits.contains(peer.pid);
@@ -153,11 +160,13 @@ void main() {
           await Future<void>.delayed(const Duration(milliseconds: 50));
         }
         expect(db.existsSync(), isTrue);
-        await Future<void>.delayed(const Duration(milliseconds: 250));
+        if (!cold) {
+          await Future<void>.delayed(const Duration(milliseconds: 250));
+        }
         return (owner: owner, peer: peer, home: home);
       }
 
-      final a = await boot(), b = await boot();
+      final b = await boot(), a = await boot(cold: true);
       expect(exits, isEmpty);
       expect(await a.owner.shutdown(), isTrue);
       expect(await a.peer.exitCode.timeout(const Duration(seconds: 10)), 0);

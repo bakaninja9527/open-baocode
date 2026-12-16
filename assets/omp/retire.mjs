@@ -13,24 +13,36 @@ async function retire() {
       !owner || !/^\.desktop-[a-f0-9-]{36}$/.test(owner) ||
       process.env.OMP_DAEMON_TCP || dir !== path.join(home, "daemon") ||
       process.env.PI_CODING_AGENT_DIR !== path.join(home, "agent")) return false;
-  for (const location of [home, dir]) {
-    const stat = await lstat(location);
-    if (!stat.isDirectory() || stat.isSymbolicLink()) return false;
+  async function ownsDirectory() {
+    for (const location of [home, dir]) {
+      const stat = await lstat(location);
+      if (!stat.isDirectory() || stat.isSymbolicLink()) return false;
+    }
+    return (await lstat(path.join(dir, owner))).isFile();
   }
-  if (!(await lstat(path.join(dir, owner))).isFile()) return false;
+  if (!await ownsDirectory()) return false;
   const sdk = part => import(pathToFileURL(path.join(root, "src", "daemon", part + ".ts")).href);
   const { daemonDir } = await sdk("paths");
   const { probeDaemon } = await sdk("client");
   if (daemonDir() !== dir || process.env.OMP_DAEMON_TCP) return false;
   // probeDaemon() without a capability only attaches. It will not launch
   // or upgrade a daemon. Do not read pid files or signal a process tree.
-  const client = await probeDaemon();
-  if (!client) return false;
-  try {
-    await client.request({ op: "shutdown" });
-    return true;
-  } finally {
-    client.close();
+  // The store opens before the IPC listener. A cold machine can be in
+  // this interval even after the owning client has exited. Retry only
+  // attachment, never a shutdown that was already sent.
+  for (const delay of [0, 180, 360, 720]) {
+    if (delay) await Bun.sleep(delay);
+    if (!await ownsDirectory()) return false;
+    const client = await probeDaemon();
+    if (!client) continue;
+    try {
+      if (!await ownsDirectory()) return false;
+      await client.request({ op: "shutdown" });
+      return true;
+    } finally {
+      client.close();
+    }
   }
+  return false;
 }
 process.exit((await retire().catch(() => false)) ? 0 : 1);
