@@ -35,7 +35,7 @@ void main() {
     (ModelEngine.omp, ModelEngine.builtin, false),
     (ModelEngine.omp, ModelEngine.builtin, true),
     (ModelEngine.builtin, ModelEngine.omp, false),
-    if (claude != null && !Platform.isWindows) ...[
+    if (claude != null) ...[
       (ModelEngine.omp, ModelEngine.claude, false),
       (ModelEngine.claude, ModelEngine.omp, false),
     ],

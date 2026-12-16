@@ -79,8 +79,6 @@ jobs:
         with:
           name: remote
           path: build/remote
-      - uses: ./.github/actions/omp-smoke
-        if: runner.os == 'macOS' || (runner.os == 'Windows' && matrix.arch == 'x64')
       - name: Verify and unpack the offline shell source
         if: runner.os == 'Windows'
         shell: pwsh
@@ -126,6 +124,7 @@ jobs:
           }
           flutter test --no-pub test/platform/windows_desktop_tool_test.dart test/models/windows_rules_test.dart test/models/engine_route_test.dart
       - name: Verify native Windows clients and npm shims with local test servers
+        id: native_win
         if: runner.os == 'Windows' && matrix.arch == 'x64'
         shell: pwsh
         run: |
@@ -136,7 +135,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Failed to install the Claude Code test binary' }
           $env:OPEN_BAOCODE_CLAUDE_SMOKE = "$env:RUNNER_TEMP\claude\node_modules\@anthropic-ai\claude-code-win32-x64\claude.exe"
           if (!(Test-Path $env:OPEN_BAOCODE_CLAUDE_SMOKE)) { throw 'Missing Claude Code binary' }
-          flutter test --no-pub test/kernel/native_codex_cli_test.dart test/kernel/review_cli_test.dart
+          "claude=$env:OPEN_BAOCODE_CLAUDE_SMOKE" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          flutter test --no-pub test/kernel/native_codex_cli_test.dart test/kernel/review_cli_test.dart test/kernel/cross_engine_cli_test.dart
       - name: Check the macOS debugger on an authorized test runner
         if: runner.os == 'macOS' && github.event_name == 'workflow_dispatch'
         run: |
@@ -146,6 +146,7 @@ jobs:
             echo '::notice::Skipping the LLDB integration suite. This runner does not have an authorized debugger.'
           fi
       - name: Verify native review with local macOS test channels
+        id: native_mac
         if: runner.os == 'macOS'
         run: |
           case "$RUNNER_ARCH" in
@@ -157,7 +158,12 @@ jobs:
           export OPEN_BAOCODE_CODEX_SMOKE="$RUNNER_TEMP/clients/node_modules/.bin/codex"
           export OPEN_BAOCODE_CLAUDE_SMOKE="$RUNNER_TEMP/clients/node_modules/@anthropic-ai/claude-code-darwin-$arch/claude"
           test -x "$OPEN_BAOCODE_CLAUDE_SMOKE"
+          echo "claude=$OPEN_BAOCODE_CLAUDE_SMOKE" >> "$GITHUB_OUTPUT"
           flutter test --no-pub test/kernel/{review_cli,cross_engine_cli}_test.dart
+      - uses: ./.github/actions/omp-smoke
+        if: runner.os == 'macOS' || (runner.os == 'Windows' && matrix.arch == 'x64')
+        env:
+          OPEN_BAOCODE_CLAUDE_SMOKE: ${{ steps.native_win.outputs.claude || steps.native_mac.outputs.claude }}
       - if: runner.os == 'macOS'
         run: |
           dart run tool/build_macos.dart --remote-built
