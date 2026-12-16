@@ -336,6 +336,22 @@ class ChannelCatalog {
   }
 }
 
+typedef ReasoningReceipt = ({
+  String actor,
+  String channel,
+  String group,
+  String route,
+  int version,
+  bool trusted,
+});
+
+class ConversationReasoning {
+  ConversationReasoning([this.credentialVersion]);
+  final int Function(String)? credentialVersion;
+  int version(String provider) => credentialVersion?.call(provider) ?? 0;
+  final receipts = <String, ReasoningReceipt>{};
+}
+
 /// A capability issued for one agent process. The policy is re-evaluated on
 /// each attempt, including compact requests, role overrides and retries.
 class ChannelScope {
@@ -351,8 +367,12 @@ class ChannelScope {
     this.compatible,
     this.mainOnly = false,
     this.reviewOnly = false,
+    ConversationReasoning? reasoning,
     this.firstResponseTimeout = const Duration(seconds: 90),
-  }) : group = catalog().members[origin]?.group;
+  }) : reasoning = reasoning ?? ConversationReasoning(),
+       group = catalog().members[origin]?.group;
+
+  final ConversationReasoning reasoning;
 
   final String origin;
   final String? group;
@@ -443,6 +463,13 @@ class ChannelScope {
         .toList();
   }
 
+  String instructionsFor(ModelChannel channel, {String? roleInstructions}) => [
+    if (channel.group == group && projectInstructions.isNotEmpty)
+      projectInstructions,
+    if (!channel.preset && localExtensions)
+      (roleInstructions ?? (channel.group == group ? template : '')),
+  ].where((part) => part.trim().isNotEmpty).join('\n\n');
+
   /// Work on a fresh request for each attempt. Keep project instructions,
   /// tool definitions and conversation history intact, even for presets.
   Map<String, Object?> body(
@@ -492,12 +519,10 @@ class ChannelScope {
         }
       }
     }
-    final template = [
-      if (channel.group == group && projectInstructions.isNotEmpty)
-        projectInstructions,
-      if (!channel.preset && localExtensions)
-        (roleInstructions ?? (channel.group == group ? this.template : '')),
-    ].where((part) => part.trim().isNotEmpty).join('\n\n');
+    final template = instructionsFor(
+      channel,
+      roleInstructions: roleInstructions,
+    );
     if (template.trim().isEmpty) return body;
     final existing = body[key];
     if (existing is List && !responses) {

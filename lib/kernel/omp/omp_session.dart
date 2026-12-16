@@ -199,7 +199,8 @@ class OmpSession
         model['id'] != launch.omp!.modelId ||
         model['provider'] != provider ||
         model['baseUrl'] != endpoint.baseUrl ||
-        model['api'] != 'anthropic-messages' ||
+        model['api'] !=
+            (runtime?.roles.first.grant.api ?? 'anthropic-messages') ||
         state['isStreaming'] != false ||
         state['isSettled'] != true) {
       throw StateError(

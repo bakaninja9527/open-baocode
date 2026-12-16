@@ -26,9 +26,21 @@ class OmpRuntime {
   // Physical channels, file paths, credentials and prompt text stay out.
   List<String> get historyRoles => [
     'sdk',
+    for (final r in roles)
+      if (r.grant.api != 'anthropic-messages')
+        '${r.grant.role.name}:${r.grant.api}',
     for (final role in OmpRole.values.skip(1))
       '${role.name}=${profile.choice(role)}',
   ];
+  void attachHistory(OmpHistory? history) {
+    for (final r in roles) {
+      final grant = r.grant;
+      grant.nativeSession = history?.id ?? gate;
+      grant.origins.addAll(history?.origins[grant.role.name] ?? const {});
+      if (history != null) history.origins[grant.role.name] = grant.origins;
+    }
+  }
+
   final String gate = 'desktop-${newUuid()}';
   ProxyEndpoint get primary => roles.first.endpoint;
   OmpGrant? grant(String id) =>
@@ -116,6 +128,9 @@ class OmpRuntime {
           'role': item.grant.role.name,
           'id': item.grant.wireId,
           'window': item.grant.window,
+          'api': item.grant.api,
+          'deepSeek': item.grant.deepSeek,
+          'preserveThinking': item.grant.preserveThinking,
           'token': item.endpoint.token,
         },
     ],

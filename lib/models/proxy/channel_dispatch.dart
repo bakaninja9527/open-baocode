@@ -30,26 +30,30 @@ class _ChannelAttempt {
     this.channel,
     this.native,
     this.background,
+    this.continuation,
   );
   final ChannelScope scope;
   final String ref;
   final ModelChannel channel;
   final bool native;
   final bool background;
+  final _Continuation? continuation;
   bool committed = false;
   int? failedStatus;
   Duration? retryAfter;
   Stream<List<int>>? pending;
 
-  bool get valid => scope
-      .candidates(ref, responsesOnly: native)
-      .any(
-        (other) =>
-            other.ref == channel.ref &&
-            other.preset == channel.preset &&
-            other.provider.launchFingerprint ==
-                channel.provider.launchFingerprint,
-      );
+  bool get valid =>
+      (continuation?.matches(channel) ?? true) &&
+      scope
+          .candidates(ref, responsesOnly: native)
+          .any(
+            (other) =>
+                other.ref == channel.ref &&
+                other.preset == channel.preset &&
+                other.provider.launchFingerprint ==
+                    channel.provider.launchFingerprint,
+          );
 
   void accept() {
     if (committed) return;
@@ -263,6 +267,7 @@ extension ChannelDispatch on ModelProxy {
     Future<void> Function(ModelChannel channel) forward, {
     bool native = false,
     bool background = false,
+    _Continuation? continuation,
   }) async {
     final slot = ModelProxy._slot!;
     final candidates = scope.candidates(ref, responsesOnly: native);
@@ -272,7 +277,9 @@ extension ChannelDispatch on ModelProxy {
     // A manual selection is allowed to probe a previously limited channel.
     final eligible = [
       for (final c in candidates)
-        if (scope.pin != null || !cooldown.containsKey(c.ref)) c,
+        if ((scope.pin != null || !cooldown.containsKey(c.ref)) &&
+            (continuation?.matches(c) ?? true))
+          c,
     ];
     var status = 429;
     var message = 'All eligible channels are cooling down. Please retry later.';
@@ -284,7 +291,14 @@ extension ChannelDispatch on ModelProxy {
     }
     for (final channel in eligible) {
       if (slot.left || scope.closed) break;
-      final attempt = _ChannelAttempt(scope, ref, channel, native, background);
+      final attempt = _ChannelAttempt(
+        scope,
+        ref,
+        channel,
+        native,
+        background,
+        continuation,
+      );
       if (!attempt.valid) continue;
       slot.attempt = attempt;
       try {
@@ -329,6 +343,11 @@ extension ChannelDispatch on ModelProxy {
     response.headers.set('x-should-retry', 'false');
     if (scope.closed) {
       return ModelProxy._fail(response, 410, 'This session has closed.');
+    }
+    if (continuation?.bound == true &&
+        (message == _ReplayGuard.blocked ||
+            candidates.any((c) => !continuation!.matches(c)))) {
+      return ModelProxy._fail(response, 409, _ReplayGuard.blocked);
     }
     final detail = scope.restricted() && status != 403
         ? 'Restricted mode: trusted channels unavailable. Please retry later.'

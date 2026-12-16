@@ -21,6 +21,7 @@ Map<String, Object?> convertClaudeRequestToOpenAI(
   Object? request,
   bool stream, {
   bool preserveThinking = false,
+  bool Function(String text)? issuedThinking,
 }) {
   final root = JsonValue.of(request);
   final out = <String, Object?>{'model': model, 'messages': <Object?>[]};
@@ -150,7 +151,10 @@ Map<String, Object?> convertClaudeRequestToOpenAI(
               // Only an assistant's: thinking in another role would be an
               // injection.
               if (role == 'assistant' &&
-                  _shouldMapThinkingToReasoning(part, preserveThinking)) {
+                  (_shouldMapThinkingToReasoning(part, preserveThinking) ||
+                      (part.get('signature').string.trim().isEmpty &&
+                          (issuedThinking?.call(thinkingText(part)) ??
+                              false)))) {
                 final text = thinkingText(part);
                 if (text.trim().isNotEmpty) reasoningParts.add(text);
               }

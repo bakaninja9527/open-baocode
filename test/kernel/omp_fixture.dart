@@ -34,7 +34,7 @@ const ompFixtureModel = 'deepseek-v4.1-flash';
 const ompOtherModel = 'claude-sonnet-4-5';
 
 class OmpWindow {
-  OmpWindow(this.name, String cwd, String ref) {
+  OmpWindow(this.name, String cwd, String ref, {bool automatic = false}) {
     kernel = ClaudeCodeKernel(
       MockKernels.claudeCode,
       KernelContext(
@@ -42,7 +42,7 @@ class OmpWindow {
         settings: {
           'model': ref,
           SelectsChannels.privateKey: 'true',
-          SelectsEngine.engineKey: 'omp',
+          if (!automatic) SelectsEngine.engineKey: 'omp',
         },
         workspace: () =>
             KernelWorkspace(folders: const [], instructions: 'PROJECT_$name'),
@@ -192,6 +192,10 @@ openOmpWindows(
   OmpProfile profile, {
   String? claude,
   bool testBin = false,
+  bool automaticLeft = false,
+  String leftModel = ompFixtureModel,
+  String rightModel = ompOtherModel,
+  Map<String, ProviderProtocol> protocols = const {},
 }) async {
   final (:server, :cwd, :fixtures) = await openAgentFixture(
     executable: claude,
@@ -208,10 +212,9 @@ openOmpWindows(
           id: id,
           name: id,
           auth: ProviderAuth.apiKey,
+          protocol: protocols[id] ?? ProviderProtocol.anthropic,
           baseUrl: 'http://127.0.0.1:${server.port}/$id',
-          models: [
-            ProviderModel(id: id == 'right' ? ompOtherModel : ompFixtureModel),
-          ],
+          models: [ProviderModel(id: id == 'right' ? rightModel : leftModel)],
         ),
     ],
   );
@@ -235,11 +238,16 @@ openOmpWindows(
     );
   }
   await store.setModelChoice(
-    store.planFor('@right/$ompOtherModel').key,
+    store.planFor('@right/$rightModel').key,
     rules: fixtures.keys.elementAt(1).path,
   );
-  final a = OmpWindow('LEFT', cwd.path, '@first/$ompFixtureModel');
-  final b = OmpWindow('RIGHT', cwd.path, '@right/$ompOtherModel');
+  final a = OmpWindow(
+    'LEFT',
+    cwd.path,
+    '@first/$leftModel',
+    automatic: automaticLeft,
+  );
+  final b = OmpWindow('RIGHT', cwd.path, '@right/$rightModel');
   // Describe only the owning test window and the stage of cleanup.
   // Do not put profile paths, contents or arbitrary file names in CI.
   List<String> remainingHomes() => [
@@ -262,7 +270,9 @@ openOmpWindows(
       final all = [...a.profiles, ...b.profiles];
       expect(
         all.map((d) => d.path).toSet(),
-        hasLength(a.launches.length + b.launches.length),
+        hasLength(
+          [...a.launches, ...b.launches].where((l) => l.omp != null).length,
+        ),
       );
       expect(remainingHomes(), isEmpty, reason: 'after the late-write window');
     } finally {

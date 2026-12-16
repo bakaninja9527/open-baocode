@@ -38,6 +38,7 @@ final class OmpHistory {
   bool _resumed = false;
   bool _checkpointed = false;
   bool _closed = false;
+  final origins = <String, Map<String, String>>{};
   bool get resumed => _resumed;
   String? get resumeFile => _resumed ? p.join(directory.path, _file!) : null;
 
@@ -117,7 +118,9 @@ final class OmpHistory {
 
   File get _marker => File(p.join(_root.path, 'checkpoint.json'));
   void _open(String? leaf) {
-    if (leaf != null && _plain(_marker.path) && _marker.lengthSync() <= 4096) {
+    if (leaf != null &&
+        _plain(_marker.path) &&
+        _marker.lengthSync() <= 128 * 1024) {
       try {
         final row = jsonDecode(_marker.readAsStringSync());
         if (row is Map &&
@@ -135,6 +138,21 @@ final class OmpHistory {
                   FileSystemEntityType.directory &&
               _plain(p.join(folder.path, file)) &&
               _atCheckpoint(File(p.join(folder.path, file)), row['size'])) {
+            if (row['origins'] case final Map saved) {
+              for (final role in saved.entries) {
+                if (role.key is! String || role.value is! Map) continue;
+                origins[role.key as String] = {
+                  for (final entry in (role.value as Map).entries)
+                    if (entry.key is String &&
+                        entry.value is String &&
+                        RegExp(r'^[0-9a-f]{64}$')
+                            .hasMatch(entry.key as String) &&
+                        RegExp(r'^[0-9a-f]{128}$')
+                            .hasMatch(entry.value as String))
+                      entry.key as String: entry.value as String,
+                };
+              }
+            }
             id = native;
             _file = file;
             directory = folder;
@@ -245,6 +263,7 @@ final class OmpHistory {
           'version': 1,
           'binding': _binding,
           'native': id,
+          if (origins.isNotEmpty) 'origins': origins,
           'leaf': leaf,
           'file': name,
           'size': File(p.join(directory.path, name)).lengthSync(),

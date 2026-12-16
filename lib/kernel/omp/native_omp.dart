@@ -58,6 +58,7 @@ Future<ClaudeCodeTransport> startNativeOmp(ClaudeLaunch launch) async {
         roles: runtime?.historyRoles ?? const [],
       );
     }
+    runtime?.attachHistory(history);
     final endpoint =
         runtime?.primary ?? await openOmpEndpoint(target.providerId, scope);
     final wire = await OmpProcess.start(

@@ -51,14 +51,20 @@ const ai = name => import(pathToFileURL(Bun.resolveSync("@oh-my-pi/pi-ai/" + nam
 const [
   { createAgentSession, Settings }, { AuthStorage }, { ModelRegistry },
   { SessionManager }, { runRpcMode }, { EventBus }, { loadBundledAgents },
-  { streamAnthropic },
+  { streamAnthropic }, { streamOpenAICompletions }, { streamOpenAIResponses }, { streamGoogle },
 ] = await Promise.all([
   sdk("sdk"), sdk("session/auth-storage"), sdk("config/model-registry"),
   sdk("session/session-manager"), sdk("modes/rpc/rpc-mode"), sdk("utils/event-bus"),
-  sdk("task/agents"), ai("providers/anthropic"),
+  sdk("task/agents"), ai("providers/anthropic"), ai("providers/openai-completions"),
+  ai("providers/openai-responses"), ai("providers/google"),
 ]);
 
-const route = virtualProvider(config, streamAnthropic);
+const route = virtualProvider(config, new Map([
+  ["anthropic-messages", { stream: streamAnthropic, path: "/v1/messages", local: "messages" }],
+  ["openai-completions", { stream: streamOpenAICompletions, path: "/chat/completions", local: "chat" }],
+  ["openai-responses", { stream: streamOpenAIResponses, path: "/responses", local: "responses" }],
+  ["google-generative-ai", { stream: streamGoogle, local: "generate" }],
+]));
 const extras = await integrations(config, sdk);
 const lsp = !restricted && !config.delegated && config.languageServers === true;
 const { selector } = route;

@@ -993,4 +993,33 @@ void main() {
     expect(bodies.last.toString(), isNot(contains('ROLE_ONE')));
     expect(bodies.toString(), isNot(contains('PARENT_RULE')));
   });
+
+  test('SDK credentials cannot alias Messages onto another protocol in a mixed group', () async {
+    await add('a', priority: 20, protocol: ProviderProtocol.openaiChat);
+    await add('b', priority: 30, protocol: ProviderProtocol.openaiResponses);
+    await add('c', priority: 40, protocol: ProviderProtocol.gemini);
+    await add('d', priority: 50, protocol: ProviderProtocol.openaiChat);
+    final parent = ompParent();
+    final grant = (await issue(parent))[OmpRole.main]!;
+    expect(grant.scope.candidates(origin).map((c) => c.provider.id), [
+      'a',
+      'd',
+    ]);
+    final local = await proxy.ompEndpoint('native', grant);
+    expect(await roleRequest(local, grant.wireId), 403);
+    expect(hits, isEmpty);
+    final chosen = ompParent(pin: '@b/b/$_model');
+    final next = (await issue(chosen))[OmpRole.main]!;
+    expect(
+      next.scope.candidates(origin).single.protocol,
+      ProviderProtocol.openaiResponses,
+    );
+    expect(
+      await roleRequest(await proxy.ompEndpoint('after', next), next.wireId),
+      403,
+    );
+    expect(hits, isEmpty);
+    parent.close();
+    chosen.close();
+  });
 }

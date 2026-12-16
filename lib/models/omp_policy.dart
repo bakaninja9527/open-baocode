@@ -105,7 +105,37 @@ class OmpProfile {
 }
 
 class OmpGrant {
-  const OmpGrant(this.role, this.wireId, this.scope, this.window);
+  OmpGrant._(
+    this.role,
+    this.wireId,
+    this.scope,
+    this.window,
+    ModelChannel source,
+  ) : protocol = source.protocol,
+      deepSeek = isDeepSeek(source),
+      preserveThinking = source.provider.preserveThinking;
+
+  final ProviderProtocol protocol;
+  final bool deepSeek;
+  final bool preserveThinking;
+  // Channel identity only, never a prompt or provider credential. Populated
+  // from this specific native conversation once its history lock is held.
+  final origins = <String, String>{};
+  String? nativeSession;
+
+  String get api => switch (protocol) {
+    ProviderProtocol.anthropic => 'anthropic-messages',
+    ProviderProtocol.openaiChat => 'openai-completions',
+    ProviderProtocol.openaiResponses => 'openai-responses',
+    ProviderProtocol.gemini => 'google-generative-ai',
+    _ => throw StateError('Unsupported Oh My Pi protocol.'),
+  };
+
+  static bool isDeepSeek(ModelChannel channel) => RegExp(
+    r'(^|[/._:-])deepseek([/._:-]|$)',
+    caseSensitive: false,
+  ).hasMatch(channel.model.id);
+
   final OmpRole role;
   final String wireId;
   final ChannelScope scope;
@@ -169,6 +199,16 @@ class OmpGrant {
       // parent's (possibly unrelated) model. Omit its native tool instead.
       if (available.isEmpty) continue;
       final source = available.first;
+      // An SDK stream chooses its native codec before the first byte.
+      // A retry can only change the physical channel. Switching codecs
+      // would reinterpret tool IDs and provider-native response state.
+      bool matchesWire(ModelChannel c) =>
+          c.protocol == source.protocol &&
+          (c.protocol != ProviderProtocol.openaiChat ||
+              (isDeepSeek(c) == isDeepSeek(source) &&
+                  (isDeepSeek(c) ||
+                      c.provider.preserveThinking ==
+                          source.provider.preserveThinking)));
       final ref = same ? parent.origin : source.ref;
       if (!active()) break;
       final scope = ChannelScope(
@@ -176,7 +216,7 @@ class OmpGrant {
         mainOnly: true,
         catalog: parent.catalog,
         restricted: parent.restricted,
-        compatible: allowed,
+        compatible: (c) => matchesWire(c) && allowed(c),
         pin: same ? pin : null,
         // Preserve one-off overrides on the conversation's model. For a
         // different logical model, resolve its file only when an eligible
@@ -197,11 +237,16 @@ class OmpGrant {
           alias = 'v-$alias';
         }
       }
-      final size = available.fold<int>(same ? window : 1000000, (limit, item) {
-        final tokens = item.model.contextWindow ?? (same ? window : 200000);
-        return tokens < limit ? tokens : limit;
-      });
-      grants.add(OmpGrant(role, alias, scope, size.clamp(4096, 1000000)));
+      final size = available.where(matchesWire).fold<int>(
+        same ? window : 1000000,
+        (limit, item) {
+          final tokens = item.model.contextWindow ?? (same ? window : 200000);
+          return tokens < limit ? tokens : limit;
+        },
+      );
+      grants.add(
+        OmpGrant._(role, alias, scope, size.clamp(4096, 1000000), source),
+      );
     }
     if (!active() ||
         grants.isEmpty ||

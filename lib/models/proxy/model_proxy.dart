@@ -6,6 +6,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:bao_websearch/bao_websearch.dart';
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../network/tls.dart';
@@ -35,7 +36,9 @@ import 'translate/thinking.dart';
 import 'watched_socket.dart';
 
 part 'native_responses.dart';
+part 'omp_native.dart';
 part 'channel_dispatch.dart';
+part 'chat_continuations.dart';
 
 /// Anthropic's Messages API on this machine, in front of the upstreams
 /// that speak OpenAI's: Claude Code is pointed at it
@@ -264,10 +267,13 @@ class ModelProxy {
     final response = request.response;
     try {
       final segments = request.uri.pathSegments;
+      final lease = _scopeOf(request);
+      if (lease != null && lease.grant != null) {
+        return await _nativeOmp(request, lease);
+      }
       if (segments.length >= 4 && segments[3] == 'responses') {
         return await _nativeResponses(request);
       }
-      final lease = _scopeOf(request);
       final scope = lease?.scope;
       if (scope == null && !_authorized(request)) {
         return await _fail(response, 401, 'Not this proxy\'s token');
@@ -296,15 +302,6 @@ class ModelProxy {
           'No such endpoint: ${request.uri.path}',
         );
       }
-      final grant = lease?.grant;
-      if (grant != null && body['model'] != grant.wireId) {
-        response.headers.set('x-should-retry', 'false');
-        return await _fail(
-          response,
-          403,
-          'This model is not assigned to this Oh My Pi role.',
-        );
-      }
       // A model of another upstream (a subagent's, `@<id>/<model>`): to
       // that one, by its own name.
       final ref = parseModelRef('${body['model'] ?? ''}');
@@ -314,7 +311,7 @@ class ModelProxy {
       }
       final suffix = parseSuffix(ref?.model ?? '${body['model'] ?? ''}');
       final name = suffix.modelName.trim();
-      final logical = grant?.scope.origin ?? modelRef(wanted, name);
+      final logical = modelRef(wanted, name);
       // Claude Code calls count_tokens once per tool or message fragment.
       // Repeating the entire user file in these probes inflates the sum.
       // A full system prompt still gets the same rules as generation does.
@@ -330,8 +327,7 @@ class ModelProxy {
         logical,
         response,
         (channel) async {
-          final extra =
-              grant == null && channel.protocol.proxied && suffix.hasSuffix
+          final extra = channel.protocol.proxied && suffix.hasSuffix
               ? '(${suffix.rawSuffix})'
               : '';
           final original = jsonDecode(text) as Map<String, Object?>;
@@ -344,11 +340,11 @@ class ModelProxy {
             roleInstructions:
                 !countFragment &&
                     !channel.preset &&
-                    (channel.group != scope.group || grant != null)
+                    channel.group != scope.group
                 ? await scope.roleTemplate?.call(channel)
                 : null,
           );
-          if (grant == null && ref != null) {
+          if (ref != null) {
             outgoing['model'] = modelRef(
               channel.provider.id,
               '${outgoing['model']}',
@@ -363,12 +359,16 @@ class ModelProxy {
             channel: channel,
           );
         },
+        continuation: _ChatContinuations(
+          scope,
+          logical,
+          request.headers.value(UsageHeaders.agentId),
+          body,
+        ),
         background:
             countTokens ||
-            (grant != null && grant.role != OmpRole.main) ||
             request.headers.value(UsageHeaders.agentId) != null ||
-            (grant == null &&
-                request.headers.value(UsageHeaders.session) != null) ||
+            request.headers.value(UsageHeaders.session) != null ||
             switch (UsageClass.parse(
               request.headers.value(UsageHeaders.requestClass),
             )) {
@@ -604,12 +604,19 @@ class ModelProxy {
       );
     }
     final Map<String, Object?> outgoing;
+    final attempt = _slot?.attempt;
+    final chat = attempt?.continuation;
+    final verified = chat is _ChatContinuations ? chat : null;
+    final observation = attempt == null
+        ? null
+        : verified?.start(attempt.channel);
     if (provider.protocol == ProviderProtocol.openaiChat) {
       outgoing = convertClaudeRequestToOpenAI(
         modelId,
         body,
         stream,
         preserveThinking: provider.preserveThinking,
+        issuedThinking: verified?.allows,
       );
       if (thinking) {
         outgoing['reasoning_effort'] = effort;
@@ -757,6 +764,7 @@ class ModelProxy {
         final text = await utf8.decodeStream(_whileClient(upstream!));
         trace?.upstreamText(text);
         meter?.upstreamLine(text);
+        observation?.complete(text);
         final message = convertOpenAIResponseToClaudeNonStream(body, text);
         meter?.message(message);
         return _json(response, 200, message);
@@ -765,6 +773,7 @@ class ModelProxy {
       final translator = OpenAIChatResponseTranslator(body);
       var done = false;
       await for (final line in upstreamLines) {
+        observation?.delta(line);
         if (line.trim() == 'data: [DONE]') done = true;
         meter?.upstreamLine(line);
         for (final frame in translator.convert(line)) {
@@ -773,6 +782,7 @@ class ModelProxy {
         }
         await response.flush();
       }
+      observation?.complete();
       if (!done) {
         for (final frame in translator.convert('data: [DONE]')) {
           response.write(frame);

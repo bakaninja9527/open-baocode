@@ -24,6 +24,7 @@ class ChannelSession implements SelectsChannels {
        _group = settings[SelectsChannels.groupKey];
 
   final ModelProviders providers;
+  late final _reasoning = ConversationReasoning(providers.credentialVersion);
   final String Function() location;
   final Iterable<String> Function() folders;
   final bool Function() isIdle;
@@ -227,6 +228,7 @@ class ChannelSession implements SelectsChannels {
     }
     final launchedEngine = engineFor?.call(model) ?? ModelEngine.auto;
     final scope = ChannelScope(
+      reasoning: _reasoning,
       mainOnly: mainOnly,
       reviewOnly: review,
       compatible: (channel) =>

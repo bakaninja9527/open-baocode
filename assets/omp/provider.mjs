@@ -4,10 +4,10 @@ import { AsyncLocalStorage } from "node:async_hooks";
 
 const invocation = new AsyncLocalStorage();
 
-export function virtualProvider(config, streamAnthropic) {
+export function virtualProvider(config, protocols) {
   const { url, grants } = config;
   const provider = "open-baocode";
-  const api = "anthropic-messages";
+  const api = grants[0]?.api;
   const byRole = new Map(grants.map(grant => [grant.role, grant]));
   const byId = new Map(grants.map(grant => [grant.id, grant]));
   const endpoint = new URL(url);
@@ -17,7 +17,7 @@ export function virtualProvider(config, streamAnthropic) {
   }
   const binding = model => {
     const grant = byId.get(model?.id);
-    if (!grant || model.provider !== provider || model.api !== api || model.baseUrl !== url) {
+    if (!grant || !protocols.has(grant.api) || model.provider !== provider || model.api !== grant.api || model.baseUrl !== url) {
       throw new Error("No authorized route for this model.");
     }
     return grant;
@@ -72,9 +72,21 @@ export function virtualProvider(config, streamAnthropic) {
     if ((role === "helper" && !label) || (!options.onPayload && !compact && !label)) {
       throw new Error("No background route for this role.");
     }
-    return streamAnthropic(model, context, {
+    const adapter = protocols.get(grant.api);
+    const google = grant.api === "google-generative-ai";
+    const local = new URL(endpoint);
+    local.pathname = endpoint.pathname + "/v1/" + adapter.local;
+    // Register the native API on the actual role model. Its own encoder
+    // and parser own the full request/response including opaque items.
+    return adapter.stream(model, context, {
       ...options,
       apiKey: "open-bao-local",
+      maxHttpAttempts: 1,
+      preferWebsockets: false,
+      statefulResponses: false,
+      ...(grant.api === "openai-responses" && {
+        includeEncryptedReasoning: true, filterReasoningHistory: false, store: false,
+      }),
       onPayload: async (payload, target, signal) => {
         call.agent = undefined;
         return invocation.run(call, async () =>
@@ -95,16 +107,28 @@ export function virtualProvider(config, streamAnthropic) {
           role === "review" ? child && (isReview || actor.name === "scout") :
           role === "advisor" ? main :
           label && !actor;
+        const path = google ? "/models/" + id + ":streamGenerateContent" : adapter.path;
         if (!permitted || sent || target.origin !== endpoint.origin ||
-            target.pathname !== endpoint.pathname + "/v1/messages" ||
-            init?.method !== "POST" || typeof init.body !== "string" ||
-            JSON.parse(init.body).model !== id) {
+            target.pathname !== new URL(url + path).pathname ||
+            (google ? target.search !== "?alt=sse" : target.search !== "") ||
+            init?.method !== "POST" || typeof init.body !== "string") {
           throw new Error("Oh My Pi request has no matching desktop role.");
         }
+        const payload = JSON.parse(init.body);
+        if (google && payload.model === undefined) payload.model = id;
+        if (payload.model !== id) throw new Error("Unexpected Oh My Pi model.");
         sent = true;
-        const headers = new Headers(init.headers);
-        headers.delete("x-api-key");
-        headers.set("authorization", "Bearer " + grant.token);
+        // Never forward the SDK's key or device and account headers.
+        const headers = new Headers({
+          "content-type": "application/json", accept: "text/event-stream",
+          authorization: "Bearer " + grant.token,
+        });
+        if (grant.api === "anthropic-messages") {
+          const original = new Headers(init.headers);
+          for (const key of ["anthropic-version", "anthropic-beta"]) {
+            if (original.has(key)) headers.set(key, original.get(key));
+          }
+        }
         if (config.session) headers.set("x-baocode-session", config.session);
         headers.set("x-claude-code-request-class", compact ? "compaction" : child ? "subagent" :
           role === "main" ? "main" : "auxiliary");
@@ -114,7 +138,8 @@ export function virtualProvider(config, streamAnthropic) {
         }
         // Let the desktop exhaust this one logical model's eligible channels.
         // OMP cannot reissue a transport attempt after a failure or tool delta.
-        return fetch(target, { ...init, headers, redirect: "error" });
+        return fetch(local, { method: "POST", headers, body: JSON.stringify(payload),
+          signal: init.signal, redirect: "error", timeout: false });
       },
     });
   }
@@ -123,13 +148,31 @@ export function virtualProvider(config, streamAnthropic) {
     const grant = byRole.get(role);
     return grant && provider + "/" + grant.id;
   }
-  const models = grants.map(({ id, window }) => ({
+  const models = grants.map(({ id, window, api, deepSeek, preserveThinking }) => ({
+    api,
+    ...(api === "openai-completions" && { compat: {
+      supportsStore: false,
+      ...(deepSeek && { supportsDeveloperRole: false, maxTokensField: "max_tokens" }),
+      ...((deepSeek || preserveThinking) && {
+        requiresThinkingAsText: false,
+        requiresReasoningContentForToolCalls: true,
+        requiresReasoningContentForAllAssistantTurns: deepSeek,
+        allowsSyntheticReasoningContentForToolCalls: false,
+        reasoningContentField: "reasoning_content",
+        filterReasoningHistory: false,
+      }),
+    } }),
     id, name: id, contextWindow: window, maxTokens: Math.max(1024, Math.min(32768, Math.floor(window / 4))),
     input: ["text", "image"], reasoning: true,
     cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
   }));
   return {
     provider, observe, allowLabel, selector, binding,
-    config: { baseUrl: url, api, apiKey: "open-bao-local", models, stream },
+    config: {
+      baseUrl: url, api, apiKey: "open-bao-local", models, stream,
+      // OMP's native no-reasoning view for summaries and interrupted turns.
+      // Tool continuations still use the provider's structured fields.
+      rules: { "classifier-cot-extraction": true },
+    },
   };
 }
