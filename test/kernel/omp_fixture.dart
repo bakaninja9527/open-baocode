@@ -96,11 +96,15 @@ class OmpWindow {
   bool approve = false;
   int approvals = 0;
 
-  Future<void> send(String text, {bool success = true}) async {
+  Future<void> send(
+    String text, {
+    bool success = true,
+    Duration timeout = const Duration(seconds: 62),
+  }) async {
     final end = kernel.events.firstWhere((e) => e is TurnEnded);
     kernel.send(KernelTurn(id: newUuid(), text: text));
     await end.timeout(
-      const Duration(seconds: 62),
+      timeout,
       onTimeout: () {
         throw StateError(
           '$name did not finish: ${kernel.health.status} ${shown(transcript).take(5)}',

@@ -30,6 +30,7 @@ void main() {
     String? cwd,
     bool restricted = false,
     String model = 'M',
+    List<String> roles = const [],
   }) async {
     final value = await OmpHistory.acquire(
       sessionId: id,
@@ -38,6 +39,7 @@ void main() {
       delegation: agent,
       restricted: restricted,
       model: model,
+      roles: roles,
       wait: const Duration(milliseconds: 20),
     );
     active.add(value);
@@ -112,7 +114,14 @@ void main() {
     a.release();
     final marker = File(p.join(a.directory.parent.path, 'checkpoint.json'));
     final data = jsonDecode(marker.readAsStringSync()) as Map;
-    expect(data.keys.toSet(), {'version', 'binding', 'leaf', 'file', 'native'});
+    expect(data.keys.toSet(), {
+      'version',
+      'binding',
+      'leaf',
+      'file',
+      'native',
+      'size',
+    });
     data['file'] = '../../${a.id}.jsonl';
     marker.writeAsStringSync(jsonEncode(data));
     expect((await acquire(leaf: 'x')).resumed, isFalse);
@@ -129,4 +138,69 @@ void main() {
       expect(next.id, isNot(a.id));
     },
   );
+
+  test('an unfinished native turn cannot come back when the desktop rewinds to the exact same user message', () async {
+    final a = await acquire();
+    settle(a, 'last');
+    a.release();
+    final b = await acquire(leaf: 'last');
+    expect(b.resumed, isTrue);
+    b.confirm(state(b));
+    b.beginTurn();
+    b.release();
+    final c = await acquire(leaf: 'last');
+    expect(c.resumed, isFalse);
+    expect(c.id, isNot(a.id));
+    expect(File(state(b)['sessionFile'] as String).existsSync(), isTrue);
+  });
+  test('role aliases must still represent the same logical models and truncated native data is never silently resumed', () async {
+    const roles = ['sdk', 'task=worker-model'];
+    final a = await acquire(roles: roles);
+    settle(a, 'old');
+    a.release();
+    final incompatible = await acquire(
+      leaf: 'old',
+      roles: ['sdk', 'task=other'],
+    );
+    expect(incompatible.resumed, isFalse);
+    incompatible.release();
+    final compatible = await acquire(leaf: 'old', roles: roles);
+    expect(compatible.resumed, isTrue);
+    final file = File(compatible.resumeFile!);
+    compatible.release();
+    file.writeAsStringSync('{}\n');
+    final partial = await acquire(leaf: 'old', roles: roles);
+    expect(partial.resumed, isFalse);
+    expect(partial.id, isNot(a.id));
+  });
+
+  test('normal native exit metadata is safe, an extra command or incomplete line is not', () async {
+    final a = await acquire();
+    settle(a, 'leaf');
+    a.release();
+    final file = File(state(a)['sessionFile'] as String);
+    file.writeAsStringSync(
+      '{"type":"custom","customType":"session_exit","id":"done"}\n',
+      mode: FileMode.append,
+    );
+    final b = await acquire(leaf: 'leaf');
+    expect(b.resumed, isTrue);
+    b.release();
+    final good = file.readAsStringSync();
+    file.writeAsStringSync(
+      '{"type":"custom","customType":"session_exit"}',
+      mode: FileMode.append,
+    );
+    final partial = await acquire(leaf: 'leaf');
+    expect(partial.resumed, isFalse);
+    partial.release();
+    file.writeAsStringSync(good);
+    file.writeAsStringSync(
+      '{"type":"message","id":"unconfirmed"}\n',
+      mode: FileMode.append,
+    );
+    final c = await acquire(leaf: 'leaf');
+    expect(c.resumed, isFalse);
+    expect(c.id, isNot(a.id));
+  });
 }

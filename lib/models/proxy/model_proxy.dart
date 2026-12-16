@@ -344,7 +344,7 @@ class ModelProxy {
             roleInstructions:
                 !countFragment &&
                     !channel.preset &&
-                    channel.group != scope.group
+                    (channel.group != scope.group || grant != null)
                 ? await scope.roleTemplate?.call(channel)
                 : null,
           );

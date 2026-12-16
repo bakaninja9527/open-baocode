@@ -21,6 +21,14 @@ class OmpRuntime {
   final OmpProfile profile;
   final List<OmpRoleConnection> roles;
   final bool restricted;
+  // Native Task transcripts can use stable virtual aliases. Do not let
+  // a changed role mapping restore one of them under a different model.
+  // Physical channels, file paths, credentials and prompt text stay out.
+  List<String> get historyRoles => [
+    'sdk',
+    for (final role in OmpRole.values.skip(1))
+      '${role.name}=${profile.choice(role)}',
+  ];
   final String gate = 'desktop-${newUuid()}';
   ProxyEndpoint get primary => roles.first.endpoint;
   OmpGrant? grant(String id) =>

@@ -36,6 +36,7 @@ final class OmpHistory {
   late final Directory directory;
   String? _file;
   bool _resumed = false;
+  bool _checkpointed = false;
   bool _closed = false;
   bool get resumed => _resumed;
   String? get resumeFile => _resumed ? p.join(directory.path, _file!) : null;
@@ -61,6 +62,7 @@ final class OmpHistory {
     required String? delegation,
     required bool restricted,
     required String model,
+    List<String> roles = const [],
     Duration wait = const Duration(seconds: 7),
   }) async {
     final canonical = await Directory(cwd).resolveSymbolicLinks();
@@ -96,6 +98,7 @@ final class OmpHistory {
           delegation,
           restricted,
           model,
+          if (roles.isNotEmpty) roles,
         ]),
       );
       final history = OmpHistory._(owner, lock, binding, done);
@@ -131,11 +134,11 @@ final class OmpHistory {
               FileSystemEntity.typeSync(folder.path, followLinks: false) ==
                   FileSystemEntityType.directory &&
               _plain(p.join(folder.path, file)) &&
-              File(p.join(folder.path, file)).lengthSync() > 0) {
+              _atCheckpoint(File(p.join(folder.path, file)), row['size'])) {
             id = native;
             _file = file;
             directory = folder;
-            _resumed = true;
+            _resumed = _checkpointed = true;
             return;
           }
         }
@@ -148,6 +151,39 @@ final class OmpHistory {
     id = newUuid();
     directory = Directory(p.join(_root.path, id));
     _directory(directory);
+  }
+
+  // 19.6 writes a session_exit metadata row *after* session_settled.
+  // Accept that trailer, never unconfirmed messages, tools or truncation.
+  // Older markers without a byte position keep the legacy non-empty check.
+  static bool _atCheckpoint(File transcript, Object? marker) {
+    final length = transcript.lengthSync();
+    if (length <= 0) return false;
+    if (marker == null || marker == length) return true;
+    if (marker is! int ||
+        marker <= 0 ||
+        marker > length ||
+        length - marker > 65536) {
+      return false;
+    }
+    final file = transcript.openSync();
+    try {
+      file.setPositionSync(marker);
+      final bytes = file.readSync(length - marker);
+      if (bytes.length != length - marker) return false;
+      final tail = utf8.decode(bytes);
+      if (!tail.endsWith('\n')) return false;
+      final records = const LineSplitter().convert(tail);
+      return records.isNotEmpty &&
+          records.every((row) {
+            final entry = jsonDecode(row);
+            return entry is Map &&
+                entry['type'] == 'custom' &&
+                entry['customType'] == 'session_exit';
+          });
+    } finally {
+      file.closeSync();
+    }
   }
 
   bool _validName(String name, String sessionId) =>
@@ -177,8 +213,22 @@ final class OmpHistory {
     _file = p.basename(path);
   }
 
-  /// Only a completed turn may be restored. An interrupted attempt changes
-  /// the desktop leaf without advancing this pointer. Never replay its tools.
+  /// Once a user turn can append to this transcript, its previous checkpoint
+  /// is invalid, even if the desktop later rewinds to exactly the old leaf.
+  /// Keep the log itself. Only the advisory pointer is retired.
+  void beginTurn() {
+    if (!_checkpointed || _closed) return;
+    if (_plain(_marker.path)) {
+      try {
+        _marker.deleteSync();
+      } on FileSystemException {
+        throw StateError('Cannot reserve this native transcript for writing.');
+      }
+    }
+    _checkpointed = false;
+  }
+
+  /// Only a completed turn may be restored. Never replay its tools.
   void checkpoint(String? leaf) {
     final name = _file;
     if (_closed ||
@@ -197,10 +247,12 @@ final class OmpHistory {
           'native': id,
           'leaf': leaf,
           'file': name,
+          'size': File(p.join(directory.path, name)).lengthSync(),
         }),
         flush: true,
       );
       temp.renameSync(_marker.path);
+      _checkpointed = true;
     } on FileSystemException {
       // The visible transcript remains authoritative if the disk is full.
       try {

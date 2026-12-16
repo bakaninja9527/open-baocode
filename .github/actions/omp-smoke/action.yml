@@ -24,7 +24,7 @@ runs:
         OMP
         chmod +x "$base/bin/omp"
         export OPEN_BAOCODE_OMP_SMOKE="$base/bin/omp"
-        flutter test --no-pub test/kernel/omp_cli_test.dart test/kernel/omp_sdk_test.dart test/kernel/omp_workspace_test.dart
+        flutter test --no-pub test/kernel/omp_cli_test.dart test/kernel/omp_sdk_test.dart test/kernel/omp_workspace_test.dart test/kernel/omp_isolation_test.dart
     - if: runner.os == 'Windows'
       shell: pwsh
       run: |
@@ -33,4 +33,4 @@ runs:
         if ($LASTEXITCODE -ne 0) { throw 'Failed to install OMP' }
         $env:Path = "$base\node_modules\@oven\bun-windows-x64\bin;$env:Path"
         $env:OPEN_BAOCODE_OMP_SMOKE = "$base\node_modules\.bin\omp.cmd"
-        flutter test --no-pub test/kernel/omp_cli_test.dart test/kernel/omp_sdk_test.dart test/kernel/omp_workspace_test.dart
+        flutter test --no-pub test/kernel/omp_cli_test.dart test/kernel/omp_sdk_test.dart test/kernel/omp_workspace_test.dart test/kernel/omp_isolation_test.dart

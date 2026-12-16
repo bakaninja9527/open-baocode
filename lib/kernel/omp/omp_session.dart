@@ -350,6 +350,7 @@ class OmpSession
     if (prompt.isEmpty && images.isEmpty) {
       throw StateError('No supported text or images.');
     }
+    history?.beginTurn();
     final entry = store.append({
       'uuid': id,
       'type': 'user',

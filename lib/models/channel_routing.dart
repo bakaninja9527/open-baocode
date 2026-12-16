@@ -496,7 +496,7 @@ class ChannelScope {
       if (channel.group == group && projectInstructions.isNotEmpty)
         projectInstructions,
       if (!channel.preset && localExtensions)
-        (channel.group == group ? this.template : roleInstructions ?? ''),
+        (roleInstructions ?? (channel.group == group ? this.template : '')),
     ].where((part) => part.trim().isNotEmpty).join('\n\n');
     if (template.trim().isEmpty) return body;
     final existing = body[key];

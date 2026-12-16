@@ -944,4 +944,53 @@ void main() {
       expect(providers.projectRestricted('/code/product'), isFalse);
     },
   );
+
+  test('OMP reads a role rule on the actual raw attempt and never caches a different role across turns', () async {
+    restricted = true;
+    await add('a', trusted: true);
+    await add('r', alias: 'Work', trusted: true, priority: 1, preset: true);
+    await add('s', alias: 'Work', trusted: true, priority: 3);
+    await add('outside', alias: 'Work', priority: 2);
+    final lookedUp = <String>[];
+    var rule = 'ROLE_ONE';
+    final parent = ChannelScope(
+      origin: origin,
+      mainOnly: true,
+      catalog: () => providers.channels,
+      restricted: () => restricted,
+      compatible: OmpGrant.supports,
+      template: 'PARENT_RULE',
+      roleTemplate: (channel) async {
+        lookedUp.add(channel.ref);
+        return rule;
+      },
+    )..projectInstructions = 'PROJECT';
+    addTearDown(parent.close);
+    final grants = await issue(
+      parent,
+      profile: const OmpProfile(models: {OmpRole.task: 'group:work'}),
+    );
+    final worker = grants[OmpRole.task]!;
+    final endpoint = await proxy.ompEndpoint('fresh', worker);
+    expect(await roleRequest(endpoint, worker.wireId), 200);
+    expect(
+      lookedUp,
+      isEmpty,
+      reason: 'A preset attempt should not read the model file.',
+    );
+    expect(
+      bodies.single['system'].toString(),
+      allOf(contains('PROJECT'), isNot(contains('ROLE_'))),
+    );
+    failure('r', 429);
+    expect(await roleRequest(endpoint, worker.wireId), 200);
+    rule = 'ROLE_TWO';
+    expect(await roleRequest(endpoint, worker.wireId), 200);
+    expect(hits, ['r', 'r', 's', 'r', 's']);
+    expect(lookedUp, ['@s/s/$_model', '@s/s/$_model']);
+    expect('ROLE_ONE'.allMatches(bodies[2].toString()), hasLength(1));
+    expect('ROLE_TWO'.allMatches(bodies.last.toString()), hasLength(1));
+    expect(bodies.last.toString(), isNot(contains('ROLE_ONE')));
+    expect(bodies.toString(), isNot(contains('PARENT_RULE')));
+  });
 }

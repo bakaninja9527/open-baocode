@@ -45,6 +45,8 @@ Future<ClaudeCodeTransport> startNativeOmp(ClaudeLaunch launch) async {
   OmpHistory? history;
   try {
     final store = await openConversationStore(launch, base);
+    scope.projectInstructions = await _projectInstructions(launch);
+    final runtime = await OmpRuntime.open(launch, base);
     if (launch.persist && store.file != null) {
       history = await OmpHistory.acquire(
         sessionId: store.sessionId,
@@ -53,10 +55,9 @@ Future<ClaudeCodeTransport> startNativeOmp(ClaudeLaunch launch) async {
         delegation: launch.delegation?.id,
         restricted: scope.restricted(),
         model: scope.group ?? scope.origin,
+        roles: runtime?.historyRoles ?? const [],
       );
     }
-    scope.projectInstructions = await _projectInstructions(launch);
-    final runtime = await OmpRuntime.open(launch, base);
     final endpoint =
         runtime?.primary ?? await openOmpEndpoint(target.providerId, scope);
     final wire = await OmpProcess.start(

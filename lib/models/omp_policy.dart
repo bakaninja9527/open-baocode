@@ -134,7 +134,6 @@ class OmpGrant {
       throw StateError('No active Oh My Pi conversation.');
     }
     final grants = <OmpGrant>[];
-    final templates = <String, String>{parent.group!: parent.template};
     final names = {model};
     final initiallyPrivate = parent.restricted();
     // Becoming private also invalidates optional networked integrations.
@@ -171,9 +170,6 @@ class OmpGrant {
       if (available.isEmpty) continue;
       final source = available.first;
       final ref = same ? parent.origin : source.ref;
-      if (parent.localExtensions && !templates.containsKey(group)) {
-        templates[group] = await parent.roleTemplate?.call(source) ?? '';
-      }
       if (!active()) break;
       final scope = ChannelScope(
         origin: ref,
@@ -182,7 +178,13 @@ class OmpGrant {
         restricted: parent.restricted,
         compatible: allowed,
         pin: same ? pin : null,
-        template: templates[group] ?? '',
+        // Preserve one-off overrides on the conversation's model. For a
+        // different logical model, resolve its file only when an eligible
+        // raw channel actually needs it. A persistent SDK can span edits.
+        template: same ? parent.template : '',
+        roleTemplate: same || !parent.localExtensions
+            ? null
+            : parent.roleTemplate,
         localExtensions: parent.localExtensions,
         onSelected: role == OmpRole.main ? parent.onSelected : null,
         firstResponseTimeout: parent.firstResponseTimeout,
