@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:bao_shared/conversation.dart'
     show SessionStore, handoffReminder, newUuid;
+import 'package:bao_shared/util/json.dart' show jsonEquals;
 
 import '../../models/omp_policy.dart';
 import '../../models/launch_environment.dart' show ProxyEndpoint;

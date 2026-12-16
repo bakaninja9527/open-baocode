@@ -200,6 +200,10 @@ class AgentThread {
   /// The user named it: a title generated meanwhile is dropped.
   bool _named = false;
 
+  /// The fallback title can be a verbatim excerpt of a private message.
+  /// Pass only a deliberately assigned name into another model's context.
+  String? get assignedTitle => _named && titled ? _title : null;
+
   /// The app's auxiliary titler is generating a title for it.
   bool _titling = false;
 

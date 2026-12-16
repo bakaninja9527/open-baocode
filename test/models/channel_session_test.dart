@@ -105,6 +105,7 @@ void main() {
       expect(choice.savedChannels, {
         SelectsChannels.privateKey: 'true',
         SelectsChannels.pinKey: otherRef,
+        SelectsChannels.groupKey: 'group:claude-opus',
         SelectsChannels.templateKey: 'false',
       });
       idle = false;
@@ -340,5 +341,28 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('project context'), findsOneWidget);
     expect(find.textContaining('hidden'), findsNothing);
+  });
+
+  test('pinning a trusted implicit default persists the model but never bypasses later revocation', () async {
+    await group();
+    await providers.setProjectRestricted('/p', true);
+    final session = start(providers, const {});
+    final kernel = session.kernel;
+    addTearDown(kernel.dispose);
+    expect(kernel.model.selected, otherRef);
+    kernel.channels.setChannel(otherRef);
+    expect(kernel.model.selected, otherRef);
+    expect(kernel.channels.storedSelection, otherRef);
+    expect(kernel.channels.logicalModel, 'group:claude-opus');
+    final settings = kernel.channels.savedChannels;
+    final resumed = start(providers, settings);
+    addTearDown(resumed.kernel.dispose);
+    expect(resumed.kernel.model.selected, otherRef);
+    await providers.setChannelRule('provider:b', const ChannelRule());
+    for (final k in [kernel, resumed.kernel]) {
+      expect(k.channels.selectedChannel, isNull);
+      expect(k.channels.pinnedChannel, otherRef);
+      expect(k.channels.storedSelection, otherRef);
+    }
   });
 }

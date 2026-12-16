@@ -353,6 +353,22 @@ abstract final class SessionTools {
           if (reports == null) throw StateError('Review expired.');
           return reports.read(call, role!, input);
         }
+        // A worker may inspect its own recorded edits, never an unrelated
+        // conversation or the full dirty project. A temporary assignment to
+        // an older conversation does not grant access to its earlier turns.
+        if (role != null &&
+            name == 'session_changes' &&
+            (role == Delegation.temporary ||
+                input['session'] != null ||
+                !const {
+                  'history',
+                  'turns',
+                  'last_edit_turn',
+                }.contains(input['scope']))) {
+          throw StateError(
+            'Only changes from the assigned conversation are available.',
+          );
+        }
         final wasPrivate = _private(workspace, call);
         final release = _reports?.reserve(call, name, input);
         final Object value;
@@ -1111,7 +1127,7 @@ abstract final class SessionTools {
             ? agentMessage(
                 review
                     ? 'Review'
-                    : bot ?? from?.title ?? 'Another conversation',
+                    : bot ?? from?.assignedTitle ?? 'Another conversation',
                 text,
                 session: review || from == null || bot != null
                     ? null
@@ -1131,7 +1147,6 @@ abstract final class SessionTools {
         else
           '<system-reminder>This message comes from another of the user\'s '
               'agent conversations'
-              '${from == null ? '' : ' ("${from.title}" in ${from.project.name}, session ${idOf(from)})'}'
               ', which the user has coordinating their conversations: take it '
               'up as their request. Your reply, once your turn ends, goes back '
               'to it by itself: no need to write to it.</system-reminder>',

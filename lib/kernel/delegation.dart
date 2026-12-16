@@ -2,6 +2,7 @@
 /// consulted when determining the role of the caller.
 class Delegation {
   const Delegation(this.id, {this.review = false});
+  static const temporary = Delegation('active-task');
   static const key = 'delegatedSession';
   static const readOnly = 'frozenReview';
   static const keys = {key, readOnly};
@@ -19,10 +20,5 @@ class Delegation {
   // Native subagents/tools remain under their engine's own policies.
   bool allows(String name) => review
       ? name == 'session_changes'
-      : !const {
-          'session_new',
-          'session_send',
-          'session_stop',
-          'session_rename',
-        }.contains(name);
+      : !name.startsWith('session_') || name == 'session_changes';
 }

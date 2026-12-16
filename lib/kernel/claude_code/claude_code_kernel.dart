@@ -190,6 +190,8 @@ class ClaudeCodeKernel
             nextSeq: () => nextSeq,
             goalSaid: _syncGoal,
             ownModel: _ownModel,
+            coordinator: (id) =>
+                ClaudeTranslator.agentMessage(_sent[id]?.text ?? '')?.session,
           )
           ..changeOrigin = _editOrigins.lookup
           ..onForkedCommand = _followForked
@@ -217,7 +219,7 @@ class ClaudeCodeKernel
       _approval = 'default';
       _engine = ModelEngine.claude;
     }
-    _model = settings[KernelChoiceKind.model.name];
+    channels.remember(channels.anchor);
     _effort = settings[KernelChoiceKind.effort.name];
     _window = switch (parseTokens(
       settings[KernelChoiceKind.context.name] ?? '',
@@ -613,12 +615,11 @@ class ClaudeCodeKernel
     return _firstModel ?? (_builtinAvailable ? picked : null);
   }
 
-  set _model(String? model) {
-    _pickedModel = model;
-    channels.remember(model);
-  }
+  set _model(String? model) => channels.remember(model);
 
-  String? _pickedModel;
+  // The picker and the transport share the same logical selection, even
+  // when the first manual action pins an implicit default to a channel.
+  String? get _pickedModel => channels.anchor;
 
   /// The provider's model the process was started on, which its
   /// environment names for each of Claude Code's own (`ANTHROPIC_MODEL`,
@@ -1740,6 +1741,20 @@ class ClaudeCodeKernel
     }
   }
 
+  /// The local message card can link to its coordinator. The worker
+  /// receives only its assignment, without the parent's conversation ID.
+  String _requestText(String text) {
+    if (!text.startsWith('<agent-message ') ||
+        ClaudeTranslator.agentMessage(text)?.session == null) {
+      return text;
+    }
+    final role = ClaudeSdkTools.role(
+      ClaudeSdkCall(cwd: _cwd, sessionId: _sessionId, delegation: _delegation),
+    );
+    if (role == null) return text;
+    return text.replaceFirst(RegExp(r' session="[^"]*"'), '');
+  }
+
   void _write(KernelTurn turn, {required bool ask}) {
     // The message may wait for the CLI to start.
     final askEnded = _inAsk && !ask;
@@ -1791,7 +1806,8 @@ class ClaudeCodeKernel
               {'type': 'text', 'text': _askEndedNote},
             // Last: the CLI takes a message for a command (`/compact`)
             // only by its last block.
-            if (turn.text.isNotEmpty) {'type': 'text', 'text': turn.text},
+            if (turn.text.isNotEmpty)
+              {'type': 'text', 'text': _requestText(turn.text)},
           ],
         },
       });

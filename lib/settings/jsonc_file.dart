@@ -1,12 +1,15 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:bao_shared/util/json.dart' show jsonEquals;
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
 import '../platform/data_dir.dart' show writeFileAtomically;
 import '../platform/event_log.dart' show appEvent;
 import 'jsonc.dart';
+
+export 'package:bao_shared/util/json.dart' show jsonEquals;
 
 /// Why a [JsoncFile] could not be changed: it does not parse now (the user
 /// is to fix it first, as VS Code asks), or the change does not fit it.
@@ -323,25 +326,4 @@ class JsoncFile extends ChangeNotifier {
     _watchers.clear();
     super.dispose();
   }
-}
-
-/// Whether two JSON values are the same: maps by their entries, lists by
-/// their elements.
-bool jsonEquals(Object? a, Object? b) {
-  if (identical(a, b)) return true;
-  if (a is Map && b is Map) {
-    if (a.length != b.length) return false;
-    for (final MapEntry(:key, :value) in a.entries) {
-      if (!b.containsKey(key) || !jsonEquals(value, b[key])) return false;
-    }
-    return true;
-  }
-  if (a is List && b is List) {
-    if (a.length != b.length) return false;
-    for (var i = 0; i < a.length; i++) {
-      if (!jsonEquals(a[i], b[i])) return false;
-    }
-    return true;
-  }
-  return a == b;
 }

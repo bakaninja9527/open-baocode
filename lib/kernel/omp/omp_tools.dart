@@ -58,18 +58,26 @@ extension _OmpTools on OmpSession {
     final args = frame['arguments'];
     if (id is! String || !_hostCalls.add(id)) return;
     final turn = _turn;
+    final call = callId is String ? _calls[_key(callId, null)] : null;
     var text = 'This session tool is not available.';
     var failed = true;
     _watch();
     try {
       if (tool is String &&
           _available(tool) &&
-          callId is String &&
-          (runtime == null ||
-              (_calls[_key(callId, null)]?.raw == tool &&
-                  _calls[_key(callId, null)]?.approved == true)) &&
+          call != null &&
+          call.raw == tool &&
+          call.parent == null &&
+          call.approved &&
+          !call.hostConsumed &&
           args is OmpFrame &&
-          !_stopping) {
+          jsonEquals(call.input, args) &&
+          !_stopping &&
+          !_readOnly &&
+          (runtime == null || runtime!.permitted(runtime!.roles.first.grant))) {
+        // One host operation per approved tool call. A new RPC envelope
+        // cannot reuse that permission or supply a different destination.
+        call.hostConsumed = true;
         final answer = await _bridge.request('mcp_message', {
           'server_name': ClaudeSdkTools.server,
           'message': {
@@ -79,10 +87,7 @@ extension _OmpTools on OmpSession {
             'params': {
               'name': tool,
               'arguments': args,
-              '_meta': {
-                'claudecode/toolUseId':
-                    _calls[_key(callId, null)]?.id ?? callId,
-              },
+              '_meta': {'claudecode/toolUseId': call.id},
             },
           },
         }, const Duration(hours: 1));

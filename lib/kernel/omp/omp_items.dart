@@ -7,6 +7,7 @@ class _OmpCall {
   bool asked = false;
   bool shown = false;
   bool nativeConsent = false;
+  bool hostConsumed = false;
   final String id;
   final String name;
   final OmpFrame input;

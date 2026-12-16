@@ -20,7 +20,7 @@ class ChannelSession implements SelectsChannels {
   }) : _private = settings[SelectsChannels.privateKey] == 'true',
        _extension = settings[SelectsChannels.templateKey] != 'false',
        _pin = settings[SelectsChannels.pinKey],
-       _anchor = settings['model'],
+       _anchor = settings['model'] ?? settings[SelectsChannels.pinKey],
        _group = settings[SelectsChannels.groupKey];
 
   final ModelProviders providers;
@@ -153,6 +153,11 @@ class ChannelSession implements SelectsChannels {
       throw ArgumentError('This channel is not eligible for this model.');
     }
     if (_pin == pin) return;
+    // The picker can display the first available model without the kernel
+    // having an explicit selection. Bind it before applying a channel pin.
+    if (pin != null && ref != null && parseModelRef(_anchor) == null) {
+      remember(ref);
+    }
     _pin = pin;
     _invalidate();
   }

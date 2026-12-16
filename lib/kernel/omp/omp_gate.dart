@@ -121,7 +121,11 @@ extension _OmpGate on OmpSession {
       // Unattended or plan mode cannot approve new operations.
       if (_readOnly && !internal) return;
       final call = _calls[key] ??= _newCall(raw, input, child);
-      if (call.raw != raw || call.parent != child?.card) return;
+      if (call.raw != raw ||
+          call.parent != child?.card ||
+          (local && !jsonEquals(call.input, input))) {
+        return;
+      }
       call.asked = true;
       bool active() =>
           !_closed &&
@@ -200,7 +204,7 @@ extension _OmpGate on OmpSession {
           !c.nativeConsent &&
           title.split('\n').first == 'Allow tool: ${c.raw}',
     );
-    if (candidates.isEmpty || once.length != 1) return null;
+    if (candidates.length != 1 || once.length != 1) return null;
     final call = candidates.first;
     if (!runtime!.permitted(runtime!.roles.first.grant)) return null;
     call.nativeConsent = true;

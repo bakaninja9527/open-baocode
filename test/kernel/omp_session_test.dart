@@ -1,7 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:bao_agent/bao_agent.dart' show SessionStore;
+import 'package:bao_shared/conversation.dart' show SessionStore;
+import 'package:baocode/kernel/claude_code/claude_sdk_tools.dart';
 import 'package:baocode/kernel/claude_code/claude_code_transport.dart';
 import 'package:baocode/kernel/claude_code/control_channel.dart';
 import 'package:baocode/kernel/omp/omp_session.dart';
@@ -27,6 +28,10 @@ class _Wire implements OmpWire {
       'id': message['id'],
       'command': type,
       'success': true,
+      if (type == 'set_host_tools')
+        'data': {
+          'toolNames': [for (final t in message['tools'] as List) t['name']],
+        },
       if (type == 'get_state')
         'data': {
           'isStreaming': false,
@@ -59,6 +64,7 @@ void main() {
     session = OmpSession(
       launch: const ClaudeLaunch(
         cwd: '/project',
+        sdkServers: [ClaudeSdkTools.server],
         omp: (providerId: 'a', modelId: 'example', effort: null),
       ),
       store: store,
@@ -71,6 +77,18 @@ void main() {
       if (bridge.receive(frame)) return;
       outputs.add(frame);
       if (frame['type'] == 'control_request') {
+        if ((frame['request'] as Map)['subtype'] == 'mcp_message') {
+          bridge.respond(frame['request_id'] as String, {
+            'mcp_response': {
+              'result': {
+                'content': [
+                  {'type': 'text', 'text': 'one result'},
+                ],
+              },
+            },
+          });
+          return;
+        }
         bridge.respond(frame['request_id'] as String, {
           'behavior': approve ? 'allow' : 'deny',
         });
@@ -193,5 +211,80 @@ void main() {
     );
     expect(wire.seen.singleWhere((e) => e['id'] == 'other')['cancelled'], true);
     expect(wire.seen.singleWhere((e) => e['id'] == 'blocked')['isError'], true);
+  });
+
+  test('RPC host bridge requires matching one-time desktop approval', () async {
+    const tool = 'session_fixture';
+    ClaudeSdkTools.register(
+      ClaudeSdkTool(
+        name: tool,
+        description: 'Fixture',
+        inputSchema: const {'type': 'object'},
+        run: (_, _) async => 'fixture',
+      ),
+    );
+    addTearDown(() => ClaudeSdkTools.unregister(tool));
+    approve = true;
+    await bridge.request('initialize');
+    await send('a');
+    const args = {
+      'engine': 'builtin',
+      'turns': ['a', 'b'],
+    };
+    wire.controller.add({
+      'type': 'tool_execution_start',
+      'toolCallId': 'assign',
+      'toolName': tool,
+      'args': args,
+    });
+    Future<bool> delivered(String id, Map<String, Object?> arguments) async {
+      wire.controller.add({
+        'type': 'host_tool_call',
+        'id': id,
+        'toolName': tool,
+        'toolCallId': 'assign',
+        'arguments': arguments,
+      });
+      await pumpEventQueue();
+      return wire.seen.singleWhere((e) => e['id'] == id)['isError'] == false;
+    }
+
+    expect(await delivered('early', args), isFalse);
+    wire.controller.add({
+      'type': 'extension_ui_request',
+      'id': 'approval',
+      'approval': true,
+      'method': 'select',
+      'title': 'Allow tool: $tool',
+      'options': ['Approve Once', 'Deny'],
+    });
+    await pumpEventQueue();
+    expect(
+      wire.seen.singleWhere((e) => e['id'] == 'approval')['value'],
+      'Approve Once',
+    );
+    expect(
+      await delivered('different', {
+        ...args,
+        'turns': ['b', 'a'],
+      }),
+      isFalse,
+    );
+    expect(
+      await delivered('ok', {
+        'turns': ['a', 'b'],
+        'engine': 'builtin',
+      }),
+      isTrue,
+    );
+    expect(await delivered('again', args), isFalse);
+    expect(
+      outputs.where(
+        (e) =>
+            e['type'] == 'control_request' &&
+            (e['request'] as Map)['subtype'] == 'mcp_message',
+      ),
+      hasLength(1),
+    );
   });
 }

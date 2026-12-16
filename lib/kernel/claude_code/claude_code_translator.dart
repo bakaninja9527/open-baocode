@@ -28,10 +28,14 @@ class ClaudeTranslator {
     required this.nextSeq,
     this.goalSaid,
     this.ownModel,
+    this.coordinator,
   });
 
   final void Function(KernelEvent event) emit;
   final int Function() nextSeq;
+
+  /// Local-only origin of a desktop handoff, absent from SDK message echoes.
+  final String? Function(String id)? coordinator;
 
   /// A subagent's model, as its upstream answered it (a bare id), as the
   /// session's upstream's [modelRef] where that upstream has it: another
@@ -1545,7 +1549,7 @@ class ClaudeTranslator {
         text: text,
         sentAt: _sentAt(message),
         fromAgent: _agents[_agentCalls[from]]?.item.description ?? from,
-        fromSession: session,
+        fromSession: coordinator?.call(id) ?? session,
       );
       if (replaying) _emitReplayedSwitchBefore(id);
       _put(id, item);

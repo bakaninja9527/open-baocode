@@ -31,7 +31,7 @@ class _Reports {
   final Map<AgentThread, String> _notes = Map.identity();
 
   Delegation? temporary(AgentThread source) =>
-      _told.containsKey(source) ? const Delegation('active-task') : null;
+      _told.containsKey(source) ? Delegation.temporary : null;
 
   /// Reserve before awaiting approval, so simultaneous native tool calls
   /// cannot all count themselves as the next available slot.

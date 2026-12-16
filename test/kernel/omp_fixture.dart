@@ -183,8 +183,8 @@ Future<
     OmpWindow b,
   })
 >
-openOmpWindows(String? exe, OmpProfile profile) async {
-  final (:server, :cwd, :fixtures) = await openAgentFixture();
+openOmpWindows(String? exe, OmpProfile profile, {String? claude}) async {
+  final (:server, :cwd, :fixtures) = await openAgentFixture(executable: claude);
   final previous = DataDirectory.current;
   final finder = ModelProviders.findOmp;
   DataDirectory.current = DataDirectory(p.join(cwd.parent.path, 'app data'));

@@ -1044,6 +1044,10 @@ void main() {
       'session_send',
       'session_stop',
       'session_rename',
+      'session_read',
+      'session_wait',
+      'session_list',
+      'session_models',
     ]) {
       expect(tools, isNot(contains(name)));
       expect(
@@ -1059,6 +1063,16 @@ void main() {
       );
     }
     expect(tools, contains('session_changes'));
+    for (final input in [
+      {'session': boss.id},
+      {'session': cross.id, 'scope': 'history'},
+      {'scope': 'uncommitted'},
+    ]) {
+      expect(
+        await call('session_changes', input, from: child.id),
+        contains('Only changes from the assigned conversation'),
+      );
+    }
     expect(workspace.asidesOf(boss), [same(child), same(cross)]);
 
     // Detaching promotes it back to a top-level conversation.
