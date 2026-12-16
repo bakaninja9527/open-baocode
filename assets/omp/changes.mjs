@@ -170,7 +170,7 @@ export function observeChanges(journal, config, notify) {
 
   // Consume only our own cancellation frames. Do not accept a native id, a
   // path or another conversation's job. Pass standard RPC frames unchanged.
-  function attach(session, input) {
+  function attach(session, input, terminal) {
     root = session;
     let text = "";
     return input.pipeThrough(new TextDecoderStream("utf-8", { fatal: true }))
@@ -181,6 +181,10 @@ export function observeChanges(journal, config, notify) {
           while ((end = text.indexOf("\n")) >= 0) {
             const line = text.slice(0, end);
             text = text.slice(end + 1);
+            if (/^\{"type":\s*"open_bao_terminal",/.test(line)) {
+              terminal?.command(JSON.parse(line));
+              continue;
+            }
             if (!line.startsWith('{"type":"open_bao_cancel_job",')) {
               controller.enqueue(line + "\n");
               continue;

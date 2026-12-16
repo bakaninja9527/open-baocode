@@ -15678,6 +15678,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get ompTerminal => 'Thiết bị đầu cuối tương tác';
 
   @override
+  String get ompTerminalCaution =>
+      'Đầu ra sẽ được gửi đến mô hình. Không nhập thông tin bí mật.';
+
+  @override
   String get ompLsp => 'Máy chủ ngôn ngữ';
 
   @override

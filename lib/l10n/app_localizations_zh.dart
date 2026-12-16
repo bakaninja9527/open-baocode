@@ -14744,6 +14744,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ompTerminal => '交互终端';
 
   @override
+  String get ompTerminalCaution => '终端输出会发给模型，请勿输入密钥。';
+
+  @override
   String get ompLsp => '语言服务';
 
   @override

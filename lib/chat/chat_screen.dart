@@ -52,6 +52,7 @@ import 'composer/composer_embeds.dart';
 import 'composer/composer_mock_data.dart';
 import 'composer/file_mentions.dart';
 import 'panels/activity_strip.dart';
+import 'panels/agent_console_panel.dart';
 import 'panels/health_banner.dart';
 import 'panels/interaction_panel.dart';
 import 'panels/limit_reset_panel.dart';
@@ -1761,6 +1762,9 @@ class _ChatScreenState extends State<ChatScreen>
               // Reset credits of the model's ChatGPT accounts about to
               // expire: a plan to use them.
               ResetCreditsHint(model: _session.models?.selected.id),
+              if (_session.activeConsole case final console?
+                  when _agentShown == null)
+                _PanelSlot(child: AgentConsolePanel(console)),
               _PanelSlot(
                 child: switch (_session.pendingInteraction) {
                   final request? => InteractionPanel(

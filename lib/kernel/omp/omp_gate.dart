@@ -117,6 +117,11 @@ extension _OmpGate on OmpSession {
         return;
       }
       if (child?.readOnly == true && !reading && !internal && !task) return;
+      if (raw == 'bash' &&
+          input['pty'] == true &&
+          (!optional || !main || !sdk.profile.terminal)) {
+        return;
+      }
       if (sdk.restricted && _remoteTarget(input)) return;
       // Unattended or plan mode cannot approve new operations.
       if (_readOnly && !internal) return;

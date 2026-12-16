@@ -179,6 +179,12 @@ extension _OmpTools on OmpSession {
       }).toList();
       if (eligible.length != 1) return;
       final call = eligible.single;
+      // Compatibility RPC has no interactive terminal bridge.
+      if ((call.shell && call.input['pty'] == true) ||
+          (launch.channelScope?.restricted() == true &&
+              (call.shell || _remoteTarget(call.input)))) {
+        return;
+      }
       if (!call.shell &&
           !call.editing &&
           !const {'Read', 'Glob', 'Grep'}.contains(call.name) &&

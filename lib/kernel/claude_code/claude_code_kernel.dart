@@ -31,6 +31,7 @@ import '../../usage/agy_usage_meter.dart';
 import '../../usage/claude_usage_meter.dart';
 import '../../usage/usage_ledger.dart';
 import '../../workspace/editor_launcher.dart' show openExternal;
+import '../agent_console.dart';
 import '../agent_kernel.dart';
 import '../antigravity/agy_runtime.dart'
     show
@@ -134,6 +135,7 @@ class ClaudeCodeKernel
     with KernelEventSource
     implements
         AgentKernel,
+        HasAgentConsole,
         InspectsLocalPrompt,
         SelectsEngine,
         SelectsModel,
@@ -311,6 +313,11 @@ class ClaudeCodeKernel
   static Future<String?> _usageOn() async => null;
 
   ClaudeCodeTransport? _transport;
+  @override
+  AgentConsole? get activeConsole => switch (_transport) {
+    final HasAgentConsole host => host.activeConsole,
+    _ => null,
+  };
   ControlChannel? _control;
   StreamSubscription<Map<String, Object?>>? _subscription;
 
@@ -2781,6 +2788,11 @@ class ClaudeCodeKernel
 
   void _receiveEvent(Map<String, Object?> message) {
     if (_control?.receive(message) ?? false) return;
+    if (message['type'] == 'system' &&
+        message['subtype'] == 'open_bao_console') {
+      emitInfoChanged();
+      return;
+    }
     _editOrigins.receive(message);
     if (message['type'] == 'system' &&
         message['subtype'] == 'open_bao_changes') {

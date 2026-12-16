@@ -840,4 +840,193 @@ void main() {
     skip: skip,
     timeout: const Timeout(Duration(minutes: 2)),
   );
+
+  test(
+    'native PTY prompts, input and stop remain local to each approved conversation',
+    () async {
+      final (:a, :b, :server, :cwd, :fixtures) = await openOmpWindows(
+        exe,
+        const OmpProfile(terminal: true),
+      );
+      final greeted = <String>{};
+      final results = <String>{};
+      for (final w in [a, b]) {
+        w.approve = true;
+        w.kernel.channels.setRestricted(false);
+      }
+      a.kernel.channels.setChannel('@first/$ompFixtureModel');
+      server.listen((req) async {
+        final content = await utf8.decodeStream(req);
+        final body = jsonDecode(content) as Map;
+        final model = body['model'] as String;
+        final who = model == ompFixtureModel ? 'LEFT' : 'RIGHT';
+        expect(req.uri.pathSegments.first, who == 'LEFT' ? 'first' : 'right');
+        expect(
+          content.contains(
+            who == 'LEFT' ? 'VALUE_FOR_RIGHT' : 'VALUE_FOR_LEFT',
+          ),
+          isFalse,
+        );
+        expect(content.contains('DO_NOT_FORWARD'), isFalse);
+        if (greeted.add(who)) {
+          final command =
+              'test -t 0 && printf "READY_$who " || echo NO_TERMINAL; read answer; '
+              r'echo "$answer" > result-'
+              '$who.txt';
+          final tools = (body['tools'] as List).whereType<Map>();
+          expect(
+            tools.singleWhere((t) => t['name'] == 'bash').toString(),
+            contains('pty'),
+          );
+          return respondOmpTool(req.response, model, 'bash', {
+            'command': command,
+            'timeout': 26,
+            'pty': true,
+          }, callId: 'same-pty');
+        }
+        results.add(who);
+        await answerMessages(req.response, model, 'OK_$who');
+      });
+      final both = Future.wait([a.send('LEFT'), b.send('RIGHT')]);
+      Future<void> ready(OmpWindow w, String id) async {
+        for (var i = 0; i < 640; i++) {
+          if (w.kernel.activeConsole?.screen.join().contains('READY_$id') ==
+              true) {
+            return;
+          }
+          if (results.contains(id)) break;
+          await Future<void>.delayed(const Duration(milliseconds: 25));
+        }
+        fail(
+          '$id terminal was not ready, prompts=${w.prompted}, replied=$results',
+        );
+      }
+
+      await Future.wait([ready(a, 'LEFT'), ready(b, 'RIGHT')]);
+      final l = a.kernel.activeConsole!, r = b.kernel.activeConsole!;
+      expect(l, isNot(same(r)));
+      expect(l.screen.join(), isNot(contains('READY_RIGHT')));
+      expect(r.screen.join(), isNot(contains('READY_LEFT')));
+      l.resize(75, 11);
+      r.resize(94, 19);
+      for (
+        var i = 0;
+        i < 90 && (l.screen.length != 11 || r.screen.length != 19);
+        i++
+      ) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+      expect(l.screen, hasLength(11));
+      expect(r.screen, hasLength(19));
+      l.stop();
+      for (var i = 0; i < 160 && !l.ended; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+      expect(l.ended, isTrue);
+      expect(r.ended, isFalse);
+      l.write('DO_NOT_FORWARD\r');
+      r.write('VALUE_FOR_RIGHT\r');
+      await both;
+      expect(results, containsAll(['LEFT', 'RIGHT']));
+      expect(r.ended, isTrue);
+      expect(a.kernel.activeConsole, isNull);
+      expect(b.kernel.activeConsole, isNull);
+      expect(File(p.join(cwd.path, 'result-LEFT.txt')).existsSync(), isFalse);
+      expect(
+        File(p.join(cwd.path, 'result-RIGHT.txt')).readAsStringSync().trim(),
+        'VALUE_FOR_RIGHT',
+      );
+      for (final entry in fixtures.entries) {
+        expect(entry.key.readAsStringSync(), entry.value);
+      }
+    },
+    skip: skip,
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+
+  test(
+    'LSP runs an approved local hover only, without starting in the private window',
+    () async {
+      final (:a, :b, :cwd, :fixtures, :server) = await openOmpWindows(
+        exe,
+        const OmpProfile(languageServers: true),
+        testBin: true,
+      );
+      final bin = Directory(p.join(cwd.parent.path, 'fixture-bin'))
+        ..createSync();
+      final gopls = p.join(
+        bin.path,
+        Platform.isWindows ? 'gopls.exe' : 'gopls',
+      );
+      final dart = p.join(
+        Platform.environment['FLUTTER_ROOT']!,
+        'bin',
+        'cache',
+        'dart-sdk',
+        'bin',
+        Platform.isWindows ? 'dart.exe' : 'dart',
+      );
+      final stub = File(p.join(bin.path, 'fixture_lsp.dart'));
+      File('test/kernel/fixture_lsp.dart').copySync(stub.path);
+      final compiled = await Process.run(dart, [
+        'compile',
+        'exe',
+        stub.path,
+        '-o',
+        gopls,
+      ], workingDirectory: bin.path);
+      expect(compiled.exitCode, 0, reason: compiled.stderr.toString());
+      final calls = File(p.join(bin.path, 'lsp-calls.txt'));
+      File(p.join(cwd.path, 'go.mod'))
+          .writeAsStringSync('module example.invalid/synthetic\n\ngo 1.22\n');
+      final input = File(p.join(cwd.path, 'main.go'));
+      const original = 'package main\nfunc main() {}\n';
+      input.writeAsStringSync(original);
+      a.approve = b.approve = true;
+      a.kernel.channels.setRestricted(false);
+      a.kernel.channels.setChannel('@first/$ompFixtureModel');
+      var attempts = 0;
+      var detail = false;
+      server.listen((req) async {
+        final wire = await utf8.decodeStream(req);
+        final body = jsonDecode(wire) as Map;
+        final model = body['model'] as String;
+        final hasLsp = (body['tools'] as List).whereType<Map>().any(
+          (t) => t['name'] == 'lsp',
+        );
+        if (model == ompOtherModel) {
+          expect(hasLsp, isFalse);
+          expect(wire, isNot(contains('LOCAL_SYMBOL_DETAIL')));
+          return await answerMessages(req.response, model, 'OK_PRIVATE');
+        }
+        expect(hasLsp, isTrue);
+        if (attempts++ == 0) {
+          return await respondOmpTool(req.response, model, 'lsp', {
+            'action': 'hover',
+            'file': 'main.go',
+            'line': 2,
+            'symbol': 'main',
+          }, callId: 'inspect');
+        }
+        detail = wire.contains('LOCAL_SYMBOL_DETAIL');
+        await answerMessages(req.response, model, 'OK_NORMAL');
+      });
+      await b.send('PRIVATE');
+      expect(calls.existsSync(), isFalse);
+      await a.send('NORMAL');
+      expect(
+        detail,
+        isTrue,
+        reason: 'The authorized hover did not reach the model.',
+      );
+      expect(a.prompted.where((t) => t == 'lsp'), hasLength(1));
+      expect(calls.readAsLinesSync(), ['started', 'opened', 'hover']);
+      expect(input.readAsStringSync(), original);
+      for (final f in fixtures.entries) {
+        expect(f.key.readAsStringSync(), f.value);
+      }
+    },
+    skip: skip,
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
 }

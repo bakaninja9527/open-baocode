@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
+import '../kernel/agent_console.dart';
 import '../kernel/agent_kernel.dart';
 import '../models/channel_routing.dart';
 import '../models/engine_route.dart';
@@ -400,6 +401,11 @@ class ChatSession extends ChangeNotifier implements ChatFeed {
       : _transcript.itemAt(_transcript.length - 1);
 
   // --- The kernel -------------------------------------------------------------
+
+  AgentConsole? get activeConsole => switch (_kernel) {
+    final HasAgentConsole host => host.activeConsole,
+    _ => null,
+  };
 
   SelectsChannels? get channels => routing?.channels;
 

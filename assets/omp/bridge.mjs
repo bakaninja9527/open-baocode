@@ -6,6 +6,7 @@ import { pathToFileURL } from "node:url";
 import { virtualProvider } from "./provider.mjs";
 import { integrations } from "./integrations.mjs";
 import { observeChanges } from "./changes.mjs";
+import { nativeConsole } from "./console.mjs";
 
 async function bootstrap() {
   const reader = Bun.stdin.stream().getReader();
@@ -104,6 +105,7 @@ const settings = Settings.isolated({
     .map(name => [name, selector(roleFor(name))])),
   "task.disabledAgents": [...agents.keys()].filter(name => !selector(roleFor(name))),
   "tools.approvalMode": "always-ask", "tools.commands": false,
+  "pty.notify": "off",
   "skills.enableSkillCommands": true,
   "lsp.enabled": lsp, "lsp.lazy": true, "lsp.shared": false,
   "lsp.projectConfig": false, "lsp.localBinaries": false, "lsp.diagnosticsOnWrite": false,
@@ -140,10 +142,14 @@ const denied = { block: true, reason: "This operation was not approved by Open-B
 let desktop;
 const { ChangeJournal } = await sdk("commit/selective/journal");
 const directory = sessionManager.getArtifactsDir();
-const journal = observeChanges(directory ? ChangeJournal.at(directory) : undefined, config,
-  event => desktop?.notify(config.gate + "\n" + JSON.stringify(event), "info"));
+const notify = event => desktop?.notify(config.gate + "\n" + JSON.stringify(event), "info");
+const terminal = await nativeConsole(config, notify);
+const journal = observeChanges(directory ? ChangeJournal.at(directory) : undefined, config, notify);
 function guard(pi) {
   journal.observe(pi);
+  pi.on("tool_result", (event, ctx) => {
+    if (ctx.agent.kind === "main" && event.toolName === "bash") terminal?.retire(event.toolCallId);
+  });
   pi.on("session_start", (_event, ctx) => {
     if (ctx.agent.kind === "main" && ctx.hasUI) {
       desktop = ctx.ui;
@@ -185,6 +191,8 @@ function guard(pi) {
     const allowed = main ? tools : agents.get(actor.name)?.tools ?? [];
     const spawn = toolName === "task" && actor.depth < 2 &&
       (main || agents.get(actor.name)?.spawns);
+    const pty = toolName === "bash" && input?.pty === true;
+    if (pty && (!terminal || !main)) return denied;
     const host = main && toolName.startsWith("session_");
     const source = main && !restricted ? extras.external.get(toolName) : undefined;
     if (!host && !source && !spawn && !allowed.includes(toolName) && toolName !== "yield") return denied;
@@ -197,7 +205,7 @@ function guard(pi) {
     const confirmed = await desktop.confirm(config.gate, JSON.stringify({
       toolCallId, toolName, input, actor, model: ctx.model.id, source,
     }), { signal: ctx.signal, timeout: 890000 });
-    if (!confirmed) return denied;
+    if (!confirmed || (pty && !terminal.arm(toolCallId))) return denied;
     await journal.begin(event, ctx);
   });
 }
@@ -224,4 +232,9 @@ if (extras.external.size) {
     ...result.session.getActiveToolNames(), ...extras.external.keys(),
   ])]);
 }
-await runRpcMode(result.session, { subagentEventBus: bus, input: journal.attach(result.session, input) });
+await runRpcMode(result.session, {
+  subagentEventBus: bus, input: journal.attach(result.session, input, terminal),
+  ...(terminal && { setToolUIContext(ui, enabled) {
+    result.setToolUIContext(terminal.toolUI(ui), enabled);
+  } }),
+});

@@ -4207,6 +4207,7 @@
   "ompDisabled": "Tắt",
   "ompNoRoute": "Không khả dụng",
   "ompTerminal": "Thiết bị đầu cuối tương tác",
+  "ompTerminalCaution": "Đầu ra sẽ được gửi đến mô hình. Không nhập thông tin bí mật.",
   "ompLsp": "Máy chủ ngôn ngữ",
   "ompExternal": "Chế độ hạn chế tắt lệnh shell, máy chủ ngôn ngữ, phần mở rộng và MCP.",
   "ompExtensions": "Phần mở rộng công cụ",

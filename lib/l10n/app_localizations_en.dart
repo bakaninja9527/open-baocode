@@ -15608,6 +15608,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ompTerminal => 'Interactive terminal';
 
   @override
+  String get ompTerminalCaution =>
+      'Output is sent to the model. Do not enter secrets.';
+
+  @override
   String get ompLsp => 'Language servers';
 
   @override

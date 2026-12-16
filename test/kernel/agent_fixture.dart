@@ -17,7 +17,11 @@ import 'package:path/path.dart' as p;
 /// Isolated home, project, settings, process registry and mock HTTP server.
 /// All model requests go to loopback with fixture keys.
 Future<({Directory cwd, HttpServer server, Map<File, String> fixtures})>
-openAgentFixture({String? executable, String? codex}) async {
+openAgentFixture({
+  String? executable,
+  String? codex,
+  bool testBin = false,
+}) async {
   final lookup = ModelProviders.findCodex;
   if (codex != null) ModelProviders.findCodex = (_) => codex;
   addTearDown(() => ModelProviders.findCodex = lookup);
@@ -73,7 +77,10 @@ openAgentFixture({String? executable, String? codex}) async {
       ])
         name: ?Platform.environment[name],
     },
-    'PATH': Platform.environment['PATH'] ?? '/usr/bin:/bin',
+    'PATH': [
+      if (testBin) p.join(home, 'fixture-bin'),
+      Platform.environment['PATH'] ?? '/usr/bin:/bin',
+    ].join(Platform.isWindows ? ';' : ':'),
     'CLAUDE_CONFIG_DIR': config.path,
     ClaudeEnvironment.dataPathVariable: config.path,
     'TMPDIR': parent.path,

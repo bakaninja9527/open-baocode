@@ -25353,6 +25353,12 @@ abstract class AppLocalizations {
   /// **'Interactive terminal'**
   String get ompTerminal;
 
+  /// No description provided for @ompTerminalCaution.
+  ///
+  /// In en, this message translates to:
+  /// **'Output is sent to the model. Do not enter secrets.'**
+  String get ompTerminalCaution;
+
   /// No description provided for @ompLsp.
   ///
   /// In en, this message translates to:

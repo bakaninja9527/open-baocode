@@ -9781,6 +9781,7 @@
   "ompDisabled": "Off",
   "ompNoRoute": "Unavailable",
   "ompTerminal": "Interactive terminal",
+  "ompTerminalCaution": "Output is sent to the model. Do not enter secrets.",
   "ompLsp": "Language servers",
   "ompExternal": "Restricted mode disables shell commands, language servers, extensions and MCP.",
   "ompExtensions": "Tool extensions",

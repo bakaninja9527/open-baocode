@@ -63,6 +63,7 @@ class OmpRuntime {
         'provider.mjs',
         'integrations.mjs',
         'changes.mjs',
+        'console.mjs',
         'bridge.mjs',
       ])
         rootBundle

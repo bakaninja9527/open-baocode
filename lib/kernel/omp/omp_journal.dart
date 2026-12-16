@@ -25,6 +25,10 @@ extension _OmpEvidence on OmpSession {
       return;
     }
     if (event is! OmpFrame) return;
+    if (event['type'] == 'terminal') {
+      _terminalNotice(event);
+      return;
+    }
     final owner = event['actor'];
     final native = event['call'];
     final handle = event['handle'];

@@ -7,6 +7,7 @@ import 'package:bao_shared/util/json.dart' show jsonEquals;
 
 import '../../models/omp_policy.dart';
 import '../../models/launch_environment.dart' show ProxyEndpoint;
+import '../agent_console.dart';
 import '../claude_code/claude_code_translator.dart';
 import '../claude_code/claude_code_transport.dart';
 import '../claude_code/claude_sdk_tools.dart';
@@ -21,6 +22,7 @@ part 'omp_gate.dart';
 part 'omp_agents.dart';
 part 'omp_journal.dart';
 part 'omp_tools.dart';
+part 'omp_terminal.dart';
 
 typedef OmpFrame = Map<String, Object?>;
 
@@ -33,7 +35,11 @@ abstract interface class OmpWire {
 /// OMP owns the tool loop. One adapter owns one process and one local
 /// connection. It never asks OMP to switch credentials or cycle models.
 class OmpSession
-    implements ClaudeCodeTransport, LocalPromptTransport, SessionProcess {
+    implements
+        ClaudeCodeTransport,
+        LocalPromptTransport,
+        SessionProcess,
+        HasAgentConsole {
   OmpSession({
     required this.launch,
     required this.store,
@@ -70,6 +76,10 @@ class OmpSession
   final _seen = <String>{};
   final _agents = <String, _OmpChild>{};
   final _jobs = <String, _OmpJob>{};
+  (String, String)? _consoleKey;
+  AgentConsole? _console;
+  @override
+  AgentConsole? get activeConsole => _console;
   final _spawns = <(String?, String), OmpFrame>{};
   final _started = Stopwatch();
   final _text = StringBuffer();
@@ -531,6 +541,7 @@ class OmpSession
     _abort?.cancel();
     _started.stop();
     _flush();
+    _retireConsole();
     _finishJobs(closing: _stopping || _failure != null);
     for (final child in _agents.values.where((c) => !c.ended)) {
       _endAgent(child, 'stopped');
@@ -587,6 +598,7 @@ class OmpSession
     if (_failure != null) {
       _emit(ClaudeExit.message(1, _failure!, executable: launch.ompExecutable));
     }
+    _retireConsole();
     _finishJobs(closing: true);
     _closed = true;
     _timer?.cancel();
