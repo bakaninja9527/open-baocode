@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -75,6 +76,87 @@ abstract final class OmpLocator {
         final f = ctx.join(d, name);
         if (valid(f)) return f;
       }
+    }
+    return null;
+  }
+}
+
+/// Standalone binaries and other versions keep the portable RPC transport.
+/// Resolve the selected CLI directly. No package manager runs at launch.
+class OmpInstallation {
+  const OmpInstallation(this.bun, this.root);
+  final String bun;
+  final String root;
+  static const supported = '19.6.1';
+
+  static OmpInstallation? find(String executable, Map<String, String> env) {
+    if (!p.isAbsolute(executable) ||
+        p.extension(executable).toLowerCase() == '.exe') {
+      return null;
+    }
+    final dir = p.dirname(executable);
+    try {
+      final canonical = File(executable).resolveSymbolicLinksSync();
+      final bins = {
+        dir,
+        if ((env['USERPROFILE'] ?? env['HOME']) case final String home)
+          p.join(home, '.bun', 'bin'),
+        if (Platform.isMacOS) ...['/opt/homebrew/bin', '/usr/local/bin'],
+        for (final entry in (env['PATH'] ?? env['Path'] ?? '').split(
+          Platform.isWindows ? ';' : ':',
+        ))
+          if (p.isAbsolute(entry)) entry,
+      };
+      final bun = bins
+          .map((bin) => p.join(bin, Platform.isWindows ? 'bun.exe' : 'bun'))
+          .where(
+            (path) =>
+                p.isAbsolute(path) &&
+                File(path).existsSync() &&
+                (Platform.isWindows ||
+                    (FileStat.statSync(path).mode & 0x49) != 0),
+          )
+          .firstOrNull;
+      if (bun == null) return null;
+      final resolved = p.dirname(p.dirname(canonical));
+      final targets = {
+        if (p.basename(resolved) == 'pi-coding-agent' &&
+            p.basename(p.dirname(resolved)) == '@oh-my-pi')
+          resolved,
+        if (p.basename(executable).toLowerCase() == 'omp.cmd' ||
+            (p.basename(executable) == 'omp' && p.basename(dir) == 'bin'))
+          for (final modules in [
+            if (p.basename(dir) == '.bin') p.dirname(dir),
+            p.join(dir, 'node_modules'),
+            if (p.basename(dir) == 'bin')
+              p.join(p.dirname(dir), 'node_modules'),
+          ])
+            p.join(modules, '@oh-my-pi', 'pi-coding-agent'),
+      };
+      for (final root in targets) {
+        final manifest = File(p.join(root, 'package.json'));
+        if (!manifest.existsSync() ||
+            manifest.lengthSync() > 512 * 1024 ||
+            !File(p.join(root, 'src', 'sdk.ts')).existsSync() ||
+            !File(p.join(root, 'src', 'modes', 'rpc', 'rpc-mode.ts'))
+                .existsSync()) {
+          continue;
+        }
+        if (jsonDecode(manifest.readAsStringSync()) case {
+          'name': '@oh-my-pi/pi-coding-agent',
+          'version': supported,
+          'bin': {'omp': 'dist/cli.js'},
+        }) {
+          return OmpInstallation(
+            bun,
+            Directory(root).resolveSymbolicLinksSync(),
+          );
+        }
+      }
+    } on FileSystemException {
+      return null;
+    } on FormatException {
+      return null;
     }
     return null;
   }

@@ -71,6 +71,7 @@ export function virtualProvider(config, streamAnthropic) {
         const headers = new Headers(init.headers);
         headers.delete("x-api-key");
         headers.set("authorization", "Bearer " + grant.token);
+        if (config.session) headers.set("x-baocode-session", config.session);
         headers.set("x-claude-code-request-class", child ? "subagent" :
           role === "main" ? "main" : "auxiliary");
         if (child) {

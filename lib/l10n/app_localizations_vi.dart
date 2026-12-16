@@ -15641,6 +15641,77 @@ class AppLocalizationsVi extends AppLocalizations {
   String get ompMissing => 'Chọn tệp thực thi Oh My Pi trong Cài đặt → Bộ máy.';
 
   @override
+  String get ompMissingCli => 'Không tìm thấy tệp thực thi Oh My Pi.';
+
+  @override
+  String get ompPortable => 'Dùng chế độ tương thích';
+
+  @override
+  String get ompPortableReason =>
+      'Đang dùng RPC. Các tính năng nâng cao cần Bun và gói npm Oh My Pi 19.6.1.';
+
+  @override
+  String get ompTasks => 'Tác vụ con';
+
+  @override
+  String get ompReview => 'Đánh giá';
+
+  @override
+  String get ompAdvisor => 'Cố vấn';
+
+  @override
+  String get ompHelper => 'Tiêu đề tác vụ';
+
+  @override
+  String get ompCharge => 'Yêu cầu bổ sung tính phí theo kênh API đã chọn.';
+
+  @override
+  String get ompInherit => 'Mô hình hội thoại';
+
+  @override
+  String get ompDisabled => 'Tắt';
+
+  @override
+  String get ompNoRoute => 'Không khả dụng';
+
+  @override
+  String get ompTerminal => 'Thiết bị đầu cuối tương tác';
+
+  @override
+  String get ompLsp => 'Máy chủ ngôn ngữ';
+
+  @override
+  String get ompExternal =>
+      'Chế độ hạn chế tắt lệnh shell, máy chủ ngôn ngữ, phần mở rộng và MCP.';
+
+  @override
+  String get ompExtensions => 'Phần mở rộng công cụ';
+
+  @override
+  String get ompMcp => 'Cấu hình MCP';
+
+  @override
+  String get ompAttach => 'Chọn tệp';
+
+  @override
+  String get ompTrust => 'Tin cậy và bật';
+
+  @override
+  String get ompTrustHint =>
+      'Cho phép tệp này chạy mã cục bộ và truy cập mạng?';
+
+  @override
+  String get ompProgramDetail =>
+      'Chỉ chọn công cụ đáng tin cậy. Khi tệp này thay đổi, bạn cần xác nhận lại. Các tệp phụ thuộc không được kiểm tra.';
+
+  @override
+  String get ompFileInvalid =>
+      'Không dùng được tệp đã chọn. Hãy kiểm tra loại tệp và quyền truy cập.';
+
+  @override
+  String get ompNeedsApproval => 'Tệp đã đổi hoặc bị thiếu. Hãy chọn lại.';
+
+  @override
   String get ompBilling =>
       'Kênh API đã chọn tính phí. Không dùng tài khoản thuê bao.';
 

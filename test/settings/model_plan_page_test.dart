@@ -6,6 +6,9 @@ import 'package:baocode/settings/user_settings.dart';
 import 'package:baocode/l10n/l10n.dart';
 import 'package:baocode/models/channel_routing.dart';
 import 'package:baocode/models/engine_route.dart';
+import 'package:baocode/models/omp_file_choice.dart';
+import 'package:baocode/models/omp_policy.dart';
+import 'package:baocode/settings/pages/omp_group.dart';
 import 'package:baocode/models/model_provider.dart';
 import 'package:baocode/models/model_providers.dart';
 import 'package:baocode/settings/pages/builtin_core_page.dart';
@@ -226,4 +229,98 @@ void main() {
       }
     });
   }
+  testWidgets(
+    'OMP model roles show one logical API model and survive compatibility mode',
+    (tester) async {
+      final root = Directory.systemTemp.createTempSync('omp-picker-');
+      addTearDown(() => root.deleteSync(recursive: true));
+      final bin = Directory('${root.path}/node_modules/.bin')
+        ..createSync(recursive: true);
+      final cli = File('${bin.path}/omp.cmd')..createSync();
+      if (Platform.isWindows) {
+        File('${bin.path}/bun.exe').createSync();
+      } else {
+        Link('${bin.path}/bun').createSync(Platform.resolvedExecutable);
+      }
+      final sdk = Directory(
+        '${root.path}/node_modules/@oh-my-pi/pi-coding-agent',
+      );
+      Directory('${sdk.path}/src/modes/rpc').createSync(recursive: true);
+      File('${sdk.path}/src/sdk.ts').createSync();
+      File('${sdk.path}/src/modes/rpc/rpc-mode.ts').createSync();
+      final manifest = File('${sdk.path}/package.json')
+        ..writeAsStringSync(
+          '{"name":"@oh-my-pi/pi-coding-agent","version":"19.6.1","bin":{"omp":"dist/cli.js"}}',
+        );
+      final finder = ModelProviders.findOmp;
+      addTearDown(() => ModelProviders.findOmp = finder);
+      ModelProviders.findOmp = (_) => cli.path;
+      await show(
+        tester,
+        SingleChildScrollView(child: OmpSettingsGroup(store: store)),
+      );
+      final task = find.byKey(const ValueKey(OmpRole.task));
+      expect(task, findsOneWidget);
+      await tester.tap(task);
+      await tester.pumpAndSettle();
+      expect(find.text('Gemini 4'), findsNothing);
+      expect(find.text('Claude Opus'), findsOneWidget);
+      await tester.tap(find.text('Claude Opus'));
+      await tester.pumpAndSettle();
+      expect(store.ompProfile.choice(OmpRole.task), 'group:claude opus');
+      expect(store.ompProfile.choice(OmpRole.advisor), OmpProfile.off);
+      await tester.tap(find.text(englishLocalizations.ompPortable));
+      await tester.pumpAndSettle();
+      expect(task, findsNothing);
+      expect(store.ompProfile.compatibility, isTrue);
+      await tester.tap(find.text(englishLocalizations.ompPortable));
+      await tester.pumpAndSettle();
+      expect(task, findsOneWidget);
+      expect(store.ompProfile.choice(OmpRole.task), 'group:claude opus');
+      await show(
+        tester,
+        SingleChildScrollView(child: OmpSettingsGroup(store: store)),
+        zoom: 2,
+        locale: const Locale('zh'),
+      );
+      expect(tester.takeException(), isNull);
+      manifest.writeAsStringSync('{"version":"other"}');
+      await show(
+        tester,
+        SingleChildScrollView(child: OmpSettingsGroup(store: store)),
+      );
+      expect(find.text(englishLocalizations.ompPortableReason), findsOneWidget);
+      expect(task, findsNothing);
+    },
+  );
+
+  test('skill paths follow the original file, executable entries have content-specific approvals', () async {
+    final root = await Directory.systemTemp.createTemp('omp-input-');
+    addTearDown(() => root.delete(recursive: true));
+    final skill = File('${root.path}/SKILL.md')..writeAsStringSync('# test');
+    final script = File('${root.path}/ext.mjs')
+      ..writeAsStringSync('/* version one */');
+    final skillFile = await OmpFileChoice.inspect(
+      skill.path,
+      OmpFileKind.skill,
+    );
+    final scriptFile = await OmpFileChoice.inspect(
+      script.path,
+      OmpFileKind.extension,
+    );
+    final current = scriptFile.apply(skillFile.apply(store.ompProfile));
+    expect(current.skills, [skillFile.path]);
+    expect(current.approvals.keys, [scriptFile.path]);
+    expect(current.fingerprint, isNot(contains('version one')));
+    script.writeAsStringSync('/* version two */');
+    expect(
+      (await OmpFileChoice.inspect(script.path, OmpFileKind.extension)).hash,
+      isNot(scriptFile.hash),
+    );
+    expect(OmpFileChoice.remove(current, scriptFile.path).approvals, isEmpty);
+    await expectLater(
+      OmpFileChoice.inspect(script.path, OmpFileKind.mcp),
+      throwsFormatException,
+    );
+  });
 }

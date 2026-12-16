@@ -15,6 +15,7 @@ class OmpProfile {
     this.skills = const [],
     this.extensions = const [],
     this.mcp = '',
+    this.approvals = const {},
     this.languageServers = false,
     this.terminal = false,
   });
@@ -25,6 +26,7 @@ class OmpProfile {
   final List<String> skills;
   final List<String> extensions;
   final String mcp;
+  final Map<String, String> approvals;
   final bool languageServers;
   final bool terminal;
 
@@ -38,6 +40,7 @@ class OmpProfile {
   static OmpProfile read(Object? data) {
     if (data is! Map) return const OmpProfile();
     final models = data['models'];
+    final hashes = data['approvals'];
     List<String> paths(String key) => switch (data[key]) {
       final List items => List.unmodifiable(
         items
@@ -58,6 +61,12 @@ class OmpProfile {
                   ? models[role.name] as String
                   : off,
       }),
+      approvals: Map.unmodifiable({
+        if (hashes is Map)
+          for (final e in hashes.entries)
+            if (e.key is String && e.value is String)
+              e.key as String: e.value as String,
+      }),
       skills: paths('skills'),
       extensions: paths('extensions'),
       mcp: data['mcp'] is String ? (data['mcp'] as String).trim() : '',
@@ -74,6 +83,12 @@ class OmpProfile {
     if (skills.isNotEmpty) 'skills': skills,
     if (extensions.isNotEmpty) 'extensions': extensions,
     if (mcp.isNotEmpty) 'mcp': mcp,
+    if (approvals.isNotEmpty)
+      'approvals': {
+        for (final file in [...extensions, mcp])
+          if (file.isNotEmpty && approvals.containsKey(file))
+            file: approvals[file],
+      },
     if (languageServers) 'languageServers': true,
     if (terminal) 'terminal': true,
   };

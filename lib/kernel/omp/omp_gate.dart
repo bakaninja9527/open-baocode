@@ -53,6 +53,21 @@ extension _OmpGate on OmpSession {
       final key = _key(nativeId, child);
       if (_seen.contains(key) || _calls[key]?.asked == true) return;
       final local = main && _available(raw);
+      final optional = !sdk.restricted && launch.delegation == null;
+      final extra =
+          optional &&
+          main &&
+          switch (event['source']) {
+            'extension' =>
+              sdk.profile.extensions.isNotEmpty && raw.startsWith('ext_'),
+            'mcp' =>
+              sdk.profile.mcp.isNotEmpty &&
+                  raw.startsWith('mcp__') &&
+                  !raw.startsWith('mcp__baocode__'),
+            _ => false,
+          };
+      final languageServer =
+          optional && main && sdk.profile.languageServers && raw == 'lsp';
       final internal = const {'todo', 'wait', 'yield'}.contains(raw);
       final reading = const {
         'read',
@@ -65,6 +80,8 @@ extension _OmpGate on OmpSession {
       final task =
           raw == 'task' && (actor['depth'] == 0 || actor['depth'] == 1);
       if (!local &&
+          !extra &&
+          !languageServer &&
           !internal &&
           !reading &&
           !writing &&
@@ -129,6 +146,13 @@ extension _OmpGate on OmpSession {
       final raw = input[field];
       if (raw is! String) continue;
       final value = raw.trimLeft().replaceAll('\\', '/');
+      if (field == 'path' && value.startsWith('skill://')) {
+        final name = value.substring(8).split('/').first;
+        if (_skills.any((s) => s['name'] == 'skill:$name') &&
+            !value.contains('..')) {
+          continue;
+        }
+      }
       if (value.startsWith('//') ||
           RegExp(r'^[a-zA-Z][\w+.-]*://').hasMatch(value)) {
         return true;

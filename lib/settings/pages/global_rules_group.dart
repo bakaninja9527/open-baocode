@@ -79,12 +79,14 @@ class EngineFileRow extends StatelessWidget {
     required this.detected,
     required this.onSave,
     this.executable = false,
+    this.missingLabel,
   });
   final String label;
   final String path;
   final String detected;
   final Future<void> Function(String) onSave;
   final bool executable;
+  final String? missingLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -160,7 +162,10 @@ class EngineFileRow extends StatelessWidget {
               if (!executable && file.isNotEmpty)
                 _RuleStatus(key: ValueKey(file), path: file),
               if (executable && file.isEmpty)
-                Text(l.engineCliMissing, style: SettingsText.description),
+                Text(
+                  missingLabel ?? l.engineCliMissing,
+                  style: SettingsText.description,
+                ),
             ],
           );
         },

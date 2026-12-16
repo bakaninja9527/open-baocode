@@ -4,6 +4,7 @@
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { virtualProvider } from "./provider.mjs";
+import { integrations } from "./integrations.mjs";
 
 async function bootstrap() {
   const reader = Bun.stdin.stream().getReader();
@@ -56,12 +57,15 @@ const [
 ]);
 
 const route = virtualProvider(config, streamAnthropic);
+const extras = await integrations(config, sdk);
+const lsp = !restricted && !config.delegated && config.languageServers === true;
 const { selector } = route;
 const roleFor = name => ["reviewer", "security-reviewer"].includes(name) ? "review" : "task";
 const allowTask = Boolean(selector("task") || selector("review"));
 const read = ["read", "glob", "grep", "find", "ast_grep"];
 const tools = [...read, "edit", "write", "todo", "wait"];
 if (!restricted) tools.push("bash");
+if (lsp) tools.push("lsp");
 if (allowTask) tools.push("task");
 
 // Restricted tool lists are also inherited by workers. The stock generic
@@ -74,7 +78,7 @@ for (const agent of loadBundledAgents()) {
   if (role === "review" || agent.name === "scout") {
     agent.tools = read.filter(name => !agent.tools || agent.tools.includes(name));
   } else {
-    agent.tools = tools.filter(name => name !== "task" || Boolean(agent.spawns));
+    agent.tools = tools.filter(name => name !== "lsp" && (name !== "task" || Boolean(agent.spawns)));
   }
   if (agent.thinkingLevel === "auto") agent.thinkingLevel = "medium";
   agents.set(agent.name, agent);
@@ -95,6 +99,10 @@ const settings = Settings.isolated({
     .map(name => [name, selector(roleFor(name))])),
   "task.disabledAgents": [...agents.keys()].filter(name => !selector(roleFor(name))),
   "tools.approvalMode": "always-ask", "tools.commands": false,
+  "skills.enableSkillCommands": true,
+  "lsp.enabled": lsp, "lsp.lazy": true, "lsp.shared": false,
+  "lsp.projectConfig": false, "lsp.localBinaries": false, "lsp.diagnosticsOnWrite": false,
+  "fetch.enabled": false,
   "read.summarize.enabled": false, "secrets.enabled": false,
   "mcp.enableProjectConfig": false, "mcp.shared": false,
   "extensionHandlers.toolCallTimeoutMs": 900000,
@@ -127,7 +135,13 @@ const denied = { block: true, reason: "This operation was not approved by Open-B
 let desktop;
 function guard(pi) {
   pi.on("session_start", (_event, ctx) => {
-    if (ctx.agent.kind === "main" && ctx.hasUI) desktop = ctx.ui;
+    if (ctx.agent.kind === "main" && ctx.hasUI) {
+      desktop = ctx.ui;
+      if (extras.warnings.size) desktop.notify("Open-BaoCode: " + [...extras.warnings].join(", "), "warning");
+    }
+  });
+  pi.on("session_shutdown", async (_event, ctx) => {
+    if (ctx.agent.kind === "main") await extras.close();
   });
   pi.on("before_provider_request", route.identify);
   pi.on("before_subagent_spawn", (event, ctx) => {
@@ -150,7 +164,8 @@ function guard(pi) {
     const spawn = toolName === "task" && actor.depth < 2 &&
       (main || agents.get(actor.name)?.spawns);
     const host = main && toolName.startsWith("session_");
-    if (!host && !spawn && !allowed.includes(toolName) && toolName !== "yield") return denied;
+    const source = main && !restricted ? extras.external.get(toolName) : undefined;
+    if (!host && !source && !spawn && !allowed.includes(toolName) && toolName !== "yield") return denied;
     if (toolName === "task" && !spawn) return denied;
     if (actor.kind !== "sub" && !main) return denied;
     if (main && ctx.hasUI) desktop = ctx.ui;
@@ -158,7 +173,7 @@ function guard(pi) {
     // A task grant alone does not authorize the child to edit or run anything.
     // Ask the main RPC UI on the child's behalf, with its exact call identity.
     const confirmed = await desktop.confirm(config.gate, JSON.stringify({
-      toolCallId, toolName, input, actor, model: ctx.model.id,
+      toolCallId, toolName, input, actor, model: ctx.model.id, source,
     }), { signal: ctx.signal, timeout: 890000 });
     if (!confirmed) return denied;
   });
@@ -168,15 +183,22 @@ const bus = new EventBus();
 const result = await createAgentSession({
   cwd, agentDir: dir, settings, model, authStorage: auth, modelRegistry: registry, sessionManager,
   ...(config.effort && { thinkingLevel: config.effort }),
-  disableExtensionDiscovery: true, enableMCP: false, enableLsp: false,
+  disableExtensionDiscovery: true, enableMCP: false, enableLsp: lsp, lspReadOnly: true,
   enableIrc: false, skipPythonPreflight: true, noContextFiles: true,
   disableModelFallback: true, disableServerSideFallback: true, cacheWarming: "off",
-  skills: [], contextFiles: [], rules: [], promptTemplates: [], slashCommands: [],
+  skills: extras.skills, contextFiles: [], rules: extras.rules, promptTemplates: [], slashCommands: [],
+  allowRestrictedCustomTools: extras.customTools.length > 0, customTools: extras.customTools,
+  allowRestrictedExtensionTools: extras.extensions.length > 0,
   preloadedCustomToolPaths: [], hasUI: true, restrictToolNames: true, toolNames: tools,
-  preloadedPreparedExtensions: [{ path: "<desktop>", resolvedPath: "<desktop>", factory: guard, error: null }],
+  preloadedPreparedExtensions: [...extras.extensions, { path: "<desktop>", resolvedPath: "<desktop>", factory: guard, error: null }],
   subagentEventBus: bus,
   assertDispatchModel(m) {
     if (route.binding(m).role !== "main") throw new Error("Invalid conversation model.");
   },
 });
+if (extras.external.size) {
+  await result.session.setActiveToolsByName([...new Set([
+    ...result.session.getActiveToolNames(), ...extras.external.keys(),
+  ])]);
+}
 await runRpcMode(result.session, { subagentEventBus: bus, input });

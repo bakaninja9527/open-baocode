@@ -25281,6 +25281,138 @@ abstract class AppLocalizations {
   /// **'Choose the Oh My Pi executable in Settings → Engines.'**
   String get ompMissing;
 
+  /// No description provided for @ompMissingCli.
+  ///
+  /// In en, this message translates to:
+  /// **'Oh My Pi executable unavailable.'**
+  String get ompMissingCli;
+
+  /// No description provided for @ompPortable.
+  ///
+  /// In en, this message translates to:
+  /// **'Use compatibility mode'**
+  String get ompPortable;
+
+  /// No description provided for @ompPortableReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Running in RPC mode. Advanced features require Bun and the Oh My Pi 19.6.1 npm package.'**
+  String get ompPortableReason;
+
+  /// No description provided for @ompTasks.
+  ///
+  /// In en, this message translates to:
+  /// **'Subtasks'**
+  String get ompTasks;
+
+  /// No description provided for @ompReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Review'**
+  String get ompReview;
+
+  /// No description provided for @ompAdvisor.
+  ///
+  /// In en, this message translates to:
+  /// **'Advisor'**
+  String get ompAdvisor;
+
+  /// No description provided for @ompHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Task titles'**
+  String get ompHelper;
+
+  /// No description provided for @ompCharge.
+  ///
+  /// In en, this message translates to:
+  /// **'Extra requests use the selected API channels.'**
+  String get ompCharge;
+
+  /// No description provided for @ompInherit.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversation model'**
+  String get ompInherit;
+
+  /// No description provided for @ompDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get ompDisabled;
+
+  /// No description provided for @ompNoRoute.
+  ///
+  /// In en, this message translates to:
+  /// **'Unavailable'**
+  String get ompNoRoute;
+
+  /// No description provided for @ompTerminal.
+  ///
+  /// In en, this message translates to:
+  /// **'Interactive terminal'**
+  String get ompTerminal;
+
+  /// No description provided for @ompLsp.
+  ///
+  /// In en, this message translates to:
+  /// **'Language servers'**
+  String get ompLsp;
+
+  /// No description provided for @ompExternal.
+  ///
+  /// In en, this message translates to:
+  /// **'Restricted mode disables shell commands, language servers, extensions and MCP.'**
+  String get ompExternal;
+
+  /// No description provided for @ompExtensions.
+  ///
+  /// In en, this message translates to:
+  /// **'Tool extensions'**
+  String get ompExtensions;
+
+  /// No description provided for @ompMcp.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP configuration'**
+  String get ompMcp;
+
+  /// No description provided for @ompAttach.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose file'**
+  String get ompAttach;
+
+  /// No description provided for @ompTrust.
+  ///
+  /// In en, this message translates to:
+  /// **'Trust and enable'**
+  String get ompTrust;
+
+  /// No description provided for @ompTrustHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow this file to run local code and access the network?'**
+  String get ompTrustHint;
+
+  /// No description provided for @ompProgramDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Only choose trusted tools. A change to this entry file requires approval again. Dependencies are outside this check.'**
+  String get ompProgramDetail;
+
+  /// No description provided for @ompFileInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not use the selected file. Check its type and permissions.'**
+  String get ompFileInvalid;
+
+  /// No description provided for @ompNeedsApproval.
+  ///
+  /// In en, this message translates to:
+  /// **'Changed or missing. Choose the file again.'**
+  String get ompNeedsApproval;
+
   /// No description provided for @ompBilling.
   ///
   /// In en, this message translates to:

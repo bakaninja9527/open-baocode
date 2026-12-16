@@ -60,6 +60,8 @@ class OmpSession
   final _queue = <String, OmpFrame>{};
   final _requests = <String, Completer<OmpFrame>>{};
   final _tools = <String>{};
+  final _skills = <OmpFrame>[];
+  String? _warning;
   final _hostCalls = <String>{};
   final _calls = <String, _OmpCall>{};
   final _seen = <String>{};
@@ -187,6 +189,19 @@ class OmpSession
         throw StateError('Oh My Pi did not enable task events.');
       }
     }
+    if (runtime?.profile.skills.isNotEmpty == true) {
+      final available = await _rpc('get_available_commands');
+      if (available['commands'] case final List commands) {
+        for (final c in commands.whereType<OmpFrame>()) {
+          final name = c['name'];
+          if (c['source'] == 'skill' &&
+              name is String &&
+              name.startsWith('skill:')) {
+            _skills.add({'name': name, 'description': c['description'] ?? ''});
+          }
+        }
+      }
+    }
     await _registerTools();
     _initialized = true;
   }
@@ -198,7 +213,7 @@ class OmpSession
           if (request['hooks'] case final OmpFrame hooks) _hooks = hooks;
           await _initialize();
           _reply(id, {
-            'commands': const [],
+            'commands': _skills,
             'models': const [],
             'current_permission_mode': _mode,
           });
@@ -309,6 +324,14 @@ class OmpSession
       'type': 'user',
       'message': {'role': 'user', 'content': blocks},
     });
+    if (_warning case final String info) {
+      _system('informational', {
+        'uuid': newUuid(),
+        'level': 'warning',
+        'content': info,
+      });
+      _warning = null;
+    }
     _first = false;
     _system('init', {
       'cwd': launch.cwd,
@@ -328,8 +351,10 @@ class OmpSession
     _lifecycle(id, 'started');
     // Wrapping a leading slash keeps arbitrary user text out of OMP's
     // local command dispatcher. No agent-generated flags are interpreted.
+    final command = prompt.trimLeft().split(RegExp(r'\s+')).first;
+    final skill = _skills.any((s) => command == '/${s['name']}');
     await _rpc('prompt', {
-      'message': prompt.trimLeft().startsWith('/')
+      'message': !skill && prompt.trimLeft().startsWith('/')
           ? 'User request:\n$prompt'
           : prompt,
       if (images.isNotEmpty) 'images': images,
@@ -359,6 +384,18 @@ class OmpSession
           final data = frame['data'];
           waiting.complete(data is OmpFrame ? data : const {});
         }
+        return;
+      }
+      if (frame
+          case {
+            'type': 'extension_ui_request',
+            'method': 'notify',
+            'notifyType': 'warning',
+            'message': final String message,
+          }
+          when runtime != null && message.startsWith('Open-BaoCode: ')) {
+        _warning =
+            'Oh My Pi skipped unapproved or unavailable integrations: ${_safe(message.substring(14))}';
         return;
       }
       if (_turn == null) {

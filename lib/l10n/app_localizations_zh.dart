@@ -14707,6 +14707,73 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ompMissing => '请在设置 → 内核中指定 Oh My Pi 路径。';
 
   @override
+  String get ompMissingCli => '未找到 Oh My Pi。';
+
+  @override
+  String get ompPortable => '使用兼容模式';
+
+  @override
+  String get ompPortableReason =>
+      '当前使用兼容模式。高级功能需要 Bun 和 npm 版 Oh My Pi 19.6.1。';
+
+  @override
+  String get ompTasks => '子任务';
+
+  @override
+  String get ompReview => '审查';
+
+  @override
+  String get ompAdvisor => '随轮审查';
+
+  @override
+  String get ompHelper => '任务标题';
+
+  @override
+  String get ompCharge => '这些额外请求按所选 API 渠道计费。';
+
+  @override
+  String get ompInherit => '跟随对话模型';
+
+  @override
+  String get ompDisabled => '关闭';
+
+  @override
+  String get ompNoRoute => '不可用';
+
+  @override
+  String get ompTerminal => '交互终端';
+
+  @override
+  String get ompLsp => '语言服务';
+
+  @override
+  String get ompExternal => '严格隔离时停用命令行、语言服务、扩展和 MCP。';
+
+  @override
+  String get ompExtensions => '工具扩展';
+
+  @override
+  String get ompMcp => 'MCP 配置';
+
+  @override
+  String get ompAttach => '选择文件';
+
+  @override
+  String get ompTrust => '信任并启用';
+
+  @override
+  String get ompTrustHint => '允许此文件执行本机代码并访问网络吗？';
+
+  @override
+  String get ompProgramDetail => '仅选择可信工具。入口文件变化后需重新确认，依赖项不在校验范围内。';
+
+  @override
+  String get ompFileInvalid => '无法使用所选文件，请检查类型和权限。';
+
+  @override
+  String get ompNeedsApproval => '文件已更改或缺失，请重新选择。';
+
+  @override
   String get ompBilling => '按所选 API 渠道计费，不使用订阅额度。';
 
   @override

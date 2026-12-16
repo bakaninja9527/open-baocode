@@ -367,7 +367,8 @@ class ModelProxy {
             countTokens ||
             (grant != null && grant.role != OmpRole.main) ||
             request.headers.value(UsageHeaders.agentId) != null ||
-            request.headers.value(UsageHeaders.session) != null ||
+            (grant == null &&
+                request.headers.value(UsageHeaders.session) != null) ||
             switch (UsageClass.parse(
               request.headers.value(UsageHeaders.requestClass),
             )) {
@@ -989,6 +990,7 @@ class ModelProxy {
     final opencode = isOpenCode(provider);
     request.headers.forEach((name, values) {
       if (!_notPassed.contains(name) &&
+          !(name == UsageHeaders.agentId && _scopeOf(request)?.grant != null) &&
           !UsageHeaders.hintsOnly.contains(name) &&
           !(opencode && openCodeUntold.contains(name))) {
         upstreamRequest.headers.set(name, values);

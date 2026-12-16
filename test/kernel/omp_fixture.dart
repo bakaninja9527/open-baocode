@@ -132,8 +132,9 @@ Future<void> respondOmpTool(
   HttpResponse out,
   String model,
   String tool,
-  Map<String, Object?> args,
-) async {
+  Map<String, Object?> args, {
+  String callId = 'toolu_write',
+}) async {
   out.headers.contentType = ContentType('text', 'event-stream');
   void send(String kind, Map<String, Object?> fields) {
     out.write(
@@ -155,7 +156,7 @@ Future<void> respondOmpTool(
     'index': 0,
     'content_block': {
       'type': 'tool_use',
-      'id': 'toolu_write',
+      'id': callId,
       'name': tool,
       'input': {},
     },

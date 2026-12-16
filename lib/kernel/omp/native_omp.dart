@@ -64,6 +64,7 @@ Future<ClaudeCodeTransport> startNativeOmp(ClaudeLaunch launch) async {
       environment: base,
       endpoint: endpoint,
       runtime: runtime,
+      sessionId: store.sessionId,
       registry: _registry,
       history: history,
     );
@@ -94,6 +95,7 @@ Future<String> _projectInstructions(ClaudeLaunch launch) async {
     for (final relative in [
       'AGENTS.md',
       p.join('.omp', 'AGENTS.md'),
+      p.join('.omp', 'RULES.md'),
       'CLAUDE.md',
     ]) {
       final path = p.join(root, relative);
@@ -147,6 +149,7 @@ class OmpProcess implements OmpWire {
     required ProxyEndpoint endpoint,
     ChildProcessRegistry? registry,
     OmpRuntime? runtime,
+    String? sessionId,
     OmpHistory? history,
   }) async {
     final exe = launch.ompExecutable!;
@@ -188,7 +191,10 @@ class OmpProcess implements OmpWire {
         );
         final transport = OmpProcess._(process, home, registry, history);
         try {
-          transport.write(runtime.init(launch, history));
+          transport.write({
+            ...runtime.init(launch, history),
+            'session': ?sessionId,
+          });
           return transport;
         } on Object {
           transport.close();

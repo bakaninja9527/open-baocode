@@ -12,6 +12,7 @@ import '../../kernel/claude_code/claude_path_setting.dart';
 import '../../models/model_providers.dart';
 import '../../theme/workbench_theme.dart' show themeColors;
 import 'global_rules_group.dart';
+import 'omp_group.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/codicons.dart';
 import '../user_settings.dart';
@@ -213,6 +214,7 @@ class _BuiltinCoreSettingsPageState extends State<BuiltinCoreSettingsPage> {
               detected: store.ompExecutable ?? '',
               executable: true,
               onSave: store.setOmpPath,
+              missingLabel: l.ompMissingCli,
             ),
             if (widget.claudeStatus case final status?)
               _ClaudePathSetting(
@@ -259,6 +261,7 @@ class _BuiltinCoreSettingsPageState extends State<BuiltinCoreSettingsPage> {
         if (widget.claudeStatus != null || widget.store != null) ...[
           _engineSettings(context),
           GlobalRulesGroup(store: widget.store ?? ModelProviders.current),
+          OmpSettingsGroup(store: widget.store ?? ModelProviders.current),
         ],
         SettingsGroup(
           title: l10n.builtinCoreSystemPromptGroup,

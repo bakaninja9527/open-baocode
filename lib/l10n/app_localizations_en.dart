@@ -15571,6 +15571,77 @@ class AppLocalizationsEn extends AppLocalizations {
       'Choose the Oh My Pi executable in Settings → Engines.';
 
   @override
+  String get ompMissingCli => 'Oh My Pi executable unavailable.';
+
+  @override
+  String get ompPortable => 'Use compatibility mode';
+
+  @override
+  String get ompPortableReason =>
+      'Running in RPC mode. Advanced features require Bun and the Oh My Pi 19.6.1 npm package.';
+
+  @override
+  String get ompTasks => 'Subtasks';
+
+  @override
+  String get ompReview => 'Review';
+
+  @override
+  String get ompAdvisor => 'Advisor';
+
+  @override
+  String get ompHelper => 'Task titles';
+
+  @override
+  String get ompCharge => 'Extra requests use the selected API channels.';
+
+  @override
+  String get ompInherit => 'Conversation model';
+
+  @override
+  String get ompDisabled => 'Off';
+
+  @override
+  String get ompNoRoute => 'Unavailable';
+
+  @override
+  String get ompTerminal => 'Interactive terminal';
+
+  @override
+  String get ompLsp => 'Language servers';
+
+  @override
+  String get ompExternal =>
+      'Restricted mode disables shell commands, language servers, extensions and MCP.';
+
+  @override
+  String get ompExtensions => 'Tool extensions';
+
+  @override
+  String get ompMcp => 'MCP configuration';
+
+  @override
+  String get ompAttach => 'Choose file';
+
+  @override
+  String get ompTrust => 'Trust and enable';
+
+  @override
+  String get ompTrustHint =>
+      'Allow this file to run local code and access the network?';
+
+  @override
+  String get ompProgramDetail =>
+      'Only choose trusted tools. A change to this entry file requires approval again. Dependencies are outside this check.';
+
+  @override
+  String get ompFileInvalid =>
+      'Could not use the selected file. Check its type and permissions.';
+
+  @override
+  String get ompNeedsApproval => 'Changed or missing. Choose the file again.';
+
+  @override
   String get ompBilling =>
       'The selected API channel bills these requests. Subscription accounts are excluded.';
 
