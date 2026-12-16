@@ -9890,7 +9890,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsBuiltinCoreKeywords =>
-      'builtin core codex claude code agy system prompt instructions agent global rules path';
+      'builtin core codex claude code agy system prompt instructions agent global rules path oh my pi omp skills mcp language services lsp terminal extensions';
 
   @override
   String get builtinCoreSettingsTitle => 'Engines';
@@ -9900,7 +9900,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Customize the system prompt used by Open-BaoCode\'s built-in core. Changes apply to new conversations; bots keep their own prompts.';
 
   @override
-  String get builtinCoreSystemPromptGroup => 'System Prompt';
+  String get builtinCoreSystemPromptGroup => 'Built-in Engine System Prompt';
 
   @override
   String get builtinCoreSystemPromptMode => 'Mode';
@@ -15593,7 +15593,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ompHelper => 'Task titles';
 
   @override
-  String get ompCharge => 'Extra requests use the selected API channels.';
+  String get ompCharge =>
+      'Additional requests may incur charges on the selected API channels.';
 
   @override
   String get ompInherit => 'Conversation model';

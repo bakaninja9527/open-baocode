@@ -16,12 +16,26 @@ Open-BaoCode can start the [Codex app-server](https://developers.openai.com/code
 | ChatGPT and GPT over Responses | Prefer native Codex when available. Automatic mode falls back to the existing core when the executable is missing. An explicit Codex selection reports the missing CLI. |
 | Claude, DeepSeek and Chat Completions | Use the configured Claude Code CLI or built-in engine. A Chat Completions endpoint alone cannot accept native Codex Responses. |
 | Antigravity CLI account | Use the official agy ACP transport for eligible Pro and Ultra accounts. Direct subscription configurations are read-only. Open the archived channel, choose Open Antigravity ACP, sign in with the CLI and explicitly select the new model. |
-| Oh My Pi | Choose a compatible API model in Settings → Models after installing the CLI. Check the executable in Settings → Engines. The adapter uses the desktop gateway, its own runtime directory and OMP's public RPC. It has no access to your CLI subscriptions. |
+| Oh My Pi | Choose a compatible API model in Settings → Models after installing the CLI. Check the executable in Settings → Engines. The desktop gateway limits each role to compatible API channels. OMP receives no subscription login. |
 | Remote SSH and restricted bot sessions | Keep the existing remote or bot engine. Local personal rules are not forwarded to a remote project. |
 
 Choose an engine in Settings → Models. Its rule file comes from Settings → Engines unless you select a different file in the model row. Choose **Follow engine** to clear that override. Previous per-model and provider overrides remain available on upgrade. If several old entries match one grouped model, check its row and choose a single value for the group. Conversation settings take precedence. Project-only mode skips the model's global file.
 
 Only channels compatible with that engine participate in [failover](channel-routing.md). An endpoint marked as supplying a preset skips the local extension for that attempt. The next raw attempt restores the file. The project and required tool instructions remain in force. Context handoff between engines uses a bounded excerpt of visible history. A released Codex process starts a fresh thread with this history. Internal reasoning and CLI state are not handed to another agent.
+
+## Oh My Pi on desktop
+
+The native integration uses Bun and the npm installation of `@oh-my-pi/pi-coding-agent@19.6.1` with its SDK sources. The integration tests use Bun 1.4.5. Select the npm `omp` entry point on macOS or `omp.cmd` on Windows. A standalone binary or a different SDK version selects the limited RPC path, which still needs a compatible CLI. You can also turn on compatibility mode to diagnose an issue without clearing saved role selections.
+
+Settings → Engines → Oh My Pi lets you choose a logical model per role. Tasks and reviewers follow the current model by default. Advisor and task labels require an explicit selection and may cost extra. Native workers run inside their own parent conversation. Open the task to see messages, guide it or stop it. The SDK handles scheduling, compaction and native tools. Open-BaoCode checks model access, routing, templates and tool approvals.
+
+Select individual `SKILL.md` files to load skills. Tools from extensions and MCP require explicit trust. Approval covers the entry file only. Executed code and dependencies can read files and use the network. Restricted mode disables the OMP shell, interactive terminal, language servers, extensions and MCP. It also restricts model requests, including retries, to eligible trusted channels.
+
+### Storage and compatibility
+
+Each native session uses its own temporary runtime and loopback capabilities. Logs in `state/omp` may contain source and tool output. Resume requires a matching completed conversation, project, delegation, privacy scope and role configuration. A mismatch falls back to bounded desktop history. Desktop edits and native journal snapshots are reconciled by task and turn. Gaps and competing edits stay visible in the review.
+
+The lightweight `bao_agent` engine remains available for existing conversations, remote helpers and installations without a CLI. Shared code belongs in `packages/bao_shared`. Import `conversation.dart` for storage and handoff, `encoding.dart` for codecs, and `system.dart` for local process, path and file index services. Legacy import paths remain available. The shared package has no dependency on an execution engine.
 
 ## Delegate a task
 

@@ -9942,7 +9942,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settingsBuiltinCoreKeywords =>
-      'lõi codex claude code agy chỉ dẫn quy tắc tệp';
+      'lõi codex claude code agy chỉ dẫn quy tắc tệp oh my pi omp skills mcp lsp terminal tiện ích';
 
   @override
   String get builtinCoreSettingsTitle => 'Lõi';
@@ -9952,7 +9952,8 @@ class AppLocalizationsVi extends AppLocalizations {
       'Tùy chỉnh lời nhắc hệ thống được sử dụng bởi lõi tích hợp của Open-BaoCode. Những thay đổi áp dụng cho các cuộc hội thoại mới; bot giữ lời nhắc của riêng họ.';
 
   @override
-  String get builtinCoreSystemPromptGroup => 'Lời nhắc hệ thống';
+  String get builtinCoreSystemPromptGroup =>
+      'Lời nhắc hệ thống của lõi tích hợp';
 
   @override
   String get builtinCoreSystemPromptMode => 'Cách thức';

@@ -15968,7 +15968,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsBuiltinCoreKeywords.
   ///
   /// In en, this message translates to:
-  /// **'builtin core codex claude code agy system prompt instructions agent global rules path'**
+  /// **'builtin core codex claude code agy system prompt instructions agent global rules path oh my pi omp skills mcp language services lsp terminal extensions'**
   String get settingsBuiltinCoreKeywords;
 
   /// No description provided for @builtinCoreSettingsTitle.
@@ -15986,7 +15986,7 @@ abstract class AppLocalizations {
   /// No description provided for @builtinCoreSystemPromptGroup.
   ///
   /// In en, this message translates to:
-  /// **'System Prompt'**
+  /// **'Built-in Engine System Prompt'**
   String get builtinCoreSystemPromptGroup;
 
   /// No description provided for @builtinCoreSystemPromptMode.
@@ -25326,7 +25326,7 @@ abstract class AppLocalizations {
   /// No description provided for @ompCharge.
   ///
   /// In en, this message translates to:
-  /// **'Extra requests use the selected API channels.'**
+  /// **'Additional requests may incur charges on the selected API channels.'**
   String get ompCharge;
 
   /// No description provided for @ompInherit.

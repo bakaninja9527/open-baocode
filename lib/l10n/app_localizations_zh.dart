@@ -9355,7 +9355,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsBuiltinCoreKeywords =>
-      '内置内核 Codex Claude Code agy 系统提示词 全局规则 路径';
+      '内置内核 Codex Claude Code agy 系统提示词 全局规则 路径 Oh My Pi OMP Skills 技能 MCP 语言服务 交互终端 工具扩展';
 
   @override
   String get builtinCoreSettingsTitle => '内核';
@@ -9365,7 +9365,7 @@ class AppLocalizationsZh extends AppLocalizations {
       '自定义 Open-BaoCode 内置内核使用的系统提示词。修改仅对新对话生效，Bot 对话仍使用各自的提示词。';
 
   @override
-  String get builtinCoreSystemPromptGroup => '系统提示词';
+  String get builtinCoreSystemPromptGroup => '内置内核的系统提示词';
 
   @override
   String get builtinCoreSystemPromptMode => '模式';
