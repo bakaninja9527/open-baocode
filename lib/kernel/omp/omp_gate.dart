@@ -1,0 +1,158 @@
+part of 'omp_session.dart';
+
+extension _OmpGate on OmpSession {
+  OmpFrame _decision(String id, bool allow) => {
+    'type': 'extension_ui_response',
+    'id': id,
+    'confirmed': allow,
+  };
+
+  // RPC's generic approval dialog does not include an operation id. The SDK
+  // gate runs before execution and binds one consent to exactly one child,
+  // operation, set of arguments, role and turn (also for native YOLO workers).
+  Future<void> _gate(String id, String message) async {
+    final turn = _turn;
+    _approvals++;
+    _watch();
+    var allowed = false;
+    try {
+      final sdk = runtime!;
+      if (_stopping || turn == null || message.length > 1024 * 1024) return;
+      final event = jsonDecode(message);
+      if (event is! OmpFrame) return;
+      final actor = event['actor'];
+      final input = event['input'];
+      final raw = event['toolName'];
+      final nativeId = event['toolCallId'];
+      final model = event['model'];
+      if (actor is! OmpFrame ||
+          input is! OmpFrame ||
+          raw is! String ||
+          nativeId is! String ||
+          nativeId.isEmpty ||
+          model is! String) {
+        return;
+      }
+      final grant = sdk.grant(model);
+      if (grant == null || !sdk.permitted(grant)) return;
+      final main =
+          actor['kind'] == 'main' &&
+          actor['depth'] == 0 &&
+          actor['id'] == 'Main';
+      final child = main ? null : _agents[actor['id']];
+      if (main) {
+        if (grant.role != OmpRole.main) return;
+      } else {
+        if (actor['kind'] != 'sub' ||
+            child == null ||
+            child.ended ||
+            !child.matches(actor, grant.role)) {
+          return;
+        }
+      }
+      final key = _key(nativeId, child);
+      if (_seen.contains(key) || _calls[key]?.asked == true) return;
+      final local = main && _available(raw);
+      final internal = const {'todo', 'wait', 'yield'}.contains(raw);
+      final reading = const {
+        'read',
+        'find',
+        'glob',
+        'grep',
+        'ast_grep',
+      }.contains(raw);
+      final writing = const {'edit', 'write'}.contains(raw);
+      final task =
+          raw == 'task' && (actor['depth'] == 0 || actor['depth'] == 1);
+      if (!local &&
+          !internal &&
+          !reading &&
+          !writing &&
+          !task &&
+          !(raw == 'bash' && !sdk.restricted)) {
+        return;
+      }
+      if (child?.readOnly == true && !reading && !internal && !task) return;
+      if (sdk.restricted && _remoteTarget(input)) return;
+      // Unattended or plan mode cannot approve new operations.
+      if (_readOnly && !internal) return;
+      final call = _calls[key] ??= _newCall(raw, input, child);
+      if (call.raw != raw || call.parent != child?.card) return;
+      call.asked = true;
+      bool active() =>
+          !_closed &&
+          !_stopping &&
+          _turn == turn &&
+          (internal || !_readOnly) &&
+          _calls[key] == call &&
+          child?.ended != true &&
+          sdk.permitted(grant);
+      if (!internal) {
+        final decision = await _bridge.request('can_use_tool', {
+          'tool_name': call.name,
+          'tool_use_id': call.id,
+          'input': {...call.input, if (child != null) 'agent': child.id},
+        }, const Duration(minutes: 14));
+        if (!active() || decision['behavior'] != 'allow') return;
+      }
+      if (call.editing || call.shell) {
+        await (call.before = _hook(call, 'PreToolUse'));
+      }
+      if (!active()) return;
+      if (task) _spawns[(child?.id, nativeId)] = input;
+      call.approved = true;
+      allowed = true;
+    } on Object {
+      allowed = false;
+    } finally {
+      _approvals--;
+      if (!_closed) {
+        try {
+          server.write(_decision(id, allowed && turn == _turn && !_stopping));
+        } on Object {
+          _stop('Oh My Pi could not receive the permission decision.');
+        }
+      }
+      _watch();
+    }
+  }
+
+  bool _remoteTarget(OmpFrame input) {
+    for (final field in [
+      'path',
+      'file_path',
+      'url',
+      'root',
+      'directory',
+      'file',
+    ]) {
+      final raw = input[field];
+      if (raw is! String) continue;
+      final value = raw.trimLeft().replaceAll('\\', '/');
+      if (value.startsWith('//') ||
+          RegExp(r'^[a-zA-Z][\w+.-]*://').hasMatch(value)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // Keep native approval enabled as a second guard. Only consume the one-off
+  // option after the exact operation already passed the desktop gate. Never
+  // accept session-wide grants, unknown dialogs or an unmatched native action.
+  String? _permitNativeDialog(String title, List<String> once) {
+    final candidates = _calls.values.where(
+      (c) =>
+          c.parent == null &&
+          c.shown &&
+          c.approved &&
+          !c.nativeConsent &&
+          title.split('\n').first == 'Allow tool: ${c.raw}',
+    );
+    if (candidates.isEmpty || once.length != 1) return null;
+    final call = candidates.first;
+    if (!runtime!.permitted(runtime!.roles.first.grant)) return null;
+    call.nativeConsent = true;
+    return once.single;
+  }
+}

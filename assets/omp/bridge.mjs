@@ -1,0 +1,182 @@
+// Loaded into its own Bun process, using the user's compatible OMP install.
+// There is one RPC reader. The first line configures this process; afterwards
+// the OMP SDK owns all input, output, scheduling and task lifecycles.
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { virtualProvider } from "./provider.mjs";
+
+async function bootstrap() {
+  const reader = Bun.stdin.stream().getReader();
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  let text = "";
+  let rest;
+  while (true) {
+    const chunk = await reader.read();
+    if (chunk.done) throw new Error("No desktop connection.");
+    const i = chunk.value.indexOf(10);
+    text += decoder.decode(i < 0 ? chunk.value : chunk.value.subarray(0, i), { stream: i < 0 });
+    if (text.length > 1024 * 1024) throw new Error("Invalid desktop profile.");
+    if (i >= 0) {
+      rest = chunk.value.slice(i + 1);
+      break;
+    }
+  }
+  const config = JSON.parse(text);
+  if (config.type !== "open_bao_init" || !config.gate) throw new Error("Missing policy.");
+  const input = new ReadableStream({
+    start(controller) {
+      if (rest.length) controller.enqueue(rest);
+    },
+    async pull(controller) {
+      const next = await reader.read();
+      if (next.done) controller.close();
+      else controller.enqueue(next.value);
+    },
+    cancel() { return reader.cancel(); },
+  });
+  return { config, input };
+}
+
+const { config, input } = await bootstrap();
+const { cwd, history, restricted, root } = config;
+process.env.PI_NO_TITLE = "1";
+process.env.PI_NOTIFICATIONS = "off";
+if (restricted || !config.terminal) process.env.PI_NO_PTY = "1";
+const dir = process.env.PI_CODING_AGENT_DIR;
+const sdk = file => import(pathToFileURL(path.join(root, "src", file + ".ts")).href);
+const ai = name => import(pathToFileURL(Bun.resolveSync("@oh-my-pi/pi-ai/" + name, root)).href);
+const [
+  { createAgentSession, Settings }, { AuthStorage }, { ModelRegistry },
+  { SessionManager }, { runRpcMode }, { EventBus }, { loadBundledAgents },
+  { streamAnthropic },
+] = await Promise.all([
+  sdk("sdk"), sdk("session/auth-storage"), sdk("config/model-registry"),
+  sdk("session/session-manager"), sdk("modes/rpc/rpc-mode"), sdk("utils/event-bus"),
+  sdk("task/agents"), ai("providers/anthropic"),
+]);
+
+const route = virtualProvider(config, streamAnthropic);
+const { selector } = route;
+const roleFor = name => ["reviewer", "security-reviewer"].includes(name) ? "review" : "task";
+const allowTask = Boolean(selector("task") || selector("review"));
+const read = ["read", "glob", "grep", "find", "ast_grep"];
+const tools = [...read, "edit", "write", "todo", "wait"];
+if (!restricted) tools.push("bash");
+if (allowTask) tools.push("task");
+
+// Restricted tool lists are also inherited by workers. The stock generic
+// task has no tool list, which under restrictToolNames means *zero* tools.
+// OMP keeps these definitions in this process alone. Narrow built-in lists
+// (especially the read-only reviewer) are never expanded into the main list.
+const agents = new Map();
+for (const agent of loadBundledAgents()) {
+  const role = roleFor(agent.name);
+  if (role === "review" || agent.name === "scout") {
+    agent.tools = read.filter(name => !agent.tools || agent.tools.includes(name));
+  } else {
+    agent.tools = tools.filter(name => name !== "task" || Boolean(agent.spawns));
+  }
+  if (agent.thinkingLevel === "auto") agent.thinkingLevel = "medium";
+  agents.set(agent.name, agent);
+}
+
+const settings = Settings.isolated({
+  "models.offline": true,
+  "retry.enabled": false, "retry.modelFallback": false,
+  "providers.cacheWarming": "off",
+  "task.perCallModel": "off", "task.speculativeLaunch": false,
+  "task.crossInstance": false, "task.peerMessaging": false,
+  // Keep the policy closures and the desktop approval channel in this VM.
+  "task.workerThreads": 0, "task.maxConcurrency": 3, "task.maxRecursionDepth": 2,
+  "task.agentIdleTtlMs": 60000, "task.maxIdleAgents": 2,
+  "task.isolation.enabled": false,
+  "task.agentModelOverrides": Object.fromEntries([...agents.keys()]
+    .filter(name => selector(roleFor(name)))
+    .map(name => [name, selector(roleFor(name))])),
+  "task.disabledAgents": [...agents.keys()].filter(name => !selector(roleFor(name))),
+  "tools.approvalMode": "always-ask", "tools.commands": false,
+  "read.summarize.enabled": false, "secrets.enabled": false,
+  "mcp.enableProjectConfig": false, "mcp.shared": false,
+  "extensionHandlers.toolCallTimeoutMs": 900000,
+  "advisor.enabled": Boolean(selector("advisor")),
+  modelRoles: {
+    default: selector("main"),
+    ...(selector("task") && { task: selector("task") }),
+    ...(selector("advisor") && { advisor: selector("advisor") }),
+    ...(selector("helper") && { tiny: selector("helper"), smol: selector("helper"), commit: selector("helper") }),
+  },
+});
+const auth = await AuthStorage.create(path.join(dir, "local.db"));
+const registry = new ModelRegistry(auth, undefined, {
+  ignoreLocalModelConfig: true, settings,
+  fetch: () => Promise.reject(new Error("Model discovery is managed by Open-BaoCode.")),
+});
+registry.registerProvider(route.provider, route.config);
+const model = registry.find(route.provider, config.grants[0].id);
+if (route.binding(model).role !== "main") throw new Error("Missing conversation model.");
+const sessionManager = !history ? SessionManager.inMemory(cwd) :
+  history.file ? await SessionManager.open(history.file, history.dir, undefined,
+    { initialCwd: cwd, suppressBreadcrumb: true, throwIfMissing: true }) :
+  SessionManager.create(cwd, history.dir, undefined, { sessionId: history.id });
+if (history && (sessionManager.getSessionId() !== history.id ||
+    path.resolve(sessionManager.getCwd()) !== path.resolve(cwd))) {
+  throw new Error("Oh My Pi opened a different conversation.");
+}
+
+const denied = { block: true, reason: "This operation was not approved by Open-BaoCode." };
+let desktop;
+function guard(pi) {
+  pi.on("session_start", (_event, ctx) => {
+    if (ctx.agent.kind === "main" && ctx.hasUI) desktop = ctx.ui;
+  });
+  pi.on("before_provider_request", route.identify);
+  pi.on("before_subagent_spawn", (event, ctx) => {
+    if (!agents.has(event.agent) || event.invocationKind !== "task" || ctx.agent.depth >= 2) return denied;
+    const parent = route.binding(ctx.model).role;
+    const requested = roleFor(event.agent);
+    // Native descendants can narrow their tools but cannot promote themselves
+    // to another model. A reviewer may only spawn a read-only scout.
+    if (ctx.agent.kind !== "main" &&
+        !(parent === "task" && requested === "task") &&
+        !(parent === "review" && event.agent === "scout")) return denied;
+    const selected = selector(parent === "review" ? parent : requested);
+    return selected ? { model: selected } : denied;
+  });
+  pi.on("tool_call", async (event, ctx) => {
+    const { toolCallId, toolName, input } = event;
+    const actor = ctx.agent;
+    const main = actor.kind === "main";
+    const allowed = main ? tools : agents.get(actor.name)?.tools ?? [];
+    const spawn = toolName === "task" && actor.depth < 2 &&
+      (main || agents.get(actor.name)?.spawns);
+    const host = main && toolName.startsWith("session_");
+    if (!host && !spawn && !allowed.includes(toolName) && toolName !== "yield") return denied;
+    if (toolName === "task" && !spawn) return denied;
+    if (actor.kind !== "sub" && !main) return denied;
+    if (main && ctx.hasUI) desktop = ctx.ui;
+    if (!desktop || !toolCallId) return denied;
+    // A task grant alone does not authorize the child to edit or run anything.
+    // Ask the main RPC UI on the child's behalf, with its exact call identity.
+    const confirmed = await desktop.confirm(config.gate, JSON.stringify({
+      toolCallId, toolName, input, actor, model: ctx.model.id,
+    }), { signal: ctx.signal, timeout: 890000 });
+    if (!confirmed) return denied;
+  });
+}
+
+const bus = new EventBus();
+const result = await createAgentSession({
+  cwd, agentDir: dir, settings, model, authStorage: auth, modelRegistry: registry, sessionManager,
+  ...(config.effort && { thinkingLevel: config.effort }),
+  disableExtensionDiscovery: true, enableMCP: false, enableLsp: false,
+  enableIrc: false, skipPythonPreflight: true, noContextFiles: true,
+  disableModelFallback: true, disableServerSideFallback: true, cacheWarming: "off",
+  skills: [], contextFiles: [], rules: [], promptTemplates: [], slashCommands: [],
+  preloadedCustomToolPaths: [], hasUI: true, restrictToolNames: true, toolNames: tools,
+  preloadedPreparedExtensions: [{ path: "<desktop>", resolvedPath: "<desktop>", factory: guard, error: null }],
+  subagentEventBus: bus,
+  assertDispatchModel(m) {
+    if (route.binding(m).role !== "main") throw new Error("Invalid conversation model.");
+  },
+});
+await runRpcMode(result.session, { subagentEventBus: bus, input });

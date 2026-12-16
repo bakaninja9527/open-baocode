@@ -1312,6 +1312,16 @@ class _ChatScreenState extends State<ChatScreen>
     ];
   }
 
+  Widget _workerComposer(String id) {
+    final task = _session.directTask(id)!;
+    return SwarmWorkerComposer(
+      key: ValueKey(('native-composer', id)),
+      workerName: task.name,
+      canSend: true,
+      onDirect: task.send,
+    );
+  }
+
   /// Routes a direct message composed in a swarm worker's subagent view to the
   /// conversation's coordinator prefixed with `@<workerName>`, then returns to
   /// the main conversation where the message is delivered.
@@ -1767,8 +1777,8 @@ class _ChatScreenState extends State<ChatScreen>
                   padding: const EdgeInsets.only(bottom: 8),
                   child: start,
                 ),
-              // Regular subagents are read-only; swarm workers can be messaged
-              // directly via the conversation's coordinator (`@<worker>`).
+              // A native worker receives input on its own channel. Only
+              // swarm workers use an @mention via the coordinator.
               _BottomSwitcher(
                 child: switch (_agentShown) {
                   null => _buildDock(),
@@ -1789,6 +1799,9 @@ class _ChatScreenState extends State<ChatScreen>
                         text,
                       ),
                     ),
+                  final layer
+                      when _session.directTask(layer.feed.agent?.id) != null =>
+                    _workerComposer(layer.feed.agent!.id!),
                   _ => const SizedBox.shrink(key: ValueKey('none')),
                 },
               ),
@@ -2427,14 +2440,16 @@ class SwarmWorkerComposer extends StatefulWidget {
     super.key,
     required this.workerName,
     required this.canSend,
-    required this.onSend,
+    this.onSend,
+    this.onDirect,
     this.controller,
     this.focusNode,
-  });
+  }) : assert((onSend == null) != (onDirect == null));
 
   final String workerName;
   final bool canSend;
-  final ValueChanged<String> onSend;
+  final ValueChanged<String>? onSend;
+  final Future<bool> Function(String)? onDirect;
   final TextEditingController? controller;
   final FocusNode? focusNode;
 
@@ -2526,12 +2541,35 @@ class _SwarmWorkerComposerState extends State<SwarmWorkerComposer> {
     super.dispose();
   }
 
-  void _submit() {
-    if (!widget.canSend) return;
-    final text = _controller.text.trim();
+  bool _sending = false;
+  bool _retry = false;
+  Future<void> _submit() async {
+    if (!widget.canSend || _sending) return;
+    final original = _controller.text;
+    final text = original.trim();
     if (text.isEmpty) return;
+    if (widget.onDirect case final send?) {
+      setState(() {
+        _sending = true;
+        _retry = false;
+      });
+      var success = false;
+      try {
+        success = await send(text);
+      } on Object {
+        success = false;
+      }
+      if (!mounted) return;
+      // Keep unsent input, and never clear text typed while awaiting the ack.
+      if (success && original == _controller.text) _controller.clear();
+      setState(() {
+        _sending = false;
+        _retry = !success;
+      });
+      return;
+    }
     _controller.clear();
-    widget.onSend(text);
+    widget.onSend!(text);
     if (mounted) setState(() {});
   }
 
@@ -2567,7 +2605,7 @@ class _SwarmWorkerComposerState extends State<SwarmWorkerComposer> {
     final hint = zh
         ? '给 @${widget.workerName} 发消息…'
         : 'Message @${widget.workerName}…';
-    final enabled = widget.canSend && _hasText;
+    final enabled = widget.canSend && _hasText && !_sending;
     final baseStyle = TextStyle(
       color: AppColors.textPrimary,
       fontSize: _fontSize,
@@ -2677,7 +2715,10 @@ class _SwarmWorkerComposerState extends State<SwarmWorkerComposer> {
                     borderRadius: BorderRadius.circular(7),
                   ),
                   child: Icon(
-                    Icons.arrow_upward_rounded,
+                    _retry ? Icons.refresh_rounded : Icons.arrow_upward_rounded,
+                    semanticLabel: _retry
+                        ? context.l10n.langClickToRetry
+                        : null,
                     size: 16,
                     color: enabled ? AppColors.code : AppColors.textFaint,
                   ),

@@ -65,6 +65,9 @@ extension _OmpTools on OmpSession {
       if (tool is String &&
           _available(tool) &&
           callId is String &&
+          (runtime == null ||
+              (_calls[_key(callId, null)]?.raw == tool &&
+                  _calls[_key(callId, null)]?.approved == true)) &&
           args is OmpFrame &&
           !_stopping) {
         final answer = await _bridge.request('mcp_message', {
@@ -76,7 +79,10 @@ extension _OmpTools on OmpSession {
             'params': {
               'name': tool,
               'arguments': args,
-              '_meta': {'claudecode/toolUseId': _calls[callId]?.id ?? callId},
+              '_meta': {
+                'claudecode/toolUseId':
+                    _calls[_key(callId, null)]?.id ?? callId,
+              },
             },
           },
         }, const Duration(hours: 1));
@@ -131,6 +137,12 @@ extension _OmpTools on OmpSession {
         }.contains(frame['method'])) {
       return;
     }
+    if (runtime != null &&
+        frame['method'] == 'confirm' &&
+        frame['title'] == runtime!.gate &&
+        frame['message'] is String) {
+      return _gate(id, frame['message'] as String);
+    }
     final turn = _turn;
     _approvals++;
     _watch();
@@ -150,6 +162,10 @@ extension _OmpTools on OmpSession {
           .where((s) => s == 'Approve' || s == 'Approve Once')
           .toList();
       if (approve.length != 1) return;
+      if (runtime != null) {
+        choice = _permitNativeDialog(title, approve);
+        return;
+      }
       final eligible = _calls.values.where((c) {
         final name = c.name.split('__').last.toLowerCase();
         return !c.approved &&

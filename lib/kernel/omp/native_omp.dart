@@ -18,6 +18,7 @@ import '../conversation_store.dart';
 import '../local_cli_sessions.dart';
 import 'omp_history.dart';
 import 'omp_session.dart';
+import 'omp_runtime.dart';
 
 final _registry = ChildProcessRegistry(
   file: File(DataDirectory.current.processRegistryFile('omp')),
@@ -55,17 +56,21 @@ Future<ClaudeCodeTransport> startNativeOmp(ClaudeLaunch launch) async {
       );
     }
     scope.projectInstructions = await _projectInstructions(launch);
-    final endpoint = await openOmpEndpoint(target.providerId, scope);
+    final runtime = await OmpRuntime.open(launch, base);
+    final endpoint =
+        runtime?.primary ?? await openOmpEndpoint(target.providerId, scope);
     final wire = await OmpProcess.start(
       launch: launch,
       environment: base,
       endpoint: endpoint,
+      runtime: runtime,
       registry: _registry,
       history: history,
     );
     return OmpSession(
       launch: launch,
       server: wire,
+      runtime: runtime,
       store: store,
       history: history,
       endpoint: endpoint,
@@ -141,6 +146,7 @@ class OmpProcess implements OmpWire {
     required Map<String, String> environment,
     required ProxyEndpoint endpoint,
     ChildProcessRegistry? registry,
+    OmpRuntime? runtime,
     OmpHistory? history,
   }) async {
     final exe = launch.ompExecutable!;
@@ -160,6 +166,35 @@ class OmpProcess implements OmpWire {
     try {
       final agent = await Directory(p.join(home.path, 'agent')).create();
       final env = isolatedEnvironment(environment, home.path, agent.path, exe);
+      if (runtime != null) {
+        final script = await runtime.installBridge(home);
+        final process = await Process.start(
+          runtime.sdk.bun,
+          [
+            '--no-install',
+            script,
+            '--mode',
+            'rpc',
+            if (history == null)
+              '--no-session'
+            else ...[
+              '--session-id',
+              history.id,
+            ],
+          ],
+          workingDirectory: home.path,
+          environment: env,
+          includeParentEnvironment: false,
+        );
+        final transport = OmpProcess._(process, home, registry, history);
+        try {
+          transport.write(runtime.init(launch, history));
+          return transport;
+        } on Object {
+          transport.close();
+          rethrow;
+        }
+      }
       // Strictly local credentials are referenced by name, never CLI flags.
       env['OPEN_BAO_LOCAL_CHANNEL'] = endpoint.token;
       final window = (launch.autocompact ?? 200000).clamp(4096, 1000000);
@@ -211,7 +246,9 @@ class OmpProcess implements OmpWire {
           '--no-pty',
           '--no-tools',
           '--tools',
-          'read,write,edit,bash,glob,grep',
+          launch.channelScope?.restricted() == true
+              ? 'read,write,edit,glob,grep'
+              : 'read,write,edit,bash,glob,grep',
           '--approval-mode',
           'always-ask',
           if (const {

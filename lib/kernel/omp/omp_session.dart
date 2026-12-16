@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:bao_shared/conversation.dart'
     show SessionStore, handoffReminder, newUuid;
 
+import '../../models/omp_policy.dart';
 import '../../models/launch_environment.dart' show ProxyEndpoint;
 import '../claude_code/claude_code_translator.dart';
 import '../claude_code/claude_code_transport.dart';
@@ -10,8 +12,11 @@ import '../claude_code/claude_sdk_tools.dart';
 import '../claude_code/control_channel.dart';
 
 import 'omp_history.dart';
+import 'omp_runtime.dart';
 
 part 'omp_items.dart';
+part 'omp_gate.dart';
+part 'omp_agents.dart';
 part 'omp_tools.dart';
 
 typedef OmpFrame = Map<String, Object?>;
@@ -32,6 +37,7 @@ class OmpSession
     required this.server,
     required this.endpoint,
     this.history,
+    this.runtime,
     this.stallAfter = const Duration(minutes: 30),
   }) : _mode = launch.permissionMode ?? 'default' {
     server.messages.listen(
@@ -46,6 +52,7 @@ class OmpSession
   final OmpWire server;
   final ProxyEndpoint endpoint;
   final OmpHistory? history;
+  final OmpRuntime? runtime;
   final Duration stallAfter;
   final _out = StreamController<OmpFrame>();
   final _exited = Completer<void>();
@@ -56,6 +63,8 @@ class OmpSession
   final _hostCalls = <String>{};
   final _calls = <String, _OmpCall>{};
   final _seen = <String>{};
+  final _agents = <String, _OmpChild>{};
+  final _spawns = <(String?, String), OmpFrame>{};
   final _started = Stopwatch();
   final _text = StringBuffer();
   String? _streamId;
@@ -81,7 +90,7 @@ class OmpSession
   Timer? _abort;
   bool get _readOnly => _mode == 'plan' || _mode == 'dontAsk';
   @override
-  String get promptEngine => 'Oh My Pi RPC';
+  String get promptEngine => runtime == null ? 'Oh My Pi RPC' : 'Oh My Pi SDK';
   @override
   String? get submittedPrompt => launch.channelScope?.projectInstructions;
   @override
@@ -96,7 +105,7 @@ class OmpSession
       _emit({'type': 'system', 'subtype': subtype, ...data});
 
   String _safe(Object value) {
-    final text = '$value'
+    final text = (runtime?.redact('$value') ?? '$value')
         .replaceAll(endpoint.token, '[local connection]')
         .replaceAll(endpoint.baseUrl, '[local channel]');
     return text.length > 512 ? '${text.substring(0, 512)}…' : text;
@@ -172,6 +181,12 @@ class OmpSession
     }
     history?.confirm(state);
     await _rpc('set_auto_retry', {'enabled': false});
+    if (runtime != null) {
+      final sub = await _rpc('set_subagent_subscription', {'level': 'events'});
+      if (sub['level'] != 'events') {
+        throw StateError('Oh My Pi did not enable task events.');
+      }
+    }
     await _registerTools();
     _initialized = true;
   }
@@ -203,6 +218,8 @@ class OmpSession
         case 'set_permission_mode':
           _mode = request['mode'] as String? ?? 'default';
           _reply(id);
+        case 'stop_task' || 'steer_task' || 'task_messages':
+          _reply(id, await _workerControl(request));
         case 'interrupt':
           _reply(id);
           _interrupt();
@@ -344,7 +361,16 @@ class OmpSession
         }
         return;
       }
-      if (_turn == null) return;
+      if (_turn == null) {
+        if (frame['type'] == 'extension_ui_request' && id is String) {
+          server.write({
+            'type': 'extension_ui_response',
+            'id': id,
+            'cancelled': true,
+          });
+        }
+        return;
+      }
       _watch();
       switch (frame['type']) {
         case 'prompt_result' when id == _request:
@@ -359,6 +385,11 @@ class OmpSession
         case 'session_settled':
           _settled = true;
           _settle();
+        case 'subagent_event' || 'subagent_lifecycle' || 'subagent_progress':
+          if (frame['payload'] case final OmpFrame payload
+              when runtime != null) {
+            _workerEvent(frame['type'] as String, payload);
+          }
         case 'extension_ui_request':
           unawaited(_approve(frame));
         case 'host_tool_call':
@@ -425,6 +456,11 @@ class OmpSession
     _abort?.cancel();
     _started.stop();
     _flush();
+    for (final child in _agents.values.where((c) => !c.ended)) {
+      _endAgent(child, 'stopped');
+    }
+    _agents.clear();
+    _spawns.clear();
     final failed = _turnError != null && !_stopping;
     if (!failed && !_stopping && _failure == null) {
       history?.checkpoint(store.leaf);

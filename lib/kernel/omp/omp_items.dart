@@ -1,7 +1,12 @@
 part of 'omp_session.dart';
 
 class _OmpCall {
-  _OmpCall(this.id, this.name, this.input);
+  _OmpCall(this.id, this.raw, this.name, this.input, this.parent);
+  final String? parent;
+  final String raw;
+  bool asked = false;
+  bool shown = false;
+  bool nativeConsent = false;
   final String id;
   final String name;
   final OmpFrame input;
@@ -17,21 +22,33 @@ extension _OmpItems on OmpSession {
     'event': event,
     'parent_tool_use_id': null,
   });
-  void _assistant(String id, OmpFrame block) {
-    final entry = store.append({
+  // Worker messages have their own OMP session. Only the top-level
+  // Agent card and its result belong in the desktop handoff history.
+  void _record(OmpFrame entry, String? parent) {
+    final value = parent == null
+        ? store.append(entry)
+        : <String, Object?>{
+            ...entry,
+            'uuid': newUuid(),
+            'timestamp': DateTime.now().toUtc().toIso8601String(),
+          };
+    _emit({...value, 'parent_tool_use_id': parent});
+  }
+
+  void _assistant(String id, OmpFrame block, {String? parent, String? model}) {
+    _record({
       'type': 'assistant',
       'kernelId': ClaudeTranslator.ompKernelId,
       'message': {
         'id': id,
         'role': 'assistant',
         'type': 'message',
-        'model': launch.omp!.modelId,
+        'model': model ?? launch.omp!.modelId,
         'content': [block],
         'stop_reason': null,
         'stop_sequence': null,
       },
-    });
-    _emit({...entry, 'parent_tool_use_id': null});
+    }, parent);
   }
 
   void _delta(String text) {
@@ -76,7 +93,40 @@ extension _OmpItems on OmpSession {
     }
   }
 
-  void _item(OmpFrame frame) {
+  String _key(String nativeId, _OmpChild? agent) =>
+      runtime == null ? nativeId : jsonEncode([agent?.card, nativeId]);
+
+  _OmpCall _newCall(String raw, OmpFrame args, _OmpChild? child) {
+    final name = switch (raw) {
+      'read' => 'Read',
+      'write' => 'Write',
+      'edit' => 'Edit',
+      'grep' => 'Grep',
+      'glob' => 'Glob',
+      'bash' => 'Bash',
+      _ when _tools.contains(raw) => 'mcp__${ClaudeSdkTools.server}__$raw',
+      _ => raw,
+    };
+    return _OmpCall('toolu_omp_${newUuid()}', raw, name, {
+      ...args,
+      if (args['path'] is String &&
+          const {'Read', 'Edit', 'Write'}.contains(name))
+        'file_path': args['path'],
+    }, child?.card);
+  }
+
+  void _showCall(_OmpCall call) {
+    if (call.shown) return;
+    call.shown = true;
+    _assistant('msg_omp_${newUuid()}', {
+      'type': 'tool_use',
+      'id': call.id,
+      'name': call.name,
+      'input': call.input,
+    }, parent: call.parent);
+  }
+
+  void _item(OmpFrame frame, [_OmpChild? child]) {
     if (frame case {
       'type': 'message_update',
       'assistantMessageEvent': {
@@ -125,30 +175,16 @@ extension _OmpItems on OmpSession {
       'toolName': final String raw,
       'args': final OmpFrame args,
     }) {
-      if (_calls.containsKey(id) || _seen.contains(id)) return;
-      final name = switch (raw) {
-        'read' => 'Read',
-        'write' => 'Write',
-        'edit' => 'Edit',
-        'grep' => 'Grep',
-        'glob' => 'Glob',
-        'bash' => 'Bash',
-        _ when _tools.contains(raw) => 'mcp__${ClaudeSdkTools.server}__$raw',
-        _ => raw,
-      };
-      final input = <String, Object?>{
-        ...args,
-        if (args['path'] is String &&
-            const {'Read', 'Edit', 'Write'}.contains(name))
-          'file_path': args['path'],
-      };
-      final call = _calls[id] = _OmpCall('toolu_omp_${newUuid()}', name, input);
-      _assistant('msg_omp_${newUuid()}', {
-        'type': 'tool_use',
-        'id': call.id,
-        'name': name,
-        'input': input,
-      });
+      final key = _key(id, child);
+      if (_seen.contains(key)) return;
+      final call = _calls[key] ??= _newCall(raw, args, child);
+      if (call.raw != raw) return;
+      if (runtime != null && raw == 'task') {
+        // Native Task batches become one agent card per lifecycle, below.
+        call.shown = true;
+        return;
+      }
+      _showCall(call);
     } else if (frame case {
       'type': 'tool_execution_end',
       'toolCallId': final String id,
@@ -166,7 +202,12 @@ extension _OmpItems on OmpSession {
           frame['isError'] == true ||
           (result is Map && result['isError'] == true);
       final details = result is Map ? result['details'] : null;
-      _completeTool(id, text, failed, details: details is Map ? details : null);
+      _completeTool(
+        _key(id, child),
+        text,
+        failed,
+        details: details is Map ? details : null,
+      );
     }
   }
 
@@ -186,6 +227,7 @@ extension _OmpItems on OmpSession {
             'tool_use_id': call.id,
             'tool_name': call.name,
             'hook_event_name': event,
+            'parent_tool_use_id': ?call.parent,
             'tool_input': call.input,
           },
         }, const Duration(seconds: 12));
@@ -196,6 +238,11 @@ extension _OmpItems on OmpSession {
   void _completeTool(String key, String text, bool failed, {Map? details}) {
     final call = _calls.remove(key);
     if (call == null || !_seen.add(key)) return;
+    if (runtime != null && call.raw == 'task') {
+      if (!failed) return;
+      call.shown = false;
+    }
+    _showCall(call);
     if (call.editing && call.approved) {
       // Acknowledged by the host's snapshot queue before the next turn.
       unawaited(
@@ -208,6 +255,7 @@ extension _OmpItems on OmpSession {
     if (details?['changes'] case final List changes when changes.isNotEmpty) {
       _system('open_bao_changes', {
         'kind': 'blocks',
+        'parent_tool_use_id': ?call.parent,
         'tool_use_id': call.id,
         'partial': true,
         'failed': failed,
@@ -222,14 +270,18 @@ extension _OmpItems on OmpSession {
         ],
       });
     }
-    final entry = store.append({
+    _toolResult(call.id, text, failed, call.parent);
+  }
+
+  void _toolResult(String callId, String text, bool failed, String? parent) {
+    _record({
       'type': 'user',
       'message': {
         'role': 'user',
         'content': [
           {
             'type': 'tool_result',
-            'tool_use_id': call.id,
+            'tool_use_id': callId,
             'is_error': failed,
             'content': text.length > 64000
                 ? '${text.substring(0, 64000)}\n[truncated]'
@@ -237,8 +289,7 @@ extension _OmpItems on OmpSession {
           },
         ],
       },
-    });
-    _emit({...entry, 'parent_tool_use_id': null});
+    }, parent);
   }
 
   void _flush() {

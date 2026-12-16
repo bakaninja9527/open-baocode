@@ -295,6 +295,13 @@ abstract interface class RunsBackgroundTasks {
   void moveToBackground(String toolUseId);
 }
 
+/// Native workers addressed through this conversation's live task list.
+/// A failed send stays in the user's editor. Never fall through to the parent.
+abstract interface class SteersBackgroundTasks {
+  bool get canSteerTasks;
+  Future<bool> steerTask(String taskId, String message);
+}
+
 /// Takes messages while busy, and runs them in turn.
 abstract interface class QueuesMessages {
   /// Takes back a queued message not yet started; completes with whether

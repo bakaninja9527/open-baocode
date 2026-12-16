@@ -1067,6 +1067,18 @@ class ChatSession extends ChangeNotifier implements ChatFeed {
     };
   }
 
+  ({String name, Future<bool> Function(String) send})? directTask(String? id) {
+    if ((_kernel, _runningTask(id))
+        case (final SteersBackgroundTasks kernel, final KernelTask task)
+        when kernel.canSteerTasks && task.kind == KernelTaskKind.agent) {
+      return (
+        name: task.description,
+        send: (text) => kernel.steerTask(task.id, text),
+      );
+    }
+    return null;
+  }
+
   /// Stops the subagent at [index]; null unless it runs as a task.
   @override
   VoidCallback? stopAt(int index) =>

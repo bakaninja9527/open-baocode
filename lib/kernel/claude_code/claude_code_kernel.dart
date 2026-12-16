@@ -149,6 +149,7 @@ class ClaudeCodeKernel
         ReportsUsage,
         ReportsUsageLimit,
         RunsBackgroundTasks,
+        SteersBackgroundTasks,
         QueuesMessages,
         RetriesMessages,
         RevertsChanges,
@@ -2280,6 +2281,29 @@ class ClaudeCodeKernel
     }
     _sentTitles.add(title);
     _tell('rename_session', {'title': title, 'source': 'host'});
+  }
+
+  @override
+  bool get canSteerTasks =>
+      _running &&
+      effectiveEngine == ModelEngine.omp &&
+      _mode != 'plan' &&
+      _mode != 'dontAsk' &&
+      !_reviewOnly;
+
+  @override
+  Future<bool> steerTask(String taskId, String message) async {
+    if (!canSteerTasks || message.trim().isEmpty) return false;
+    final control = _control!;
+    try {
+      await control.request('steer_task', {
+        'task_id': taskId,
+        'message': message,
+      });
+      return identical(control, _control);
+    } on Object {
+      return false;
+    }
   }
 
   @override

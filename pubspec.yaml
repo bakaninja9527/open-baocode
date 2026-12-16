@@ -124,6 +124,7 @@ flutter:
   assets:
     - LICENSE
     - NOTICE.md
+    - assets/omp/
     - assets/lsp/
     - assets/material_icons/
     - assets/material_icons/icons/
