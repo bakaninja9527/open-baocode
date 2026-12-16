@@ -1128,6 +1128,9 @@ class ClaudeCodeKernel
         custom == null ? null : modelRef(custom.$1.id, custom.$2.id),
         template,
         review: _reviewOnly,
+        ompSelection: useOmp
+            ? (effort: effort, fast: _pickedFast[_model] ?? false)
+            : null,
         reviewAllowed: _context.reviewAllowed,
       );
       if ((_reviewOnly ||

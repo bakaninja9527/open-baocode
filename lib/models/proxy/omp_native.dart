@@ -111,8 +111,26 @@ extension OmpNative on ModelProxy {
     if (!await replay.authorized(channel, receipt, _key)) {
       throw const _ChannelFailure(409, _ReplayGuard.blocked);
     }
+    final choice = ModelProxy._slot?.attempt?.background == false
+        ? replay.grant.scope.ompSelection
+        : null;
     if (protocol == ProviderProtocol.openaiResponses) {
       body['store'] = false;
+      if (!_responsesControls(
+        body,
+        protocol,
+        model,
+        choice?.effort,
+        choice?.fast ?? false,
+      )) {
+        throw const _ChannelFailure(400, 'Unsupported persistent mode');
+      }
+    } else if (protocol == ProviderProtocol.openaiChat) {
+      _deepSeekChatControls(
+        body,
+        model,
+        choice?.effort ?? body['reasoning_effort']?.toString(),
+      );
     }
     if (provider.promptCacheKey &&
         session != null &&
@@ -125,7 +143,16 @@ extension OmpNative on ModelProxy {
     final meter = ledger?.enabled == true
         ? _meter(
             provider,
-            {...body, 'model': model, 'stream': true},
+            {
+              ...body,
+              'model': requestedModel(
+                channel.provider,
+                channel.model,
+                effort: choice?.effort,
+                fast: choice?.fast ?? false,
+              ),
+              'stream': true,
+            },
             request,
             bytes.length,
             false,

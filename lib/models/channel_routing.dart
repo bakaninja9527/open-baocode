@@ -366,6 +366,7 @@ class ChannelScope {
     this.onSelected,
     this.compatible,
     this.mainOnly = false,
+    this.ompSelection,
     this.reviewOnly = false,
     ConversationReasoning? reasoning,
     this.firstResponseTimeout = const Duration(seconds: 90),
@@ -382,6 +383,8 @@ class ChannelScope {
   final String template;
   final bool localExtensions;
   final bool mainOnly;
+  // Frozen at launch. Background workers never inherit a paid speed tier.
+  final ({String? effort, bool fast})? ompSelection;
   final bool reviewOnly;
   // OMP's global discovery is isolated. Its project layer stays with
   // the conversation, including on channels that replace the global file.

@@ -214,6 +214,7 @@ class ChannelSession implements SelectsChannels {
     String? model,
     String template, {
     bool review = false,
+    ({String? effort, bool fast})? ompSelection,
     bool Function(String model)? reviewAllowed,
   }) {
     close();
@@ -229,6 +230,7 @@ class ChannelSession implements SelectsChannels {
     final launchedEngine = engineFor?.call(model) ?? ModelEngine.auto;
     final scope = ChannelScope(
       reasoning: _reasoning,
+      ompSelection: launchedEngine == ModelEngine.omp ? ompSelection : null,
       mainOnly: mainOnly,
       reviewOnly: review,
       compatible: (channel) =>

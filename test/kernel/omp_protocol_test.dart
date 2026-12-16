@@ -543,9 +543,14 @@ void main() {
       });
       await a.send('CLI_DEFAULT');
       expect(a.kernel.effectiveEngine, ModelEngine.claude);
+      expect(requests.first['thinking'], {'type': 'enabled'});
+      expect(requests.first['reasoning_effort'], 'high');
+      a.kernel.effort.select('@first/$ompFixtureModel', 'none');
       a.kernel.restart();
       await a.send('CLI_NEXT');
       expect(requests, hasLength(3));
+      expect(requests.last['thinking'], {'type': 'disabled'});
+      expect(requests.last.containsKey('reasoning_effort'), isFalse);
       for (final entry in requests.skip(1)) {
         final prior = (entry['messages'] as List)
             .whereType<Map>()
@@ -947,4 +952,103 @@ void main() {
       timeout: const Timeout(Duration(minutes: 3)),
     );
   }
+
+  test(
+    'OMP DeepSeek effort and Fast Responses change independently in an active project',
+    () async {
+      final (:a, :b, :server, :cwd, :fixtures) = await openOmpWindows(
+        exe,
+        const OmpProfile(),
+        rightModel: _gptModel,
+        protocols: const {..._chat, 'right': ProviderProtocol.openaiResponses},
+      );
+      const deep = '@first/$ompFixtureModel', gpt = '@right/$_gptModel';
+      final chat = <List<Object?>>[], responses = <List<Object?>>[];
+      server.listen((request) async {
+        final raw = await utf8.decodeStream(request);
+        final body = jsonDecode(raw) as Map;
+        final id = request.uri.pathSegments.first;
+        if (id == 'first') {
+          expect(body['model'], ompFixtureModel);
+          expect(raw, isNot(contains('PROJECT_RIGHT')));
+          chat.add([
+            body['thinking'] is Map ? body['thinking']['type'] : null,
+            body['reasoning_effort'],
+            body['service_tier'],
+          ]);
+          return _chatReply(
+            request.response,
+            ompFixtureModel,
+            'OK_CHAT_${chat.length}',
+          );
+        } else {
+          expect(id, 'right');
+          expect(body['model'], _gptModel);
+          expect(body['store'], isFalse);
+          expect(raw, isNot(contains('PROJECT_LEFT')));
+          responses.add([
+            body['reasoning'] is Map ? body['reasoning']['effort'] : null,
+            body['service_tier'],
+          ]);
+          return _gptReply(request.response, 'OK_RESPONSE_${responses.length}');
+        }
+      });
+      for (final (index, effort) in ['none', 'low', 'max'].indexed) {
+        a.kernel.effort.select(deep, effort);
+        if (index < 2) {
+          b.kernel.effort.select(gpt, index == 0 ? 'high' : 'low');
+          b.kernel.fast.select(gpt, 'fast');
+        }
+        expect(a.kernel.effort.selected, effort);
+        await Future.wait([
+          a.send('CHAT_${index + 1}'),
+          if (index < 2) b.send('RESPONSE_${index + 1}'),
+        ]);
+      }
+      expect(
+        [chat, responses],
+        [
+          [
+            ['disabled', null, null],
+            ['enabled', 'low', null],
+            ['enabled', 'max', null],
+          ],
+          [
+            ['high', 'priority'],
+            ['low', null],
+          ],
+        ],
+      );
+      expect(a.histories.map((m) => m.id).toSet(), hasLength(1));
+      expect(b.histories.map((m) => m.id).toSet(), hasLength(1));
+    },
+    skip: skip,
+    timeout: const Timeout(Duration(minutes: 3)),
+  );
+
+  test(
+    'portable OMP RPC applies the explicit DeepSeek off setting to Chat',
+    () async {
+      final setup = await openOmpWindows(
+        exe,
+        const OmpProfile(compatibility: true),
+        protocols: _chat,
+      );
+      final calls = <Map>[];
+      setup.server.listen((req) async {
+        final raw = await utf8.decodeStream(req);
+        calls.add(jsonDecode(raw) as Map);
+        await _chatReply(req.response, ompFixtureModel, 'OK_DISABLED');
+      });
+      setup.a.kernel.effort.select('@first/$ompFixtureModel', 'none');
+      await setup.a.send('DISABLED');
+      final body = calls.single;
+      expect(body['thinking'], {'type': 'disabled'});
+      expect(body.containsKey('reasoning_effort'), isFalse);
+      expect(body.containsKey('service_tier'), isFalse);
+      expect(setup.a.sessions.single.runtime, isNull);
+    },
+    skip: skip,
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
 }

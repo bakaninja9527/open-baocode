@@ -36,6 +36,7 @@ import 'translate/thinking.dart';
 import 'watched_socket.dart';
 
 part 'native_responses.dart';
+part 'model_controls.dart';
 part 'omp_native.dart';
 part 'omp_replay.dart';
 part 'channel_dispatch.dart';
@@ -323,6 +324,16 @@ class ModelProxy {
             final List blocks => blocks.isEmpty,
             _ => true,
           };
+      final background =
+          countTokens ||
+          request.headers.value(UsageHeaders.agentId) != null ||
+          request.headers.value(UsageHeaders.session) != null ||
+          switch (UsageClass.parse(
+            request.headers.value(UsageHeaders.requestClass),
+          )) {
+            null || UsageClass.main => false,
+            _ => true,
+          };
       return await _dispatch(
         scope,
         logical,
@@ -345,6 +356,17 @@ class ModelProxy {
                 ? await scope.roleTemplate?.call(channel)
                 : null,
           );
+          // Portable OMP RPC uses a bare model name, unlike Claude
+          // Code. Apply the selection only to this conversation's main call.
+          if (!background && scope.ompSelection != null) {
+            final choice = scope.ompSelection!;
+            outgoing['model'] = requestedModel(
+              channel.provider,
+              channel.model,
+              effort: choice.effort,
+              fast: choice.fast,
+            );
+          }
           if (ref != null) {
             outgoing['model'] = modelRef(
               channel.provider.id,
@@ -366,16 +388,7 @@ class ModelProxy {
           request.headers.value(UsageHeaders.agentId),
           body,
         ),
-        background:
-            countTokens ||
-            request.headers.value(UsageHeaders.agentId) != null ||
-            request.headers.value(UsageHeaders.session) != null ||
-            switch (UsageClass.parse(
-              request.headers.value(UsageHeaders.requestClass),
-            )) {
-              null || UsageClass.main => false,
-              _ => true,
-            },
+        background: background,
       );
     } on FormatException catch (error) {
       await _fail(response, 400, 'The request is not JSON: ${error.message}');
@@ -624,6 +637,7 @@ class ModelProxy {
       } else {
         outgoing.remove('reasoning_effort');
       }
+      _deepSeekChatControls(outgoing, modelId, effort);
       if (stream) outgoing['stream_options'] = {'include_usage': true};
     } else {
       outgoing = convertClaudeRequestToResponses(

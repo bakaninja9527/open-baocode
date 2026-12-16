@@ -226,6 +226,7 @@ class OmpProcess implements OmpWire {
       }
       // Strictly local credentials are referenced by name, never CLI flags.
       env['OPEN_BAO_LOCAL_CHANNEL'] = endpoint.token;
+      final thinking = ompThinking(target.effort);
       final window = (launch.autocompact ?? 200000).clamp(4096, 1000000);
       await File(p.join(agent.path, 'models.yml')).writeAsString(
         jsonEncode({
@@ -280,19 +281,7 @@ class OmpProcess implements OmpWire {
               : 'read,write,edit,bash,glob,grep',
           '--approval-mode',
           'always-ask',
-          if (const {
-            'off',
-            'minimal',
-            'low',
-            'medium',
-            'high',
-            'xhigh',
-            'max',
-            'persistent',
-          }.contains(target.effort)) ...[
-            '--thinking',
-            target.effort!,
-          ],
+          if (thinking != null) ...['--thinking', thinking],
         ],
         workingDirectory: home.path,
         environment: env,

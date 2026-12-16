@@ -127,23 +127,14 @@ extension NativeResponses on ModelProxy {
         body.containsKey('prompt_cache_key')) {
       body['prompt_cache_key'] = promptCacheKeyOf(session);
     }
-    body.remove('service_tier');
-    if (target.fast) body['service_tier'] = 'priority';
-    if (target.effort case final effort?) {
-      if (effort == 'none') {
-        body.remove('reasoning');
-      } else if (effort == 'persistent') {
-        if (provider.protocol != ProviderProtocol.openaiResponses ||
-            !isAstraModel(target.modelId)) {
-          return ModelProxy._fail(response, 400, 'Unsupported persistent mode');
-        }
-        applyResponsesEffort(body, target.modelId, effort);
-      } else {
-        body['reasoning'] = {
-          if (body['reasoning'] case final Map previous) ...previous,
-          'effort': effort,
-        };
-      }
+    if (!_responsesControls(
+      body,
+      provider.protocol,
+      target.modelId,
+      target.effort,
+      target.fast,
+    )) {
+      return ModelProxy._fail(response, 400, 'Unsupported persistent mode');
     }
     final ledger = _usage?.call();
     final meter = ledger?.enabled == true

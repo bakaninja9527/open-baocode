@@ -267,18 +267,22 @@ void main() {
     }
   }
 
-  ChannelScope ompParent({String? pin, String project = 'project'}) =>
-      ChannelScope(
-        origin: origin,
-        catalog: () => providers.channels,
-        restricted: () => restricted,
-        pin: pin,
-        mainOnly: true,
-        template: _template,
-        compatible: OmpGrant.supports,
-        roleTemplate: (c) async => 'role-${c.group}',
-        onSelected: (c) => selected.add(c.provider.id),
-      )..projectInstructions = project;
+  ChannelScope ompParent({
+    String? pin,
+    String project = 'project',
+    ({String? effort, bool fast})? selection,
+  }) => ChannelScope(
+    origin: origin,
+    catalog: () => providers.channels,
+    restricted: () => restricted,
+    pin: pin,
+    mainOnly: true,
+    ompSelection: selection,
+    template: _template,
+    compatible: OmpGrant.supports,
+    roleTemplate: (c) async => 'role-${c.group}',
+    onSelected: (c) => selected.add(c.provider.id),
+  )..projectInstructions = project;
 
   Future<Map<OmpRole, OmpGrant>> issue(
     ChannelScope parent, {
@@ -1094,7 +1098,7 @@ void main() {
     OmpGrant grant, {
     String route = 'chat',
     Map<String, Object?>? previous,
-    bool streaming = true,
+    String? requestClass,
   }) async {
     final client = HttpClient()..findProxy = (_) => 'DIRECT';
     try {
@@ -1103,14 +1107,21 @@ void main() {
       );
       req.headers.set('authorization', 'Bearer ${endpoint.token}');
       req.headers.contentType = ContentType.json;
+      if (requestClass != null) {
+        req.headers.set('x-claude-code-request-class', requestClass);
+      }
       req.write(
         jsonEncode({
           'model': grant.wireId,
-          'stream': streaming,
-          'messages': [
-            if (previous != null) {'role': 'assistant', ...previous},
-            {'role': 'user', 'content': _secret},
-          ],
+          'stream': true,
+          if (route == 'responses') ...{
+            'input': _secret,
+            'service_tier': 'priority',
+          } else
+            'messages': [
+              if (previous != null) {'role': 'assistant', ...previous},
+              {'role': 'user', 'content': _secret},
+            ],
         }),
       );
       final res = await req.close().timeout(const Duration(seconds: 6));
@@ -1292,4 +1303,56 @@ void main() {
       },
     );
   }
+
+  test('OMP Responses reserves Fast and persistent mode for the explicit foreground selection', () async {
+    await add(
+      'a',
+      trusted: true,
+      protocol: ProviderProtocol.openaiResponses,
+      model: _model,
+    );
+    origin = modelRef('a', _model);
+    final parent = ompParent(selection: (effort: 'persistent', fast: true));
+    final roles = await issue(parent);
+    final main = roles[OmpRole.main]!, task = roles[OmpRole.task]!;
+    final primary = await proxy.ompEndpoint('primary', main);
+    final worker = await proxy.ompEndpoint('worker', task);
+    expect((await nativeAsk(primary, main, route: 'responses')).$1, 200);
+    expect(
+      (await nativeAsk(
+        primary,
+        main,
+        route: 'responses',
+        requestClass: 'compaction',
+      )).$1,
+      200,
+    );
+    expect(
+      (await nativeAsk(
+        worker,
+        task,
+        route: 'responses',
+        requestClass: 'main',
+      )).$1,
+      200,
+    );
+    expect(bodies, hasLength(3));
+    final request = bodies.first;
+    expect(request['service_tier'], 'priority');
+    expect(
+      request['reasoning']['experimental']['persistent']['deadline'],
+      '24h',
+    );
+    expect(
+      (request['tools'] as List).where((item) => item['type'] == 'clock'),
+      hasLength(1),
+    );
+    for (final body in bodies.skip(1)) {
+      expect(body.containsKey('service_tier'), isFalse);
+      expect(body.containsKey('reasoning'), isFalse);
+      expect(body.containsKey('tools'), isFalse);
+      expect(body['store'], isFalse);
+    }
+    parent.close();
+  });
 }

@@ -11,6 +11,21 @@ import '../claude_code/claude_code_transport.dart';
 import 'omp_history.dart';
 import 'omp_locator.dart';
 
+// OMP uses "off" for the desktop's "none". Provider-only levels
+// remain on the scoped request rather than an unsupported CLI flag.
+String? ompThinking(String? effort) => switch (effort) {
+  'none' || 'off' => 'off',
+  'minimal' ||
+  'low' ||
+  'medium' ||
+  'high' ||
+  'xhigh' ||
+  'max' ||
+  'persistent' => effort,
+  'ultra' => 'max',
+  _ => null,
+};
+
 typedef OmpRoleConnection = ({OmpGrant grant, ProxyEndpoint endpoint});
 
 /// Local keys go through the child's stdin once. No tokens in models.yml,
@@ -100,7 +115,7 @@ class OmpRuntime {
     'cwd': launch.cwd,
     'url': primary.baseUrl,
     'restricted': restricted,
-    'effort': ?launch.omp!.effort,
+    'effort': ?ompThinking(launch.omp!.effort),
     'terminal': profile.terminal && !restricted && launch.delegation == null,
     'delegated': launch.delegation != null,
     'skills': profile.skills,

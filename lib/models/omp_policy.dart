@@ -214,6 +214,7 @@ class OmpGrant {
       final scope = ChannelScope(
         origin: ref,
         reasoning: ConversationReasoning(parent.reasoning.credentialVersion),
+        ompSelection: role == OmpRole.main ? parent.ompSelection : null,
         mainOnly: true,
         catalog: parent.catalog,
         restricted: parent.restricted,
