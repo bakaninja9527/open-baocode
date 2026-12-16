@@ -87,7 +87,11 @@ void main() {
         'task_id': 'bg',
         'status': 'failed',
       });
-    expect(a.evidence.last.status, 'succeeded');
+    expect(a.evidence.map((e) => e.status), [
+      'running',
+      'background',
+      'succeeded',
+    ]);
     expect(a.evidence.last.origin.turn, 'first');
     expect(a.evidence.last.origin.task, 'bg');
     expect(a.evidence.last.origin.agent, 'agent');
@@ -109,4 +113,70 @@ void main() {
     expect(b.evidence.last.status, 'unknown');
     expect(right.lookup('same'), isNull);
   });
+
+  test(
+    'late native results retain a running shell but never borrow a new turn',
+    () {
+      final watch = _Watch();
+      var current = 'first';
+      final tracker = ChangeTracker(
+        turn: () => current,
+        engine: () => 'omp',
+        watch: () => watch,
+      );
+      tracker.receive({
+        'type': 'assistant',
+        'message': {
+          'content': [
+            {
+              'type': 'tool_use',
+              'name': 'Bash',
+              'id': 'old',
+              'input': {'command': 'echo test'},
+            },
+          ],
+        },
+      });
+      tracker.receive({
+        'type': 'user',
+        'message': {
+          'content': [
+            {'type': 'tool_result', 'tool_use_id': 'old'},
+          ],
+        },
+        'tool_use_result': {'backgroundTaskId': 'bg'},
+      });
+      tracker.closeTurn(current, interrupted: false);
+      current = 'new';
+      for (var i = 0; i < 4050; i++) {
+        tracker.source('other$i');
+      }
+      tracker.receive({
+        'type': 'system',
+        'subtype': 'task_notification',
+        'task_id': 'bg',
+        'status': 'stopped',
+      });
+      const event = {
+        'type': 'system',
+        'subtype': 'open_bao_changes',
+        'kind': 'omp_journal',
+        'tool_use_id': 'old',
+        'threadId': 'thread',
+        'turnId': 'child-turn',
+      };
+      tracker.receive(event);
+      expect(watch.evidence.map((e) => e.status), [
+        'running',
+        'background',
+        'cancelled',
+        'native',
+      ]);
+      expect(watch.evidence.last.origin.turn, 'first');
+      expect(watch.evidence.last.origin.task, 'bg');
+      tracker.reset();
+      tracker.receive(event);
+      expect(watch.evidence, hasLength(4));
+    },
+  );
 }

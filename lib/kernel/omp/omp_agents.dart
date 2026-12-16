@@ -216,6 +216,19 @@ extension _OmpAgents on OmpSession {
   }
 
   Future<OmpFrame> _workerControl(OmpFrame request) async {
+    if (request['subtype'] == 'stop_task' && runtime != null) {
+      final job = _jobs.values
+          .where((j) => j.task == request['task_id'] && j.announced)
+          .firstOrNull;
+      if (job != null) {
+        server.write({
+          'type': 'open_bao_cancel_job',
+          'handle': job.handle,
+          'gate': runtime!.gate,
+        });
+        return const {};
+      }
+    }
     final worker = _agents.values
         .where((c) => c.task == request['task_id'])
         .firstOrNull;

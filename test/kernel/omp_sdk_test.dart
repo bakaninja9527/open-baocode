@@ -5,6 +5,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:baocode/chat/review/change_review.dart';
+import 'package:baocode/chat/review/review_store_io.dart';
 import 'package:baocode/kernel/agent_kernel.dart';
 import 'package:baocode/kernel/change_origin.dart';
 import 'package:baocode/kernel/local_cli_sessions.dart';
@@ -19,9 +21,12 @@ import 'agent_fixture.dart';
 import 'omp_fixture.dart';
 
 class _Watch implements EditWatch, JournalWatch {
+  _Watch([this.review]);
+  final ChangeReview? review;
   final edits =
       <({ChangeOrigin source, String path, bool before, bool failed})>[];
   final native = <ChangeOrigin>[];
+  final commands = <({ChangeOrigin source, String status})>[];
 
   @override
   Future<void> beforeEdit(String path) async => fail('Missing journal origin');
@@ -34,16 +39,41 @@ class _Watch implements EditWatch, JournalWatch {
     required bool before,
     bool failed = false,
   }) async {
+    if (review != null) {
+      if (before) {
+        await review!.before(path, origin: source);
+      } else {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        await review!.after(path, origin: source, failed: failed);
+      }
+    }
     edits.add((source: source, path: path, before: before, failed: failed));
   }
 
   @override
-  Future<void> beforeCommand(ChangeOrigin source, String command) async {}
+  Future<void> beforeCommand(ChangeOrigin source, String command) async =>
+      review?.beforeCommand(source, command);
   @override
-  void command(ChangeOrigin source, String command, String status) {}
+  void command(ChangeOrigin source, String command, String status) {
+    commands.add((source: source, status: status));
+    review?.command(source, command, status);
+  }
+
   @override
-  void nativeChanges(ChangeOrigin source, Map<String, Object?> event) =>
-      native.add(source);
+  void nativeChanges(ChangeOrigin source, Map<String, Object?> event) {
+    native.add(source);
+    review?.nativeChanges(source, event);
+  }
+}
+
+ChangeReview _openReview(Directory cwd) {
+  final review = ChangeReview(
+    BlobReviewStore.open(p.join(cwd.parent.path, 'checkpoints')),
+    root: cwd.path,
+    autoKeep: () => false,
+  )..session = 'fixture-window';
+  addTearDown(review.dispose);
+  return review;
 }
 
 Map<String, Object?> _task(String next, String worker) => {
@@ -69,7 +99,8 @@ void main() {
         exe,
         const OmpProfile(),
       );
-      final left = _Watch(), right = _Watch();
+      final review = _openReview(cwd);
+      final left = _Watch(), right = _Watch(review);
       a.kernel.editWatch = left;
       b.kernel.editWatch = right;
       a.approve = b.approve = true;
@@ -192,6 +223,21 @@ void main() {
       expect(right.edits.first.source.tool, right.edits.last.source.tool);
       expect(right.edits.first.source.agent, isNotNull);
       expect(right.edits.first.source.turn, isNotEmpty);
+      expect(left.native, isEmpty);
+      final native = right.native.single;
+      expect(native.engine, 'omp');
+      expect(native.turn, right.edits.first.source.turn);
+      expect(native.tool, right.edits.first.source.tool);
+      expect(native.agent, right.edits.first.source.agent);
+      expect(native.thread, isNotEmpty);
+      expect(native.nativeTurn, isNotEmpty);
+      final file = (await review.freeze([native.turn])).files.single;
+      expect(file.path, 'worker-RIGHT.txt');
+      expect(file.before, isNull);
+      expect(file.after, 'approved fixture');
+      expect(file.sources.single.nativeTurn, native.nativeTurn);
+      expect(file.flags, containsAll(['native', 'observed']));
+      expect(file.conflict, isFalse);
       expect(a.observed, hasLength(2));
       expect(b.observed, hasLength(2));
       expect(
@@ -694,5 +740,104 @@ void main() {
     },
     skip: skip,
     timeout: const Timeout(Duration(minutes: 3)),
+  );
+
+  test(
+    'native background shells complete or stop only in their own window',
+    () async {
+      final (:a, :b, :server, :cwd, :fixtures) = await openOmpWindows(
+        exe,
+        const OmpProfile(),
+      );
+      final review = _openReview(cwd);
+      final left = _Watch(), right = _Watch(review);
+      a.kernel.editWatch = left;
+      b.kernel.editWatch = right;
+      for (final w in [a, b]) {
+        w.approve = true;
+        w.kernel.channels.setRestricted(false);
+      }
+      a.kernel.channels.setChannel('@first/$ompFixtureModel');
+      final sent = <String>{};
+      server.listen((req) async {
+        final wire = await utf8.decodeStream(req);
+        final body = jsonDecode(wire) as Map;
+        final model = body['model'] as String;
+        final who = model == ompFixtureModel ? 'LEFT' : 'RIGHT';
+        expect(req.uri.pathSegments.first, who == 'LEFT' ? 'first' : 'right');
+        expect(
+          wire,
+          isNot(contains(who == 'LEFT' ? 'PROJECT_RIGHT' : 'PROJECT_LEFT')),
+        );
+        if (sent.add(who)) {
+          return respondOmpTool(req.response, model, 'bash', {
+            'command':
+                'echo ready > start-$who.txt && sleep ${who == 'LEFT' ? 16 : 6} && echo done > finish-$who.txt',
+          }, callId: 'same-tool');
+        }
+        await answerMessages(req.response, model, 'OK_$who');
+      });
+      final both = Future.wait([a.send('LEFT'), b.send('RIGHT')]);
+      Future<void> detach(OmpWindow window, String id) async {
+        final start = File(p.join(cwd.path, 'start-$id.txt'));
+        for (var i = 0; i < 600 && !start.existsSync(); i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 35));
+        }
+        expect(start.existsSync(), isTrue, reason: '$id: ${window.prompted}');
+        // The real SDK can background a shell on an incoming steer. This
+        // exercises the same handoff as its 60s foreground timeout.
+        window.sessions.last.server.write({
+          'type': 'steer',
+          'id': 'fixture_steer_$id',
+          'message': 'Continue while waiting $id',
+        });
+        for (var i = 0; i < 140 && window.observed.isEmpty; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 25));
+        }
+        expect(window.observed.values.single.background, isTrue);
+      }
+
+      await Future.wait([detach(a, 'LEFT'), detach(b, 'RIGHT')]);
+      final leftJob = a.observed.keys.single;
+      final rightJob = b.observed.keys.single;
+      expect(leftJob, isNot(rightJob));
+      a.kernel.stopTask(rightJob);
+      a.kernel.stopTask(leftJob);
+      await both;
+      // KernelTask has running/succeeded/failed. The journal preserves
+      // the difference between cancellation and a process failure.
+      expect(a.observed[leftJob]!.status.name, 'failed');
+      expect(b.observed[rightJob]!.status.name, 'succeeded');
+      expect(File(p.join(cwd.path, 'finish-LEFT.txt')).existsSync(), isFalse);
+      expect(
+        File(p.join(cwd.path, 'finish-RIGHT.txt')).readAsStringSync().trim(),
+        'done',
+      );
+      expect(left.commands.last.status, 'cancelled');
+      expect(right.commands.last.status, 'succeeded');
+      final shell = await review.freeze([right.commands.last.source.turn]);
+      expect(shell.commands.single.source.task, rightJob);
+      expect(
+        shell.files.map((f) => f.path),
+        containsAll(['start-RIGHT.txt', 'finish-RIGHT.txt']),
+      );
+      for (final edit in shell.files) {
+        expect(edit.sources.single.task, rightJob);
+        expect(edit.path, isNot(contains('LEFT')));
+      }
+      for (final watch in [left, right]) {
+        expect(watch.commands.map((c) => c.source.turn).toSet(), hasLength(1));
+        expect(watch.commands.map((c) => c.status), contains('background'));
+        expect(
+          watch.commands.last.source.task,
+          watch == left ? leftJob : rightJob,
+        );
+      }
+      for (final f in fixtures.entries) {
+        expect(f.key.readAsStringSync(), f.value);
+      }
+    },
+    skip: skip,
+    timeout: const Timeout(Duration(minutes: 2)),
   );
 }

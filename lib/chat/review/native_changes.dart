@@ -104,6 +104,10 @@ extension _NativeChanges on ChangeReview {
       journal._warn(source.turn, 'missing');
       return;
     }
+    if (event['kind'] == 'omp_journal') {
+      await _ompChanges(source, changes, failed: event['failed'] == true);
+      return;
+    }
     final byPath = <String, List<Map>>{};
     for (final raw in changes.whereType<Map>()) {
       if (raw['path'] case final String path when path.isNotEmpty) {

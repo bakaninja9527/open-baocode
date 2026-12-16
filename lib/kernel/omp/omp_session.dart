@@ -18,6 +18,7 @@ part 'omp_items.dart';
 part 'omp_context.dart';
 part 'omp_gate.dart';
 part 'omp_agents.dart';
+part 'omp_journal.dart';
 part 'omp_tools.dart';
 
 typedef OmpFrame = Map<String, Object?>;
@@ -67,6 +68,7 @@ class OmpSession
   final _calls = <String, _OmpCall>{};
   final _seen = <String>{};
   final _agents = <String, _OmpChild>{};
+  final _jobs = <String, _OmpJob>{};
   final _spawns = <(String?, String), OmpFrame>{};
   final _started = Stopwatch();
   final _text = StringBuffer();
@@ -79,6 +81,7 @@ class OmpSession
   var _first = true;
   var _stopping = false;
   var _approvals = 0;
+  var _pendingSnapshots = 0;
   var _used = 0;
   String? _nativeId;
   String _nativePrompt = '';
@@ -409,6 +412,16 @@ class OmpSession
         }
         return;
       }
+      if (runtime != null &&
+          frame['type'] == 'extension_ui_request' &&
+          frame['method'] == 'notify') {
+        final prefix = '${runtime!.gate}\n';
+        final message = frame['message'];
+        if (message is String && message.startsWith(prefix)) {
+          _journalNotice(message.substring(prefix.length));
+          return;
+        }
+      }
       if (frame
           case {
             'type': 'extension_ui_request',
@@ -505,7 +518,9 @@ class OmpSession
   }
 
   void _settle() {
-    if (!_promptDone || !_settled || _turn == null) return;
+    if (!_promptDone || !_settled || _turn == null || _pendingSnapshots > 0) {
+      return;
+    }
     _finish();
   }
 
@@ -515,6 +530,7 @@ class OmpSession
     _abort?.cancel();
     _started.stop();
     _flush();
+    _finishJobs(closing: _stopping || _failure != null);
     for (final child in _agents.values.where((c) => !c.ended)) {
       _endAgent(child, 'stopped');
     }
@@ -570,6 +586,7 @@ class OmpSession
     if (_failure != null) {
       _emit(ClaudeExit.message(1, _failure!, executable: launch.ompExecutable));
     }
+    _finishJobs(closing: true);
     _closed = true;
     _timer?.cancel();
     _abort?.cancel();

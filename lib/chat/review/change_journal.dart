@@ -38,7 +38,7 @@ class JournalCommand {
 /// addition or deletion diff. A time interval does not prove authorship.
 class JournalEdit {
   JournalEdit._(
-    this.source,
+    this._source,
     this.path,
     this.before,
     this.serial,
@@ -46,7 +46,8 @@ class JournalEdit {
     this.movedFrom,
   });
 
-  final ChangeOrigin source;
+  ChangeOrigin _source;
+  ChangeOrigin get source => _source;
   final String path;
   final String? movedFrom;
   final ReviewBlob? before;
@@ -662,7 +663,31 @@ class ChangeJournal {
           return null;
         }
         remaining -= bytes.length;
-        return utf8.decode(bytes);
+        try {
+          return utf8.decode(bytes);
+        } on FormatException {
+          // Windows projects frequently mix UTF-8 and legacy CJK source
+          // files. Only present a guessed version if it round-trips exactly.
+          final decoded = decodeTextBytes(bytes);
+          if (!decoded.guessed ||
+              decoded.text.contains('\uFFFD') ||
+              !const {
+                'gbk',
+                'gb18030',
+                'cp950',
+                'shiftjis',
+                'eucjp',
+                'euckr',
+              }.contains(decoded.encoding) ||
+              !listEquals(
+                bytes,
+                TextEncodings.encode(decoded.text, decoded.encoding),
+              )) {
+            rethrow;
+          }
+          flags.add('encoding:${decoded.encoding}');
+          return decoded.text;
+        }
       } on Object {
         flags.add('missing');
         return null;
@@ -694,8 +719,13 @@ class ChangeJournal {
           from == null) {
         continue;
       }
-      final old = await content(first.before, flags);
-      final now = await content(last.after, flags);
+      if (flags.contains('disputed')) flags.add('missing');
+      final old = flags.contains('disputed')
+          ? null
+          : await content(first.before, flags);
+      final now = flags.contains('disputed')
+          ? null
+          : await content(last.after, flags);
       final name = _relative(path);
       final kind = flags.contains('missing')
           ? 'unknown'

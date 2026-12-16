@@ -14,6 +14,8 @@ class _OmpCall {
   bool get editing => name == 'Edit' || name == 'Write';
   bool get shell => name == 'Bash';
   Future<void>? before;
+  _OmpJob? job;
+  OmpFrame? evidence;
 }
 
 extension _OmpItems on OmpSession {
@@ -245,16 +247,42 @@ extension _OmpItems on OmpSession {
       call.shown = false;
     }
     _showCall(call);
-    if (call.editing && call.approved) {
-      // Acknowledged by the host's snapshot queue before the next turn.
-      unawaited(
-        _hook(
-          call,
-          failed ? 'PostToolUseFailure' : 'PostToolUse',
-        ).catchError((Object _) {}),
-      );
+    final job = call.job;
+    _toolResult(call.id, text, failed, call.parent, background: job?.task);
+    if (job != null) {
+      _announceJob(job);
+      return;
     }
-    if (details?['changes'] case final List changes when changes.isNotEmpty) {
+    if (call.editing && call.approved) {
+      // Wait for the desktop's post-write snapshot before correlating the
+      // native evidence, even if the model has already returned its answer.
+      _pendingSnapshots++;
+      unawaited(_postWrite(call, failed, details));
+    } else {
+      _evidence(call, failed, details);
+    }
+  }
+
+  Future<void> _postWrite(_OmpCall call, bool failed, Map? details) async {
+    final turn = _turn;
+    try {
+      await _hook(call, failed ? 'PostToolUseFailure' : 'PostToolUse');
+    } on Object {
+      // A failed hook cannot turn a tool result into a failed model turn.
+      if (call.evidence != null) call.evidence!['partial'] = true;
+    } finally {
+      _pendingSnapshots--;
+      if (!_closed && turn == _turn) {
+        _evidence(call, failed, details);
+        _settle();
+      }
+    }
+  }
+
+  void _evidence(_OmpCall call, bool failed, Map? details) {
+    _nativeEvidence(call, call.evidence, failed: failed);
+    if (details?['changes'] case final List changes
+        when changes.isNotEmpty && call.evidence == null) {
       _system('open_bao_changes', {
         'kind': 'blocks',
         'parent_tool_use_id': ?call.parent,
@@ -272,12 +300,19 @@ extension _OmpItems on OmpSession {
         ],
       });
     }
-    _toolResult(call.id, text, failed, call.parent);
   }
 
-  void _toolResult(String callId, String text, bool failed, String? parent) {
+  void _toolResult(
+    String callId,
+    String text,
+    bool failed,
+    String? parent, {
+    String? background,
+  }) {
     _record({
       'type': 'user',
+      if (background != null)
+        'tool_use_result': {'backgroundTaskId': background},
       'message': {
         'role': 'user',
         'content': [

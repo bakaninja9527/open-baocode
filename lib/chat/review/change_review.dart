@@ -19,6 +19,7 @@ import 'unpatch.dart';
 part 'change_journal.dart';
 part 'frozen_changes.dart';
 part 'native_changes.dart';
+part 'omp_changes.dart';
 
 /// A file the agent changed: what it was before, and what the agent left.
 class _Entry {

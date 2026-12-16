@@ -59,7 +59,12 @@ class OmpRuntime {
   Future<String> installBridge(Directory home) async {
     final root = await Directory(p.join(home.path, 'desktop')).create();
     await Future.wait([
-      for (final name in ['provider.mjs', 'integrations.mjs', 'bridge.mjs'])
+      for (final name in [
+        'provider.mjs',
+        'integrations.mjs',
+        'changes.mjs',
+        'bridge.mjs',
+      ])
         rootBundle
             .loadString('assets/omp/$name')
             .then((text) => File(p.join(root.path, name)).writeAsString(text)),

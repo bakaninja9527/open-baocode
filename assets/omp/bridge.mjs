@@ -5,6 +5,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { virtualProvider } from "./provider.mjs";
 import { integrations } from "./integrations.mjs";
+import { observeChanges } from "./changes.mjs";
 
 async function bootstrap() {
   const reader = Bun.stdin.stream().getReader();
@@ -137,7 +138,12 @@ if (history && (sessionManager.getSessionId() !== history.id ||
 
 const denied = { block: true, reason: "This operation was not approved by Open-BaoCode." };
 let desktop;
+const { ChangeJournal } = await sdk("commit/selective/journal");
+const directory = sessionManager.getArtifactsDir();
+const journal = observeChanges(directory ? ChangeJournal.at(directory) : undefined, config,
+  event => desktop?.notify(config.gate + "\n" + JSON.stringify(event), "info"));
 function guard(pi) {
+  journal.observe(pi);
   pi.on("session_start", (_event, ctx) => {
     if (ctx.agent.kind === "main" && ctx.hasUI) {
       desktop = ctx.ui;
@@ -192,6 +198,7 @@ function guard(pi) {
       toolCallId, toolName, input, actor, model: ctx.model.id, source,
     }), { signal: ctx.signal, timeout: 890000 });
     if (!confirmed) return denied;
+    await journal.begin(event, ctx);
   });
 }
 
@@ -217,4 +224,4 @@ if (extras.external.size) {
     ...result.session.getActiveToolNames(), ...extras.external.keys(),
   ])]);
 }
-await runRpcMode(result.session, { subagentEventBus: bus, input });
+await runRpcMode(result.session, { subagentEventBus: bus, input: journal.attach(result.session, input) });

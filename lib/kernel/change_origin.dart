@@ -112,7 +112,12 @@ class ChangeTracker {
     if (id != null) {
       _sources[id] = value;
       if (_sources.length > 4000) {
-        final old = _sources.keys.first;
+        // Do not recycle a still-running shell's user turn when a long
+        // session emits thousands of unrelated tool calls.
+        final old = _sources.keys.firstWhere(
+          (key) => !_shell.containsKey(key) && !_tasks.containsValue(key),
+          orElse: () => _sources.keys.first,
+        );
         _sources.remove(old);
         _shell.remove(old);
         _done.remove(old);
@@ -136,14 +141,27 @@ class ChangeTracker {
     }
   }
 
+  void _background(String task, String tool) {
+    if (_tasks[task] == tool && _sources[tool]?.task == task) return;
+    _tasks[task] = tool;
+    source(tool, task: task);
+    _status(tool, 'background', task: task);
+  }
+
   void receive(Map<String, Object?> message) {
     final sink = watch();
     if (sink == null) return;
     final parent = message['parent_tool_use_id'] as String?;
     if (message['type'] == 'system') {
       if (message['subtype'] == 'open_bao_changes') {
+        final id = message['tool_use_id'] as String?;
+        // A late notification from an evicted or closed OMP task cannot
+        // claim whichever user turn happens to be active now.
+        if (message['kind'] == 'omp_journal' && _sources[id]?.engine != 'omp') {
+          return;
+        }
         final owner = source(
-          message['tool_use_id'] as String?,
+          id,
           parent: parent,
           thread: message['threadId'] as String?,
           nativeTurn: message['turnId'] as String?,
@@ -158,15 +176,17 @@ class ChangeTracker {
         final tool = message['tool_use_id'] as String? ?? _tasks[task];
         if (tool == null) return;
         if (event == 'task_started') {
-          _tasks[task] = tool;
-          source(tool, parent: parent, task: task);
+          source(tool, parent: parent);
           if (message['is_backgrounded'] == true) {
-            _status(tool, 'background', task: task);
+            _background(task, tool);
+          } else {
+            _tasks[task] = tool;
+            source(tool, parent: parent, task: task);
           }
         } else if (event == 'task_notification') {
           _status(tool, switch (message['status']) {
             'completed' || 'succeeded' => 'succeeded',
-            'killed' || 'cancelled' => 'cancelled',
+            'killed' || 'cancelled' || 'stopped' => 'cancelled',
             'failed' => 'failed',
             _ => 'unknown',
           }, task: task);
@@ -198,8 +218,7 @@ class ChangeTracker {
           final value = message['tool_use_result'];
           final background = value is Map ? value['backgroundTaskId'] : null;
           if (background is String) {
-            _tasks[background] = id;
-            _status(id, 'background', task: background);
+            _background(background, id);
           } else {
             _status(id, raw['is_error'] == true ? 'failed' : 'succeeded');
           }

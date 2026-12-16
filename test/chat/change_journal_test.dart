@@ -4,6 +4,7 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:bao_shared/encoding.dart';
 import 'package:baocode/chat/chat_models.dart';
 import 'package:baocode/chat/review/change_review.dart';
 import 'package:baocode/chat/review/review_store_io.dart';
@@ -561,5 +562,193 @@ void main() {
     expect(text, body);
     expect(() => frozen.read(1, 'after'), throwsA(anything));
     expect(() => frozen.read(0, 'after', offset: -1), throwsA(anything));
+  });
+
+  const native = ChangeOrigin(
+    'previous',
+    engine: 'omp',
+    tool: 'write-a',
+    agent: 'worker',
+    thread: 'agent-session',
+    nativeTurn: 'native-first',
+  );
+  Map<String, Object?> record(
+    String name,
+    String? before,
+    String? after, {
+    bool gap = false,
+  }) => {'path': file(name).path, 'before': before, 'after': after, 'gap': gap};
+  void notify(
+    List<Map<String, Object?>> rows, {
+    ChangeOrigin source = native,
+    bool failed = false,
+  }) => review.nativeChanges(source, {
+    'kind': 'omp_journal',
+    'changes': rows,
+    'failed': failed,
+  });
+
+  test(
+    'native and desktop OMP evidence coalesce once and survive reopening',
+    () async {
+      const early = ChangeOrigin(
+        'previous',
+        engine: 'omp',
+        tool: 'write-a',
+        agent: 'worker',
+      );
+      file('a.txt').writeAsStringSync('60\r\n');
+      await review.before('a.txt', origin: early);
+      file('a.txt').writeAsStringSync('90\r\n');
+      await review.after('a.txt', origin: early);
+      final evidence = [
+        record('a.txt', '60\r\n', '75\r\n'),
+        record('a.txt', '75\r\n', '90\r\n'),
+      ];
+      notify(evidence);
+      notify(evidence);
+      await review.snapshotsReady;
+      expect(
+        review.journal.records.single.flags,
+        containsAll(['native', 'observed']),
+      );
+      final resume = await ChangeReview.resume(
+        store,
+        'session',
+        root: root,
+        autoKeep: () => false,
+      );
+      addTearDown(resume.dispose);
+      final frozen = await resume.freeze(['previous']);
+      final change = frozen.files.single;
+      expect(change.before, '60\r\n');
+      expect(change.after, '90\r\n');
+      expect(change.conflict, isFalse);
+      expect(change.sources.single.toJson(), native.toJson());
+      // Subsequent edits cause a stale notice, not a silent update.
+      file('a.txt').writeAsStringSync('unrelated');
+      expect(await frozen.stale(), ['a.txt']);
+      expect((await resume.freeze(['previous'])).files.single.after, '90\r\n');
+    },
+  );
+
+  test('native gap inside one observed call leaves external changes out of the diff', () async {
+    file('a.txt').writeAsStringSync('user before');
+    await review.before('a.txt', origin: native);
+    file('a.txt').writeAsStringSync('agent after');
+    await review.after('a.txt', origin: native);
+    final rows = [
+      record('a.txt', 'user before', 'agent 1'),
+      record('a.txt', 'unrelated user 2', 'agent after', gap: true),
+    ];
+    notify(rows);
+    notify(rows);
+    final snap = await review.freeze(['previous']);
+    expect(snap.files.map((f) => (f.before, f.after)), [
+      ('user before', 'agent 1'),
+      ('unrelated user 2', 'agent after'),
+    ]);
+    expect(snap.files.last.gap, isTrue);
+    expect(snap.warnings, contains('gap'));
+    expect(snap.files.first.diff, isNot(contains('unrelated user 2')));
+    expect(snap.files.last.diff, isNot(contains('agent 1')));
+    expect(review.journal.records, hasLength(2));
+  });
+
+  test('OMP journal-only add, delete, gap and failure keep immutable versions without adding undo steps', () async {
+    file('a.txt').writeAsStringSync('later user content');
+    notify([
+      record('a.txt', null, ''),
+      record('a.txt', 'external', 'generated', gap: true),
+      record('gone.txt', 'last text', null),
+    ], failed: true);
+    final snap = await review.freeze(['previous']);
+    expect(snap.files.map((f) => f.kind), ['create', 'edit', 'delete']);
+    expect(snap.files.first.after, '');
+    expect(snap.files[1].before, 'external');
+    expect(snap.files[1].after, 'generated');
+    expect(snap.files.last.before, 'last text');
+    expect(snap.files.last.absentAfter, isTrue);
+    expect(snap.warnings, containsAll(['failed', 'gap']));
+    expect(await snap.stale(), ['a.txt']);
+    expect(snap.files.every((f) => f.flags.contains('reported')), isTrue);
+    expect(review.changes, isEmpty);
+    expect(file('a.txt').readAsStringSync(), 'later user content');
+  });
+
+  test(
+    'disagreement and incomplete OMP evidence never creates an attributed diff',
+    () async {
+      file('a.txt').writeAsStringSync('mine');
+      await review.before('a.txt', origin: native);
+      file('a.txt').writeAsStringSync('someone else');
+      await review.after('a.txt', origin: native);
+      notify([record('a.txt', 'mine', 'agent')]);
+      notify([record('b.txt', 'mine', 'agent')..remove('before')]);
+      notify([record('c.txt', 'unavailable', '\uFFFD')]);
+      notify([
+        record('d.txt', 'a', 'b'),
+      ], source: const ChangeOrigin('previous', engine: 'agy', tool: 'x'));
+      notify([record('e.txt', null, 'A' * 250000)]);
+      notify([
+        record('.env', 'private', 'other'),
+        record(p.join('..', 'not-here'), 'outside', 'outside2'),
+      ]);
+      final snap = await review.freeze(['previous']);
+      expect(snap.files.single.conflict, isTrue);
+      expect(snap.files.single.missing, isTrue);
+      expect(snap.files.single.diff, isNull);
+      expect(snap.files.single.after, isNull);
+      expect(snap.warnings, containsAll(['excluded', 'partial', 'gap']));
+    },
+  );
+
+  test('delayed OMP shell result supplements its initiating turn once, never the current turn', () async {
+    const shell = ChangeOrigin(
+      'previous',
+      engine: 'omp',
+      tool: 'bash',
+      agent: 'child',
+    );
+    final bg = shell.withTask('job-id');
+    await review.beforeCommand(shell, 'format output.txt');
+    review.command(bg, '', 'background');
+    await edit('next', 'in the new turn', path: 'other.txt');
+    file('output.txt').writeAsStringSync('ready');
+    review.command(bg, '', 'succeeded');
+    notify([record('output.txt', null, 'ready')], source: bg);
+    expect(
+      (await review.freeze(['previous', 'next'])).files.single.path,
+      'other.txt',
+    );
+    final f = await review.freeze(['previous']);
+    expect(f.commands.single.status, 'succeeded');
+    expect(f.files.single.sources.single.task, 'job-id');
+    expect(f.files.single.flags, containsAll(['shell', 'native']));
+    expect(f.files.single.conflict, isFalse);
+  });
+
+  test('a frozen review decodes Big5, GB18030 and GBK without changing file bytes or newlines', () async {
+    const samples = {
+      'cp950': '繁體中文設定檔案：這是一個伺服器與用戶端的測試模組，確保編碼正確辨識。',
+      'gb18030': '中文配置含四字节字符：𠀀 玩家地图属性',
+      'gbk': '-- 初始化全局脚本\r\n-- 公共函数\r\n-- 玩家属性配置',
+    };
+    for (final entry in samples.entries) {
+      final name = '${entry.key}.txt';
+      final start = '${entry.value}\r\n1\r\n';
+      final end = '${entry.value}\r\n2\r\n';
+      final now = TextEncodings.encode(end, entry.key);
+      file(name).writeAsBytesSync(TextEncodings.encode(start, entry.key));
+      await review.before(name, turn: name);
+      file(name).writeAsBytesSync(now);
+      await review.after(name, turn: name);
+      final frozen = (await review.freeze([name])).files.single;
+      expect(frozen.missing, isFalse, reason: name);
+      expect(frozen.flags, contains('encoding:${entry.key}'));
+      expect(frozen.before, start);
+      expect(frozen.after, end);
+      expect(file(name).readAsBytesSync(), now);
+    }
   });
 }
