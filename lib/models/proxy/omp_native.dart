@@ -125,8 +125,10 @@ extension OmpNative on ModelProxy {
       )) {
         throw const _ChannelFailure(400, 'Unsupported persistent mode');
       }
+    } else if (protocol == ProviderProtocol.anthropic) {
+      _deepSeekControls(body, model, choice?.effort, messages: true);
     } else if (protocol == ProviderProtocol.openaiChat) {
-      _deepSeekChatControls(
+      _deepSeekControls(
         body,
         model,
         choice?.effort ?? body['reasoning_effort']?.toString(),

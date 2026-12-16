@@ -30,13 +30,14 @@ bool _responsesControls(
 }
 
 /// An absent effort does not mean "off" on DeepSeek V4. Only issue
-/// these vendor-specific fields for the corresponding Chat family.
+/// these vendor-specific fields for the corresponding API family.
 /// https://api-docs.deepseek.com/guides/thinking_mode
-void _deepSeekChatControls(
+void _deepSeekControls(
   Map<String, Object?> body,
   String model,
-  String? effort,
-) {
+  String? effort, {
+  bool messages = false,
+}) {
   if (effort == null ||
       effort.isEmpty ||
       !RegExp(
@@ -54,6 +55,19 @@ void _deepSeekChatControls(
   };
   if (level == null) return;
   body['thinking'] = {'type': level == 'off' ? 'disabled' : 'enabled'};
+  if (messages) {
+    final output = <String, Object?>{
+      if (body['output_config'] case final Map<String, Object?> config)
+        ...config,
+    }..remove('effort');
+    if (level != 'off') output['effort'] = level;
+    if (output.isEmpty) {
+      body.remove('output_config');
+    } else {
+      body['output_config'] = output;
+    }
+    return;
+  }
   if (level == 'off') {
     body.remove('reasoning_effort');
   } else {

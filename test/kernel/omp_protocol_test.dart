@@ -221,6 +221,67 @@ Future<void> _gptReply(HttpResponse out, String? message) async {
   await out.close();
 }
 
+Future<void> _messagesRead(
+  HttpResponse out,
+  String model,
+  String value, {
+  String? signature,
+  String? redacted,
+  String? claudeFile,
+}) async {
+  _start(out);
+  void send(String type, Map<String, Object?> data) {
+    out.write('event: $type\n');
+    _event(out, {'type': type, ...data});
+  }
+
+  send('message_start', {
+    'message': {
+      'type': 'message',
+      'id': 'msg_closed',
+      'role': 'assistant',
+      'model': model,
+      'content': [],
+      'usage': {'input_tokens': 30, 'output_tokens': 0},
+    },
+  });
+  void start(int index, Map<String, Object?> block) =>
+      send('content_block_start', {'index': index, 'content_block': block});
+  void delta(int index, Map<String, Object?> update) =>
+      send('content_block_delta', {'index': index, 'delta': update});
+  void end(int index) => send('content_block_stop', {'index': index});
+  start(0, {'type': 'thinking', 'thinking': ''});
+  if (value.isNotEmpty) delta(0, {'type': 'thinking_delta', 'thinking': value});
+  if (signature != null) {
+    delta(0, {'type': 'signature_delta', 'signature': signature});
+  }
+  end(0);
+  if (redacted != null) {
+    start(1, {'type': 'redacted_thinking', 'data': redacted});
+    end(1);
+  }
+  final index = redacted == null ? 1 : 2;
+  start(index, {
+    'type': 'tool_use',
+    'name': claudeFile == null ? 'read' : 'Read',
+    'id': 'toolu_key',
+    'input': {},
+  });
+  delta(index, {
+    'type': 'input_json_delta',
+    'partial_json': jsonEncode(
+      claudeFile == null ? {'path': 'source.txt'} : {'file_path': claudeFile},
+    ),
+  });
+  end(index);
+  send('message_delta', {
+    'delta': {'stop_reason': 'tool_use', 'stop_sequence': null},
+    'usage': {'output_tokens': 12},
+  });
+  send('message_stop', {});
+  return await out.close();
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final exe = Platform.environment['OPEN_BAOCODE_OMP_SMOKE'];
@@ -737,126 +798,89 @@ void main() {
     timeout: const Timeout(Duration(minutes: 2)),
   );
 
-  test(
-    'signed and redacted Anthropic blocks stay intact and cannot follow a manual account change',
-    () async {
-      const signature = 'EgxTeW50aGV0aWNTaWc=';
-      const redacted = 'cmVkYWN0ZWQtZml4dHVyZQ==';
-      const value = 'SIMULATED_SIGNED_BLOCK';
-      final setup = await openOmpWindows(
-        exe,
-        const OmpProfile(),
-        leftModel: ompOtherModel,
-        rightModel: ompFixtureModel,
-      );
-      final a = setup.a;
-      a.approve = true;
-      final input = File('${setup.cwd.path}/source.txt')
-        ..writeAsStringSync('ONLY_FOR_SIGNED');
-      var calls = 0;
-      setup.server.listen((req) async {
-        final raw = await utf8.decodeStream(req);
-        final body = jsonDecode(raw) as Map;
-        final out = req.response;
-        try {
-          expect(req.uri.path, '/first/v1/messages');
-          expect(req.headers.value('x-api-key'), 'fixture-first');
-          expect(req.headers.value('anthropic-version'), isNotEmpty);
-          if (calls++ == 0) {
-            _start(out);
-            void send(String type, Map<String, Object?> data) {
-              out.write('event: $type\n');
-              _event(out, {'type': type, ...data});
+  for (final empty in [true, false]) {
+    test(
+      'signed and redacted Anthropic blocks stay intact and cannot follow a manual account change, empty = $empty',
+      () async {
+        const signature = 'EgxTeW50aGV0aWNTaWc=';
+        const redacted = 'cmVkYWN0ZWQtZml4dHVyZQ==';
+        final value = empty ? '' : 'SIMULATED_SIGNED_BLOCK';
+        final setup = await openOmpWindows(
+          exe,
+          const OmpProfile(),
+          leftModel: ompOtherModel,
+          rightModel: ompFixtureModel,
+        );
+        final a = setup.a;
+        a.approve = true;
+        final input = File('${setup.cwd.path}/source.txt')
+          ..writeAsStringSync('ONLY_FOR_SIGNED');
+        var calls = 0;
+        setup.server.listen((req) async {
+          final raw = await utf8.decodeStream(req);
+          final body = jsonDecode(raw) as Map;
+          final out = req.response;
+          try {
+            expect(req.uri.path, '/first/v1/messages');
+            expect(req.headers.value('x-api-key'), 'fixture-first');
+            expect(req.headers.value('anthropic-version'), isNotEmpty);
+            if (calls++ == 0) {
+              return await _messagesRead(
+                out,
+                ompOtherModel,
+                value,
+                signature: signature,
+                redacted: redacted,
+              );
             }
-
-            send('message_start', {
-              'message': {
-                'type': 'message',
-                'id': 'msg_closed',
-                'role': 'assistant',
-                'model': ompOtherModel,
-                'content': [],
-                'usage': {'input_tokens': 30, 'output_tokens': 0},
-              },
-            });
-            void start(int index, Map<String, Object?> block) => send(
-              'content_block_start',
-              {'index': index, 'content_block': block},
+            final messages = body['messages'] as List;
+            final previous =
+                messages.firstWhere((m) => m['role'] == 'assistant') as Map;
+            final blocks = (previous['content'] as List)
+                .whereType<Map>()
+                .toList();
+            expect(blocks.map((b) => b['type']), [
+              'thinking',
+              'redacted_thinking',
+              'tool_use',
+            ]);
+            expect(blocks.first['signature'], signature);
+            expect(blocks.first['thinking'], value);
+            expect(blocks[1]['data'], redacted);
+            expect(blocks.last['id'], 'toolu_key');
+            expect(raw.contains('ONLY_FOR_SIGNED'), isTrue);
+            expect(raw, isNot(contains('openBaoOpaque')));
+            expect(redacted.allMatches(raw), hasLength(1));
+            return await answerMessages(
+              out,
+              ompOtherModel,
+              calls == 2 ? 'OK_SIGNED' : 'OK_AFTER_SIGNED',
             );
-            void delta(int index, Map<String, Object?> update) =>
-                send('content_block_delta', {'index': index, 'delta': update});
-            void end(int index) => send('content_block_stop', {'index': index});
-            start(0, {'type': 'thinking', 'thinking': ''});
-            delta(0, {'type': 'thinking_delta', 'thinking': value});
-            delta(0, {'type': 'signature_delta', 'signature': signature});
-            end(0);
-            start(1, {'type': 'redacted_thinking', 'data': redacted});
-            end(1);
-            start(2, {
-              'type': 'tool_use',
-              'name': 'read',
-              'id': 'toolu_key',
-              'input': {},
-            });
-            delta(2, {
-              'type': 'input_json_delta',
-              'partial_json': '{"path":"source.txt"}',
-            });
-            end(2);
-            send('message_delta', {
-              'delta': {'stop_reason': 'tool_use', 'stop_sequence': null},
-              'usage': {'output_tokens': 12},
-            });
-            send('message_stop', {});
-            return await out.close();
+          } catch (_) {
+            await out.close();
+            rethrow;
           }
-          final messages = body['messages'] as List;
-          final previous =
-              messages.firstWhere((m) => m['role'] == 'assistant') as Map;
-          final blocks = (previous['content'] as List)
-              .whereType<Map>()
-              .toList();
-          expect(blocks.map((b) => b['type']), [
-            'thinking',
-            'redacted_thinking',
-            'tool_use',
-          ]);
-          expect(blocks.first['signature'], signature);
-          expect(blocks.first['thinking'], value);
-          expect(blocks[1]['data'], redacted);
-          expect(blocks.last['id'], 'toolu_key');
-          expect(raw.contains('ONLY_FOR_SIGNED'), isTrue);
-          expect(raw, isNot(contains('openBaoOpaque')));
-          expect(redacted.allMatches(raw), hasLength(1));
-          return await answerMessages(
-            out,
-            ompOtherModel,
-            calls == 2 ? 'OK_SIGNED' : 'OK_AFTER_SIGNED',
-          );
-        } catch (_) {
-          await out.close();
-          rethrow;
-        }
-      });
-      await a.send('SIGNED');
-      expect(calls, 2);
-      a.kernel.restart();
-      await a.send('AFTER_SIGNED');
-      expect(a.histories.last.resumed, isTrue);
-      expect(calls, 3);
-      expect(shown(a.transcript).join(' '), isNot(contains(redacted)));
-      a.kernel.channels.setChannel('@preset/$ompOtherModel');
-      await a.send('NEW_ACCOUNT', success: false);
-      expect(calls, 3);
-      expect(
-        shown(a.transcript).join(' '),
-        contains('different channel or account'),
-      );
-      expect(input.readAsStringSync(), 'ONLY_FOR_SIGNED');
-    },
-    skip: skip,
-    timeout: const Timeout(Duration(minutes: 2)),
-  );
+        });
+        await a.send('SIGNED');
+        expect(calls, 2);
+        a.kernel.restart();
+        await a.send('AFTER_SIGNED');
+        expect(a.histories.last.resumed, isTrue);
+        expect(calls, 3);
+        expect(shown(a.transcript).join(' '), isNot(contains(redacted)));
+        a.kernel.channels.setChannel('@preset/$ompOtherModel');
+        await a.send('NEW_ACCOUNT', success: false);
+        expect(calls, 3);
+        expect(
+          shown(a.transcript).join(' '),
+          contains('different channel or account'),
+        );
+        expect(input.readAsStringSync(), 'ONLY_FOR_SIGNED');
+      },
+      skip: skip,
+      timeout: const Timeout(Duration(minutes: 2)),
+    );
+  }
 
   for (final revoke in [true, false]) {
     test(
@@ -1049,6 +1073,107 @@ void main() {
       expect(setup.a.sessions.single.runtime, isNull);
     },
     skip: skip,
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+
+  test(
+    'DeepSeek native Messages on automatic Claude Code and manual OMP retain independent thinking blocks',
+    () async {
+      const other = 'deepseek-v4-pro';
+      final (:a, :b, :server, :cwd, :fixtures) = await openOmpWindows(
+        exe,
+        const OmpProfile(),
+        claude: claude,
+        automaticLeft: true,
+        rightModel: other,
+      );
+      a.approve = b.approve = true;
+      final file = File('${cwd.path}/source.txt')
+        ..writeAsStringSync('SHARED_READ_ONLY');
+      a.kernel.effort.select('@first/$ompFixtureModel', 'low');
+      b.kernel.effort.select('@right/$other', 'max');
+      final calls = <String, List<Map>>{'first': [], 'right': []};
+      server.listen((req) async {
+        final raw = await utf8.decodeStream(req);
+        final body = jsonDecode(raw) as Map;
+        final id = req.uri.pathSegments.first;
+        final out = req.response;
+        if (req.uri.path.endsWith('count_tokens')) {
+          out.headers.contentType = ContentType.json;
+          out.write('{"input_tokens":34}');
+          return out.close();
+        }
+        final cli = id == 'first';
+        final model = cli ? ompFixtureModel : other;
+        if ((body['tools'] as List? ?? const []).isEmpty) {
+          return answerMessages(out, model, 'A title');
+        }
+        expect(calls, contains(id));
+        expect(
+          raw,
+          isNot(contains(cli ? 'RIGHT_SYNTHETIC' : 'LEFT_SYNTHETIC')),
+        );
+        expect(body['model'], model);
+        final entries = calls[id]!..add(body);
+        if (entries.length == 1) {
+          return _messagesRead(
+            out,
+            model,
+            cli ? 'LEFT_SYNTHETIC' : 'RIGHT_SYNTHETIC',
+            claudeFile: cli ? file.path : null,
+          );
+        }
+        return answerMessages(
+          out,
+          model,
+          cli
+              ? 'OK_CHECK_LEFT'
+              : entries.length == 2
+              ? 'OK_CHECK_RIGHT'
+              : 'OK_CHECK_OFF',
+        );
+      });
+      await Future.wait([a.send('CHECK_LEFT'), b.send('CHECK_RIGHT')]);
+      expect(a.kernel.effectiveEngine, ModelEngine.claude);
+      expect(b.kernel.effectiveEngine, ModelEngine.omp);
+      for (final item in calls.entries) {
+        final cli = item.key == 'first';
+        final marker = cli ? 'LEFT_SYNTHETIC' : 'RIGHT_SYNTHETIC';
+        expect(item.value, hasLength(2));
+        final last = item.value.last;
+        final messages = last['messages'] as List;
+        final previous = messages.firstWhere((m) => m['role'] == 'assistant');
+        final blocks = previous['content'] as List;
+        final types = blocks.map((b) => b['type']).toList();
+        expect(
+          types,
+          containsAllInOrder(['thinking', 'tool_use']),
+          reason: item.key,
+        );
+        expect(
+          blocks.singleWhere((b) => b['type'] == 'thinking')['thinking'],
+          marker,
+        );
+        expect(marker.allMatches(jsonEncode(last)), hasLength(1));
+        expect(jsonEncode(last), contains('SHARED_READ_ONLY'));
+        expect(
+          last['thinking']?['type'],
+          anyOf('enabled', 'adaptive'),
+          reason: item.key,
+        );
+        expect(
+          last['output_config']?['effort'],
+          cli ? 'low' : 'max',
+          reason: item.key,
+        );
+        expect(last.containsKey('reasoning_effort'), isFalse);
+      }
+      b.kernel.effort.select('@right/$other', 'none');
+      await b.send('CHECK_OFF');
+      expect(calls['right']!.last['thinking'], {'type': 'disabled'});
+      expect(calls['right']!.last['output_config']?['effort'], isNull);
+    },
+    skip: claude == null ? 'Set OPEN_BAOCODE_CLAUDE_SMOKE.' : skip,
     timeout: const Timeout(Duration(minutes: 2)),
   );
 }

@@ -16,15 +16,27 @@ final class _ChatContinuations implements _Continuation {
     String? actor,
     Map<String, Object?> request,
   ) : actor = actor ?? '' {
-    if (scope.reasoning.receipts.isEmpty) return;
-    final group = scope.catalog().members[ref]?.group ?? scope.group;
+    final source = scope.catalog().members[ref];
+    final group = source?.group ?? scope.group;
     for (final message in _messages(request)) {
       final blocks = message['content'];
       if (message['role'] != 'assistant' || blocks is! List) continue;
       for (final part in blocks.whereType<Map>()) {
-        if (part['type'] != 'thinking' || part['thinking'] is! String) continue;
-        final id = _hash(part['thinking'] as String);
+        final seal = _MessageSignatures.of(part);
+        final id = seal != null
+            ? _sealed(seal)
+            : part['type'] == 'thinking' && part['thinking'] is String
+            ? _hash(part['thinking'] as String)
+            : null;
+        if (id == null) continue;
         final known = scope.reasoning.receipts[id];
+        // An imported Messages transcript predating this window has no
+        // reliable relay history. Its original endpoint is the upper bound.
+        if (seal != null &&
+            known == null &&
+            source?.protocol == ProviderProtocol.anthropic) {
+          _legacyOrigin = true;
+        }
         if (known != null) {
           // The same short block can occur independently in a parent and
           // its workers. It proves nothing about a different actor or model.
@@ -39,6 +51,8 @@ final class _ChatContinuations implements _Continuation {
   final String ref;
   final String actor;
   final previous = <String, Set<ReasoningReceipt>>{};
+  bool _legacyOrigin = false;
+  static String _sealed(String seal) => 'sealed-${_hash(seal)}';
   static Iterable<Map> _messages(Map<String, Object?> body) {
     final values = body['messages'];
     return values is List ? values.whereType<Map>() : const <Map>[];
@@ -49,7 +63,7 @@ final class _ChatContinuations implements _Continuation {
   static bool _deep(ModelChannel c) =>
       c.protocol == ProviderProtocol.openaiChat && OmpGrant.isDeepSeek(c);
   @override
-  bool get bound => previous.isNotEmpty;
+  bool get bound => _legacyOrigin || previous.isNotEmpty;
   bool allows(String text) => previous.containsKey(_hash(text));
 
   static String _route(ModelChannel c) =>
@@ -57,7 +71,7 @@ final class _ChatContinuations implements _Continuation {
   @override
   bool matches(ModelChannel channel) {
     if (!bound) return true;
-    if (!_deep(channel)) return false;
+    if (_legacyOrigin && channel.ref != ref) return false;
     final candidates = scope.candidates(ref);
     if (previous.values.any((entries) => entries.isEmpty)) return false;
     for (final receipt in previous.values.expand((entries) => entries)) {
@@ -66,13 +80,14 @@ final class _ChatContinuations implements _Continuation {
       }
       final earlier = scope.catalog().members[receipt.channel];
       if (earlier == null ||
-          !_deep(earlier) ||
           _route(earlier) != receipt.route ||
           scope.reasoning.version(earlier.provider.id) != receipt.version) {
         return false;
       }
       if (receipt.channel == channel.ref) continue;
-      if (earlier.provider.id == channel.provider.id ||
+      if (!_deep(earlier) ||
+          !_deep(channel) ||
+          earlier.provider.id == channel.provider.id ||
           !receipt.trusted ||
           !channel.trusted ||
           !earlier.trusted ||
@@ -85,7 +100,7 @@ final class _ChatContinuations implements _Continuation {
   }
 
   _ChatObservation? start(ModelChannel c) {
-    if (!_deep(c)) return null;
+    if (!_deep(c) && c.protocol != ProviderProtocol.anthropic) return null;
     return _ChatObservation(scope, (
       actor: actor,
       channel: c.ref,
@@ -127,7 +142,11 @@ final class _ChatObservation {
               .get('choices.0.message.reasoning_content')
               .string;
     if (value.trim().isEmpty) return;
-    final digest = _ChatContinuations._hash(value);
+    remember(_ChatContinuations._hash(value));
+  }
+
+  void remember(String digest) {
+    if (scope.closed) return;
     final cache = scope.reasoning.receipts;
     if (cache.length >= 512 && !cache.containsKey(digest)) {
       cache.remove(cache.keys.first);
@@ -141,6 +160,98 @@ final class _ChatObservation {
         receipts.clear();
       } else {
         receipts.add(receipt);
+      }
+    }
+  }
+}
+
+/// Read identifiers from the Anthropic envelopes on both the native and
+/// translated desktop paths. No inference from adjacent text or tool JSON.
+final class _MessageSignatures {
+  final _partial = <int, StringBuffer>{};
+  int _units = 0;
+
+  static String? of(Map block) {
+    final data = switch (block['type']) {
+      'thinking' => block['signature'],
+      'redacted_thinking' => block['data'],
+      _ => null,
+    };
+    return data is String && data.isNotEmpty ? data : null;
+  }
+
+  Iterable<String> read(Map event) sync* {
+    final start = event['content_block'];
+    if (start is Map && of(start) != null) yield of(start)!;
+    final content = event['content'];
+    if (event['role'] == 'assistant' && content is List) {
+      yield* content.whereType<Map>().map(of).whereType<String>();
+    }
+    final index = event['index'];
+    if (index is! int || index < 0 || index >= 4096) return;
+    if (event['type'] == 'content_block_stop') {
+      final buffer = _partial.remove(index);
+      if (buffer != null && buffer.isNotEmpty && _units <= 1024 * 1024) {
+        yield buffer.toString();
+      }
+      return;
+    }
+    final delta = event['delta'];
+    if (delta is! Map ||
+        delta['type'] != 'signature_delta' ||
+        delta['signature'] is! String) {
+      return;
+    }
+    final piece = delta['signature'] as String;
+    _units += piece.length;
+    if (_units <= 1024 * 1024) {
+      _partial.putIfAbsent(index, StringBuffer.new).write(piece);
+    }
+  }
+}
+
+/// Observe a copy of individual SSE lines, leaving the actual bytes and
+/// flush boundaries on the passthrough connection unchanged.
+final class _MessageObservation {
+  _MessageObservation(this.target, this.stream);
+  final _ChatObservation target;
+  final bool stream;
+  final _bytes = BytesBuilder();
+  final _assembler = _MessageSignatures();
+  bool _overflow = false;
+  void add(List<int> bytes) {
+    var start = 0;
+    while (start < bytes.length) {
+      final end = stream ? bytes.indexOf(10, start) : -1;
+      final next = end < 0 ? bytes.length : end;
+      if (_bytes.length + next - start > 2 * 1024 * 1024) _overflow = true;
+      if (!_overflow) _bytes.add(bytes.sublist(start, next));
+      if (end < 0) return;
+      _consume();
+      start = end + 1;
+    }
+  }
+
+  void close() => _consume();
+
+  void _consume() {
+    final bytes = _bytes.takeBytes();
+    final skip = _overflow;
+    _overflow = false;
+    if (skip || bytes.isEmpty || target.scope.closed) return;
+    final line = utf8.decode(bytes, allowMalformed: true);
+    if (stream &&
+        (!line.startsWith('data:') ||
+            (!line.contains('signature') &&
+                !line.contains('redacted_thinking') &&
+                !line.contains('content_block_stop')))) {
+      return;
+    }
+    final data = JsonValue.parse(stream ? line.substring(5).trim() : line)
+        .value;
+    if (data is Map) {
+      for (final seal in _assembler.read(data)) {
+        target.remember(_ChatContinuations._sealed(seal));
       }
     }
   }

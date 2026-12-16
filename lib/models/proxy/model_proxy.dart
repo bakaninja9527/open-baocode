@@ -360,6 +360,14 @@ class ModelProxy {
           // Code. Apply the selection only to this conversation's main call.
           if (!background && scope.ompSelection != null) {
             final choice = scope.ompSelection!;
+            if (channel.protocol == ProviderProtocol.anthropic) {
+              _deepSeekControls(
+                outgoing,
+                channel.model.id,
+                choice.effort,
+                messages: true,
+              );
+            }
             outgoing['model'] = requestedModel(
               channel.provider,
               channel.model,
@@ -637,7 +645,7 @@ class ModelProxy {
       } else {
         outgoing.remove('reasoning_effort');
       }
-      _deepSeekChatControls(outgoing, modelId, effort);
+      _deepSeekControls(outgoing, modelId, effort);
       if (stream) outgoing['stream_options'] = {'include_usage': true};
     } else {
       outgoing = convertClaudeRequestToResponses(
@@ -992,6 +1000,12 @@ class ModelProxy {
     Map<String, Object?>? search,
     _Probe? probe,
   }) async {
+    final attempt = _slot?.attempt;
+    final state = attempt?.continuation;
+    final observe =
+        !countTokens && state is _ChatContinuations && attempt != null
+        ? state.start(attempt.channel)
+        : null;
     final messages = UpstreamUrls.messages(provider);
     if (messages == null) {
       return _fail(response, 400, '${provider.name} has no valid base URL');
@@ -1069,6 +1083,13 @@ class ModelProxy {
       return response.close();
     }
     if (!countTokens) _onError?.call(provider.id, null);
+    final observer = observe == null
+        ? null
+        : _MessageObservation(
+            observe,
+            answer.headers.contentType?.mimeType == 'text/event-stream' ||
+                (answer.headers.contentType == null && body['stream'] == true),
+          );
     if (probe != null) {
       // Whether it searched is seen once it has answered: held till then.
       final held = BytesBuilder(copy: false);
@@ -1084,6 +1105,9 @@ class ModelProxy {
       )) {
         return _searchHere(body, probe.search, response);
       }
+      observer
+        ?..add(bytes)
+        ..close();
       _answerAs(response, answer);
       response.add(bytes);
       return response.close();
@@ -1091,10 +1115,12 @@ class ModelProxy {
     _answerAs(response, answer);
     response.bufferOutput = false;
     await for (final chunk in _whileClient(answer)) {
+      observer?.add(chunk);
       response.add(chunk);
       meter?.bytes(chunk);
       await response.flush();
     }
+    observer?.close();
     return response.close();
   }
 

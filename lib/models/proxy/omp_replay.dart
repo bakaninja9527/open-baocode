@@ -183,8 +183,7 @@ final class _ReplayGuard implements _Continuation {
     }
   }
 
-  final _signatures = <int, StringBuffer>{};
-  int _signatureUnits = 0;
+  final _signatures = _MessageSignatures();
   String _seal(String value) =>
       _digest([grant.nativeSession, slot, 'sealed', value]);
 
@@ -255,10 +254,9 @@ final class _ReplayGuard implements _Continuation {
 
     switch (grant.protocol) {
       case ProviderProtocol.anthropic:
+        remember(_signatures.read(event).map(_seal));
         final block = event['content_block'];
-        if (block is Map) remember(_seals(block));
         final delta = event['delta'];
-        final index = event['index'];
         witnessed =
             (block is Map &&
                 const {
@@ -270,26 +268,6 @@ final class _ReplayGuard implements _Continuation {
                   'thinking_delta',
                   'signature_delta',
                 }.contains(delta['type']));
-        if (index is! int) return witnessed;
-        if (event['type'] == 'content_block_stop') {
-          final buffer = _signatures.remove(index);
-          if (buffer != null &&
-              buffer.isNotEmpty &&
-              _signatureUnits <= 1024 * 1024) {
-            _remember(_seal(buffer.toString()), candidate);
-          }
-        } else if (delta is Map &&
-            delta['type'] == 'signature_delta' &&
-            delta['signature'] is String &&
-            index >= 0 &&
-            index < 4096) {
-          final signature = _signatures.putIfAbsent(index, StringBuffer.new);
-          final value = delta['signature'] as String;
-          _signatureUnits += value.length;
-          if (_signatureUnits <= 1024 * 1024) {
-            signature.write(value);
-          }
-        }
       case ProviderProtocol.gemini:
         for (final choice in _maps(event['candidates'])) {
           final content = choice['content'];

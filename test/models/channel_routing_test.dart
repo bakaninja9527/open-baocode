@@ -89,6 +89,8 @@ void main() {
     String? system,
     String? actor,
     String? previous,
+    String? signature,
+    String? redaction,
   }) async {
     final baseRef = parseModelRef(origin)!;
     final endpoint = native
@@ -147,7 +149,14 @@ void main() {
                 {
                   'role': 'assistant',
                   'content': [
-                    {'type': 'thinking', 'thinking': previous},
+                    if (redaction != null)
+                      {'type': 'redacted_thinking', 'data': redaction}
+                    else
+                      {
+                        'type': 'thinking',
+                        'thinking': previous,
+                        'signature': ?signature,
+                      },
                     {'type': 'text', 'text': 'answer'},
                   ],
                 },
@@ -1355,4 +1364,75 @@ void main() {
     }
     parent.close();
   });
+
+  for (final stream in [true, false]) {
+    test(
+      'Claude Messages keeps opaque history on the issuing channel, streaming = $stream',
+      () async {
+        await add('a', trusted: true, priority: 10);
+        await add('b', trusted: true, priority: 20);
+        await add('c', priority: 30);
+        final current = scope();
+        const sig = 'SYNTHETIC_SIG', data = 'SYNTHETIC_REDACTED';
+        replies['a'] = (r) {
+          if (!stream) {
+            r.headers.contentType = ContentType.json;
+            r.write(
+              jsonEncode({
+                'type': 'message',
+                'role': 'assistant',
+                'content': [
+                  {'type': 'thinking', 'thinking': '', 'signature': sig},
+                  {'type': 'redacted_thinking', 'data': data},
+                ],
+              }),
+            );
+            return;
+          }
+          r.headers.contentType = ContentType('text', 'event-stream');
+          void frame(String type, int index, Map<String, Object?> fields) {
+            r.write(
+              'event: $type\ndata: ${jsonEncode({'type': type, 'index': index, ...fields})}\n\n',
+            );
+          }
+
+          frame('content_block_start', 0, {
+            'content_block': {'type': 'thinking', 'thinking': ''},
+          });
+          for (final part in ['SYNTHETIC_', 'SIG']) {
+            frame('content_block_delta', 0, {
+              'delta': {'type': 'signature_delta', 'signature': part},
+            });
+          }
+          frame('content_block_stop', 0, {});
+          frame('content_block_start', 1, {
+            'content_block': {'type': 'redacted_thinking', 'data': data},
+          });
+          frame('content_block_stop', 1, {});
+          frame('message_stop', 2, {});
+        };
+        expect((await ask(current, stream: stream)).$1, 200);
+        expect(
+          (await ask(current, stream: stream, previous: '', signature: sig)).$1,
+          200,
+        );
+        failure('a', 429);
+        expect(
+          (await ask(
+            current,
+            stream: stream,
+            previous: '',
+            redaction: data,
+          )).$1,
+          409,
+        );
+        expect(
+          (await ask(current, stream: stream, previous: '', signature: sig)).$1,
+          409,
+        );
+        expect(hits, ['a', 'a', 'a']);
+        current.close();
+      },
+    );
+  }
 }
