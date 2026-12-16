@@ -349,7 +349,7 @@ class ConversationReasoning {
   ConversationReasoning([this.credentialVersion]);
   final int Function(String)? credentialVersion;
   int version(String provider) => credentialVersion?.call(provider) ?? 0;
-  final receipts = <String, ReasoningReceipt>{};
+  final receipts = <String, Set<ReasoningReceipt>>{};
 }
 
 /// A capability issued for one agent process. The policy is re-evaluated on

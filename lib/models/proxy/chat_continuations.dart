@@ -17,21 +17,28 @@ final class _ChatContinuations implements _Continuation {
     Map<String, Object?> request,
   ) : actor = actor ?? '' {
     if (scope.reasoning.receipts.isEmpty) return;
+    final group = scope.catalog().members[ref]?.group ?? scope.group;
     for (final message in _messages(request)) {
       final blocks = message['content'];
       if (message['role'] != 'assistant' || blocks is! List) continue;
       for (final part in blocks.whereType<Map>()) {
         if (part['type'] != 'thinking' || part['thinking'] is! String) continue;
         final id = _hash(part['thinking'] as String);
-        final receipt = scope.reasoning.receipts[id];
-        if (receipt != null) previous[id] = receipt;
+        final known = scope.reasoning.receipts[id];
+        if (known != null) {
+          // The same short block can occur independently in a parent and
+          // its workers. It proves nothing about a different actor or model.
+          previous[id] = known
+              .where((r) => r.actor == this.actor && r.group == group)
+              .toSet();
+        }
       }
     }
   }
   final ChannelScope scope;
   final String ref;
   final String actor;
-  final previous = <String, ReasoningReceipt>{};
+  final previous = <String, Set<ReasoningReceipt>>{};
   static Iterable<Map> _messages(Map<String, Object?> body) {
     final values = body['messages'];
     return values is List ? values.whereType<Map>() : const <Map>[];
@@ -52,7 +59,8 @@ final class _ChatContinuations implements _Continuation {
     if (!bound) return true;
     if (!_deep(channel)) return false;
     final candidates = scope.candidates(ref);
-    for (final receipt in previous.values) {
+    if (previous.values.any((entries) => entries.isEmpty)) return false;
+    for (final receipt in previous.values.expand((entries) => entries)) {
       if (receipt.actor != actor || receipt.group != channel.group) {
         return false;
       }
@@ -124,6 +132,16 @@ final class _ChatObservation {
     if (cache.length >= 512 && !cache.containsKey(digest)) {
       cache.remove(cache.keys.first);
     }
-    cache[digest] = receipt;
+    final receipts = cache[digest];
+    if (receipts == null) {
+      cache[digest] = {receipt};
+    } else if (receipts.isNotEmpty && !receipts.contains(receipt)) {
+      if (receipts.length >= 128) {
+        // Unknown provenance is not a grant for the next worker.
+        receipts.clear();
+      } else {
+        receipts.add(receipt);
+      }
+    }
   }
 }

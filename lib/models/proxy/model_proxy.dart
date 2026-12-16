@@ -37,6 +37,7 @@ import 'watched_socket.dart';
 
 part 'native_responses.dart';
 part 'omp_native.dart';
+part 'omp_replay.dart';
 part 'channel_dispatch.dart';
 part 'chat_continuations.dart';
 

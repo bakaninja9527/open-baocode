@@ -87,6 +87,8 @@ void main() {
     bool count = false,
     bool fragment = false,
     String? system,
+    String? actor,
+    String? previous,
   }) async {
     final baseRef = parseModelRef(origin)!;
     final endpoint = native
@@ -120,6 +122,7 @@ void main() {
           'Bearer ${credential ?? endpoint?.token ?? messages!.token}',
         )
         ..contentType = ContentType.json;
+      if (actor != null) req.headers.set('x-claude-code-agent-id', actor);
       req.write(
         jsonEncode({
           'model': model ?? baseRef.model,
@@ -139,6 +142,16 @@ void main() {
                 {'type': 'text', 'text': system ?? 'project rules'},
               ],
             'messages': [
+              if (previous != null) ...[
+                {'role': 'user', 'content': 'initial'},
+                {
+                  'role': 'assistant',
+                  'content': [
+                    {'type': 'thinking', 'thinking': previous},
+                    {'type': 'text', 'text': 'answer'},
+                  ],
+                },
+              ],
               {'role': 'user', 'content': _secret},
             ],
           },
@@ -1022,4 +1035,261 @@ void main() {
     parent.close();
     chosen.close();
   });
+
+  test(
+    'identical DeepSeek blocks keep distinct parent and worker receipts',
+    () async {
+      const model = 'deepseek-v4.1-flash';
+      const stamp = 'SHARED_FIXTURE';
+      origin = modelRef('a', model);
+      await add(
+        'a',
+        alias: null,
+        model: model,
+        protocol: ProviderProtocol.openaiChat,
+        trusted: true,
+      );
+      final current = scope(private: true);
+      replies['a'] = (r) {
+        r.headers.contentType = ContentType.json;
+        r.write(
+          jsonEncode({
+            'id': 'chat',
+            'choices': [
+              {
+                'message': {
+                  'role': 'assistant',
+                  'content': 'answer',
+                  'reasoning_content': stamp,
+                },
+                'finish_reason': 'stop',
+              },
+            ],
+          }),
+        );
+      };
+      expect((await ask(current)).$1, 200);
+      expect((await ask(current, actor: 'worker')).$1, 200);
+      expect((await ask(current, previous: stamp)).$1, 200);
+      expect((await ask(current, actor: 'worker', previous: stamp)).$1, 200);
+      for (final body in bodies.skip(2)) {
+        final message = (body['messages'] as List).whereType<Map>().singleWhere(
+          (item) => item['role'] == 'assistant',
+        );
+        expect(message['reasoning_content'], stamp);
+        expect(stamp.allMatches(jsonEncode(body)), hasLength(1));
+      }
+      expect((await ask(current, actor: 'other', previous: stamp)).$1, 409);
+      expect(hits, hasLength(4));
+      final unrelated = scope(private: true);
+      expect((await ask(unrelated, previous: stamp)).$1, 200);
+      expect(jsonEncode(bodies.last), isNot(contains(stamp)));
+      current.close();
+      unrelated.close();
+    },
+  );
+
+  Future<(int, String)> nativeAsk(
+    ProxyEndpoint endpoint,
+    OmpGrant grant, {
+    String route = 'chat',
+    Map<String, Object?>? previous,
+    bool streaming = true,
+  }) async {
+    final client = HttpClient()..findProxy = (_) => 'DIRECT';
+    try {
+      final req = await client.postUrl(
+        Uri.parse('${endpoint.baseUrl}/v1/$route'),
+      );
+      req.headers.set('authorization', 'Bearer ${endpoint.token}');
+      req.headers.contentType = ContentType.json;
+      req.write(
+        jsonEncode({
+          'model': grant.wireId,
+          'stream': streaming,
+          'messages': [
+            if (previous != null) {'role': 'assistant', ...previous},
+            {'role': 'user', 'content': _secret},
+          ],
+        }),
+      );
+      final res = await req.close().timeout(const Duration(seconds: 6));
+      return (res.statusCode, await utf8.decodeStream(res));
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  for (final visible in [false, true]) {
+    test(
+      'native Chat relays after only empty assistant metadata, input already started = $visible',
+      () async {
+        await add(
+          'a',
+          priority: 10,
+          protocol: ProviderProtocol.openaiChat,
+          trusted: true,
+        );
+        await add(
+          'b',
+          priority: 20,
+          protocol: ProviderProtocol.openaiChat,
+          trusted: true,
+        );
+        await add('c', priority: 30, protocol: ProviderProtocol.openaiChat);
+        restricted = true;
+        final parent = ompParent();
+        final grant = (await issue(parent))[OmpRole.main]!;
+        final endpoint = await proxy.ompEndpoint('quiet', grant);
+        replies['a'] = (r) {
+          r.headers.contentType = ContentType('text', 'event-stream');
+          r.write(
+            'data: {"id":"opener","choices":[{"index":0,"delta":{"role":"assistant","content":""},"finish_reason":null}]}\n\n',
+          );
+          if (visible) {
+            r.write(
+              'data: {"choices":[{"index":0,"delta":{"reasoning_content":"BEGUN"}}]}\n\n',
+            );
+          }
+          r.write(
+            'data: {"error":{"type":"rate_limit_error","message":"rate limit"}}\n\n',
+          );
+        };
+        replies['b'] = (r) {
+          r.headers.contentType = ContentType('text', 'event-stream');
+          r.write(
+            'data: {"choices":[{"index":0,"delta":{"content":"second"}}]}\n\ndata: [DONE]\n\n',
+          );
+        };
+        final (status, reply) = await nativeAsk(endpoint, grant);
+        expect(status, 200);
+        expect(hits, visible ? ['a'] : ['a', 'b']);
+        expect(reply, contains(visible ? 'BEGUN' : 'second'));
+        expect(reply, isNot(contains(visible ? 'second' : 'opener')));
+        parent.close();
+      },
+    );
+  }
+
+  test('native Messages refuses unobserved signed state even after a real signed reply', () async {
+    await add('a', trusted: true);
+    final parent = ompParent();
+    final grant = (await issue(parent))[OmpRole.main]!;
+    final endpoint = await proxy.ompEndpoint('signed', grant);
+    replies['a'] = (r) {
+      r.headers.contentType = ContentType('text', 'event-stream');
+      r.write(
+        'data: {"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":""}}\n\n',
+      );
+      for (final part in ['issue', 'd']) {
+        r.write(
+          'data: {"type":"content_block_delta","index":0,"delta":{"type":"signature_delta","signature":"$part"}}\n\n',
+        );
+      }
+      r.write(
+        'data: {"type":"content_block_stop","index":0}\n\ndata: {"type":"message_stop"}\n\n',
+      );
+    };
+    Future<int> send([String? sig]) async => (await nativeAsk(
+      endpoint,
+      grant,
+      route: 'messages',
+      previous: sig == null
+          ? null
+          : {
+              'content': [
+                {
+                  'type': 'thinking',
+                  'thinking': 'SIGNED_FIXTURE',
+                  'signature': sig,
+                },
+              ],
+            },
+    )).$1;
+    expect(await send(), 200);
+    expect(await send('issued'), 200);
+    expect(await send('unknown'), 409);
+    expect(hits, ['a', 'a']);
+    parent.close();
+  });
+
+  for (final private in [true, false]) {
+    test(
+      'protected DeepSeek continuations stop before public and incompatible channels, private = $private',
+      () async {
+        const model = 'deepseek-v4.1-flash';
+        origin = modelRef('a', model);
+        restricted = private;
+        await add(
+          'a',
+          priority: 10,
+          model: model,
+          protocol: ProviderProtocol.openaiChat,
+          trusted: true,
+        );
+        await add(
+          'public',
+          priority: 15,
+          model: model,
+          protocol: ProviderProtocol.openaiChat,
+        );
+        await add(
+          'different',
+          priority: 17,
+          model: model,
+          protocol: ProviderProtocol.openaiResponses,
+          trusted: true,
+        );
+        await add(
+          'b',
+          priority: 20,
+          model: model,
+          protocol: ProviderProtocol.openaiChat,
+          trusted: true,
+          preset: true,
+        );
+        final parent = ompParent();
+        final grants = await issue(parent);
+        final grant = grants[OmpRole.main]!;
+        final child = grants[OmpRole.task]!;
+        final endpoint = await proxy.ompEndpoint('private', grant);
+        final worker = await proxy.ompEndpoint('task', child);
+        replies['a'] = (r) {
+          r.headers.contentType = ContentType('text', 'event-stream');
+          r.write(
+            'data: {"choices":[{"index":0,"delta":{"reasoning_content":"FAKE_REASON"}}]}\n\ndata: [DONE]\n\n',
+          );
+        };
+        expect((await nativeAsk(endpoint, grant)).$1, 200);
+        const old = {'content': 'prior', 'reasoning_content': 'FAKE_REASON'};
+        expect((await nativeAsk(worker, child, previous: old)).$1, 409);
+        expect(
+          (await nativeAsk(
+            endpoint,
+            grant,
+            previous: {...old, 'reasoning_content': 'UNOBSERVED'},
+          )).$1,
+          409,
+        );
+        expect(hits, ['a']);
+        failure('a', 429);
+        failure('b', 503);
+        final (status, message) = await nativeAsk(
+          endpoint,
+          grant,
+          previous: old,
+        );
+        expect(status, private ? 503 : 409);
+        expect(message, isNot(contains('FAKE_REASON')));
+        expect(hits, ['a', 'a', 'b']);
+        expect(
+          bodies.skip(1).every((m) => jsonEncode(m).contains('FAKE_REASON')),
+          isTrue,
+        );
+        expect(jsonEncode(bodies[1]), contains(_template));
+        expect(jsonEncode(bodies[2]), isNot(contains(_template)));
+        parent.close();
+      },
+    );
+  }
 }

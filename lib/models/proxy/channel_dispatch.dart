@@ -68,6 +68,38 @@ class _ChannelAttempt {
     throw _ChannelFailure(status, reason, retryable: retryable);
   }
 
+  // Some Chat endpoints send the assistant role and an empty content
+  // field before reporting quota exhaustion. An unfamiliar field, tool
+  // call, usage record or even a single reasoning token is a commitment.
+  static bool _emptyChatOpening(Object? choices) =>
+      choices is List &&
+      choices.isNotEmpty &&
+      choices.every((choice) {
+        if (choice is! Map ||
+            choice['finish_reason'] != null ||
+            choice.keys.any(
+              (key) => !const {
+                'index',
+                'delta',
+                'finish_reason',
+                'logprobs',
+              }.contains(key),
+            ) ||
+            choice['logprobs'] != null) {
+          return false;
+        }
+        final delta = choice['delta'];
+        return delta is Map &&
+            delta.entries.every(
+              (item) => switch (item.key) {
+                'role' => item.value == 'assistant',
+                'content' ||
+                'reasoning_content' => item.value == '' || item.value == null,
+                _ => false,
+              },
+            );
+      });
+
   /// Wait for a real response before committing downstream headers. A gateway
   /// can answer 200, send keep-alives and then fail before any model output.
   /// Never replay an attempt after output, a tool call or a non-control event.
@@ -120,6 +152,12 @@ class _ChannelAttempt {
           type == 'response.created' ||
           type == 'response.in_progress' ||
           type == 'message_start') {
+        return false;
+      }
+      if (channel.protocol == ProviderProtocol.openaiChat &&
+          data['error'] == null &&
+          data['usage'] == null &&
+          _emptyChatOpening(data['choices'])) {
         return false;
       }
       if (type == 'error' ||
