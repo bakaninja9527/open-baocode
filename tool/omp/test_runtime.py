@@ -1,7 +1,9 @@
 """Offline regression tests for the package pins and verification gates."""
 import copy
+import hashlib
 from pathlib import Path
 import struct
+import tarfile
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -11,6 +13,27 @@ import sources
 
 
 class RuntimeTest(unittest.TestCase):
+    def test_kit_has_explicit_contents_and_no_builder_identity(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cache, dist = Path(tmp) / "cache", Path(tmp) / "dist"
+            cache.mkdir()
+            (cache / "WebKit.tar.gz").write_bytes(b"synthetic")
+            (cache / "fake.tar.gz").write_bytes(b"fixture")
+            (cache / "account.json").write_bytes(b"unrelated")
+            archives = {"fake.tar.gz": ("https://example.invalid", hashlib.sha256(b"fixture").hexdigest())}
+            with patch.object(sources, "ARCHIVES", archives), patch.object(sources, "webkit"), \
+                    patch.object(sources, "check_versions"):
+                sources.build(cache, dist)
+                kit = dist / sources.NAME
+                with tarfile.open(kit) as archive:
+                    self.assertNotIn("account.json", archive.getnames())
+                    for entry in archive:
+                        self.assertEqual((entry.uname, entry.gname, entry.uid, entry.gid), ("", "", 0, 0))
+                with tarfile.open(kit, mode="a") as archive:
+                    sources.add_bytes(archive, "unrelated", b"unrelated")
+                with self.assertRaisesRegex(ValueError, "Unexpected source kit"):
+                    sources.verify_kit(kit)
+
     def test_exact_per_target_dependencies(self):
         for target in runtime.TARGETS:
             with self.subTest(target=target):

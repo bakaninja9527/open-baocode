@@ -97,6 +97,6 @@ out="$root/build/installers"
 mkdir -p "$out"
 name="Open-BaoCode-${marketing}-linux-${package_arch}"
 dpkg-deb --build --root-owner-group "$stage" "$out/$name.deb"
-tar -C "$bundle" -czf "$out/$name.tar.gz" .
+tar --numeric-owner --owner=0 --group=0 -C "$bundle" -czf "$out/$name.tar.gz" .
 echo "Wrote $out/$name.deb"
 echo "Wrote $out/$name.tar.gz"

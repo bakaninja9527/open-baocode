@@ -148,19 +148,32 @@ def webkit(cache):
     print(f"Verified {len(seen)} WebKit source entries from {WEBKIT}.")
 
 
+def kit_files():
+    return ["package.json", "package-lock.json", "sources.py", "runtime.py",
+            *sorted("licenses/" + name for name in (
+                "BUN-LICENSE.md", "Bun-MIT.txt", "JavaScriptCore-COPYING.LIB",
+                "LGPL-2.0-only.txt", "LGPL-2.1-only.txt", "PUPPETEER-LICENSE",
+                "README.md", "TinyCC-COPYING"))]
+
+
 def verify_kit(kit):
     with tarfile.open(kit, mode="r:") as tar:
+        expected = {*ARCHIVES, "WebKit.tar.gz", "sources.json", *kit_files()}
+        entries = tar.getmembers()
+        check(len(entries) == len(expected) and {x.name for x in entries} == expected
+              and all(x.isfile() and not x.uname and not x.gname for x in entries),
+              "Unexpected source kit contents or ownership metadata")
         data = json.load(tar.extractfile("sources.json"))
+        check(set(data) == {*ARCHIVES, "WebKit.tar.gz"}, "Unexpected runtime source index")
         check(data["WebKit.tar.gz"]["commit"] == WEBKIT, "WebKit revision mismatch")
         for name in [*ARCHIVES, "WebKit.tar.gz"]:
             digest = checksum(tar.extractfile(name))
             check(digest == data[name]["sha256"], f"Source file damaged: {name}")
             if name in ARCHIVES:
                 check(digest == ARCHIVES[name][1], f"Unexpected source file: {name}")
-        for path in (HERE / "licenses").iterdir():
-            if path.is_file():
-                check(tar.getmember("licenses/" + path.name).size > 0, f"Missing {path.name}")
-        check(tar.getmember("package-lock.json").size > 0, "Missing lock file")
+        for name in kit_files():
+            check(tar.extractfile(name).read() == (HERE / name).read_bytes(),
+                  f"Changed runtime source file {name}")
     print(f"Verified source kit {kit.name}.")
 
 
@@ -182,10 +195,13 @@ def build(cache, destination):
     kit = destination / NAME
     with tarfile.open(kit, "w") as tar:
         for name in source_index:
-            tar.add(cache / name, arcname=name, recursive=False)
+            info = tarfile.TarInfo(name)
+            info.size = (cache / name).stat().st_size
+            with (cache / name).open("rb") as stream:
+                tar.addfile(info, stream)
         add_bytes(tar, "sources.json", json.dumps(source_index, indent=2).encode())
-        for file in ["package.json", "package-lock.json", "sources.py", "runtime.py", "licenses"]:
-            tar.add(HERE / file, arcname=file)
+        for name in kit_files():
+            add_bytes(tar, name, (HERE / name).read_bytes())
     verify_kit(kit)
 
 

@@ -12,7 +12,15 @@ Use `python3 -B tool/omp/smoke.py darwin-arm64 "$app/Contents/Resources" "$app/C
 
 Run `python3 -B tool/omp/sources.py dist` on a Linux or Mac host when assembling the distribution. It checks the pinned Bun, WebKit and TinyCC revisions and builds the [runtime source and relinking kit](../tool/omp/licenses/README.md). Supply it alongside every binary with the application source, notices and SHA-256 file. Recheck component licenses, binary architectures, source pins, CLI and SDK compatibility when upgrading.
 
-To release, match the marketing version in pubspec.yaml to a new tag such as v2.0.14. Only push the tag from a reviewed commit after verifying the build and authorizing publication. Tag pushes publish installers, source, legal notices, browser extension, SHA256SUMS and the SSH helpers with servers.json using the repository token. Allow Actions to create releases. Do not reuse tags. The bundled server manifest pins helper URLs to the version tag and verifies hashes. Untagged builds need locally built helpers for SSH until that tag exists.
+## Review a build before publishing
+
+1. Run Community desktop on the reviewed main commit with both preview options off. Wait for the whole run to pass. A normal build creates no tag or release.
+2. Download the original `verified-assets` ZIP from the Actions artifact API and verify its SHA-256 digest against GitHub. Check its contents, the source kit and every file in `SHA256SUMS`. Keep profiles, logs and test builds out of the upload.
+3. Run Prepare reviewed release on the same main commit with the run ID, ZIP digest and version tag matching pubspec.yaml. This creates a public tag and a draft release using those exact files. It does not rebuild. Review the draft attachment digests and release notes before publishing.
+
+For automatic publishing, an explicit push of a new version tag runs the complete build and publishes once it passes. Use only one release path per version. Never reuse a tag. The bundled server manifest pins helper URLs to the version tag and verifies hashes. Untagged builds need locally built helpers for SSH until that tag exists.
+
+PR checks and desktop builds scan the Git snapshot with Gitleaks 8.30.1 and inspect installed applications for credentials and profile data. To repeat the source check locally, run `python3 -IB tool/release_privacy.py --git /path/to/gitleaks`. Review any new finding locally. Keep scan reports out of issues, CI output and artifacts. Existing exceptions apply to exact files, including public localhost TLS fixtures and debug data in locked npm packages.
 
 Community builds do not install automatic updates. Leave OPEN_BAOCODE_UPDATE_PUBLIC_KEY unset. GitHub Releases is the manual update channel. Usage is recorded locally. Diagnostic upload requires a configured endpoint.
 

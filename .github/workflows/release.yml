@@ -28,6 +28,9 @@ jobs:
       targets: ${{ steps.targets.outputs.matrix }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/release-privacy
       - name: Select desktop targets
         id: targets
         env:
@@ -141,6 +144,8 @@ jobs:
           }
           python tool/verify_community_release.py --installed "$dest/data/flutter_assets" "$dest/data/app.so" "$env:GITHUB_SHA"
           if ($LASTEXITCODE -ne 0) { throw 'Installed Windows runtime verification failed' }
+          python -IB tool/release_privacy.py --installed "$dest"
+          if ($LASTEXITCODE -ne 0) { throw 'Installed files did not pass the privacy check' }
           python -B tool/omp/runtime.py verify win32-${{ matrix.arch }} "$dest" --compare "$bundle"
           if ($LASTEXITCODE -ne 0) { throw 'Installed runtime differs from staged files' }
           python -B tool/omp/smoke.py win32-${{ matrix.arch }} "$dest" "$dest/data/flutter_assets"
@@ -194,6 +199,7 @@ jobs:
             local arch=arm64
             if [[ $(lipo -archs "$1/Contents/MacOS/Open-BaoCode") == x86_64 ]]; then arch=x64; fi
             python3 tool/verify_community_release.py --installed "$framework/Resources/flutter_assets" "$framework/App" "$GITHUB_SHA"
+            python3 -IB tool/release_privacy.py --installed "$1"
             codesign --verify --strict "$resources/omp/bin/bun"
             codesign --verify --strict "$resources/omp/node_modules/@oh-my-pi/pi-natives-darwin-$arch/pi_natives.darwin-$arch.node"
             python3 -B tool/omp/runtime.py verify "darwin-$arch" "$resources" --compare "build/macos/thin/$arch/Open-BaoCode.app/Contents/Resources"
@@ -244,6 +250,7 @@ jobs:
           cmp build/remote/servers.json "$RUNNER_TEMP/installed/opt/open-baocode/remote/servers.json"
           root="$RUNNER_TEMP/installed/opt/open-baocode"
           python3 tool/verify_community_release.py --installed "$root/data/flutter_assets" "$root/lib/libapp.so" "$GITHUB_SHA"
+          python3 -IB tool/release_privacy.py --installed "$root"
           python3 -B tool/omp/smoke.py linux-${{ matrix.arch }} "$root" "$root/data/flutter_assets"
       - uses: actions/upload-artifact@v6
         with:
@@ -278,8 +285,8 @@ jobs:
           version=$(sed -n 's/^version: *\([^+ ]*\).*/\1/p' pubspec.yaml)
           git archive --prefix=open-baocode/ --format=tar.gz HEAD > "dist/Open-BaoCode-v$version-source.tar.gz"
           cp LICENSE NOTICE.md dist/
-          (cd browser_extension && zip -qr ../dist/browser-extension.zip .)
-          zip -qj dist/browser-extension.zip LICENSE NOTICE.md
+          (cd browser_extension && zip -Xqr ../dist/browser-extension.zip .)
+          zip -Xqj dist/browser-extension.zip LICENSE NOTICE.md
           options=()
           if [[ "$PREVIEW" == true ]]; then options+=(--desktop-preview); fi
           if [[ "$PAIR" == true ]]; then options+=(--test-pair); fi

@@ -7,6 +7,7 @@ import re
 import sys
 from pathlib import Path
 from zipfile import ZipFile
+from release_privacy import check_bytes, git_snapshot, verify_source
 
 
 def check(condition, message):
@@ -32,6 +33,29 @@ def verify_install(resources, binary, revision):
     print(f'Checked installed AOT revision {revision[:10]} and {len(expected)} OMP modules.')
 
 
+def verify_files(assets, allowed):
+    files = list(assets.iterdir())
+    check(all(p.is_file() and not p.is_symlink() and p.stat().st_size for p in files),
+          "Unexpected directory, link or empty file in staged release")
+    check({p.name for p in files} == allowed, "Unexpected or missing release assets")
+
+
+def verify_extension(path):
+    files = {k.removeprefix("browser_extension/"): v for k, v in git_snapshot().items()
+             if k.startswith("browser_extension/") or k in ("LICENSE", "NOTICE.md")}
+    with ZipFile(path) as extension:
+        for entry in extension.infolist():
+            if entry.is_dir():
+                continue
+            expected = files.pop(entry.filename, None)
+            check(expected and entry.file_size < 10 * 1024 * 1024, "Unexpected extension file")
+            data = extension.read(entry)
+            check(hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest() == expected,
+                  "Extension differs from reviewed source")
+        check(not files, "Incomplete browser extension")
+        json.loads(extension.read("manifest.json"))
+
+
 def verify(assets, version, *, desktop_preview=False, test_pair=False):
     platforms = (
         "linux-x64", "linux-arm64", "linux-riscv64", "darwin-arm64",
@@ -46,6 +70,16 @@ def verify(assets, version, *, desktop_preview=False, test_pair=False):
     }
     if test_pair:
         expected = {"setup.exe", "arm64.dmg", "mac-arm64.zip"}
+    source = f"Open-BaoCode-v{version}-source.tar.gz"
+    runtime = Path(__file__).resolve().parent / "omp"
+    omp = json.loads((runtime / "package.json").read_text())
+    agent = omp["dependencies"]["@oh-my-pi/pi-coding-agent"]
+    bun = omp["optionalDependencies"]["@oven/bun-darwin-aarch64"]
+    kit = f"Open-BaoCode-OMP-{agent}-Bun-{bun}-sources.tar"
+    allowed = {"LICENSE", "NOTICE.md", source, kit, "browser-extension.zip", "VERSION", "servers.json"}
+    allowed.update(f"Open-BaoCode-{version}-{suffix}" for suffix in expected)
+    allowed.update(f"baocode-server-{platform}.gz" for platform in platforms)
+    verify_files(assets, allowed)
     for suffix in sorted(expected):
         asset = assets / f"Open-BaoCode-{version}-{suffix}"
         check(asset.is_file() and asset.stat().st_size > 0, f"Missing {asset}")
@@ -69,14 +103,15 @@ def verify(assets, version, *, desktop_preview=False, test_pair=False):
         data = (assets / name).read_bytes()
         check(len(data) == entry["size"] and
               hashlib.sha256(data).hexdigest() == entry["sha256"], f"Invalid {name}")
-        check(len(gzip.decompress(data)) > 0, f"Empty {name}")
-    with ZipFile(assets / "browser-extension.zip") as extension:
-        json.loads(extension.read("manifest.json"))
-        check(extension.testzip() is None, "Invalid browser extension")
-    for name in ["LICENSE", "NOTICE.md", f"Open-BaoCode-v{version}-source.tar.gz"]:
-        check((assets / name).stat().st_size > 0, f"Missing {name}")
-    kits = list(assets.glob("Open-BaoCode-OMP-*-Bun-*-sources.tar"))
-    check(len(kits) == 1 and kits[0].stat().st_size > 0, "Missing matching runtime source kit")
+        payload = gzip.decompress(data)
+        check(payload, f"Empty {name}")
+        check_bytes(payload)
+    verify_extension(assets / "browser-extension.zip")
+    with (assets / source).open("rb") as archive:
+        verify_source(archive)
+    for name in ("LICENSE", "NOTICE.md"):
+        check((assets / name).read_bytes() == (runtime.parents[1] / name).read_bytes(),
+              "Legal notice differs from reviewed source")
     print(f"Verified {len(expected)} desktop packages and {len(platforms)} SSH helpers.")
 
 
