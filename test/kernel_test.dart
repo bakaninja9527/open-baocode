@@ -6418,6 +6418,7 @@ void main() {
             ],
           },
         };
+        await providers.setAutoRules(false);
         final cli = FakeCli(answers: answers);
         final session = SessionRecord(
           id: 's-agy',
@@ -6449,16 +6450,25 @@ void main() {
             },
           ],
         );
+        addTearDown(providers.dispose);
+        addTearDown(agyKernel.dispose);
         final transcript = Transcript();
         agyKernel.events.listen(transcript.apply);
+        // Subscribe before the action. Restoring history and launching the
+        // transport can take any number of event-loop turns on a busy runner.
+        Future<KernelEvent> nextUsage() => agyKernel.events
+            .firstWhere((event) => event is UsageReported)
+            .timeout(const Duration(seconds: 5));
 
+        var reported = nextUsage();
         agyKernel.send(const KernelTurn(id: 'u1', text: 'hi'));
-        await pumpEventQueue();
+        await reported;
         // Launching on Antigravity ACP supersedes the stale Claude total with agy's count.
         expect(transcript.usage!.used, 0);
         expect(transcript.usage!.window, 400000);
 
         // Live context_usage from agy updates immediately mid-turn.
+        reported = nextUsage();
         cli.push({
           'type': 'system',
           'subtype': 'context_usage',
@@ -6472,11 +6482,12 @@ void main() {
             ],
           },
         });
-        await pumpEventQueue();
+        await reported;
         expect(transcript.usage!.used, 9800);
         expect(transcript.usage!.window, 1048576);
 
         // A second mid-turn update refreshes again before result.
+        reported = nextUsage();
         cli.push({
           'type': 'system',
           'subtype': 'context_usage',
@@ -6490,7 +6501,7 @@ void main() {
             ],
           },
         });
-        await pumpEventQueue();
+        await reported;
         expect(transcript.usage!.used, 15200);
 
         // Turn end refreshes final breakdown and still supersedes any stale total.
@@ -6503,12 +6514,11 @@ void main() {
             {'name': 'Free space', 'tokens': 1032576, 'kind': 'free'},
           ],
         };
+        reported = nextUsage();
         cli.push({'type': 'result', 'subtype': 'success'});
-        await pumpEventQueue();
+        await reported;
         expect(transcript.usage!.used, 16000);
         expect(transcript.usage!.window, 1048576);
-
-        agyKernel.dispose();
       });
     });
 
