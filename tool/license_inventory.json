@@ -21,6 +21,7 @@
   "packages/bao_editor/test/textmate/vscode_textmate/fixtures/LICENSE.md": "b5cb7ff7859e7d282d98fc43ab081b0dda5dc659dc3385cf65740c759a7e6a6c",
   "packages/bao_iroh/LICENSE": "bc4686ac3a3847f7cc5951f38c5887845ec810c176265b6b8425d9f66235b8b1",
   "packages/bao_pty/LICENSE": "bc4686ac3a3847f7cc5951f38c5887845ec810c176265b6b8425d9f66235b8b1",
+  "packages/bao_screen/linux/LICENSE.OpenH264": "dd5c1c9668512530fa5a96e4c29ac4033d70a7eeb0eed7a42fddb6dd794ebdbb",
   "packages/bao_websearch/NOTICE.md": "364ab28c449018e20a1cebd760562dae880dd734b05cea011973956fb887d325",
   "packages/bao_xterm/LICENSE": "bc4686ac3a3847f7cc5951f38c5887845ec810c176265b6b8425d9f66235b8b1",
   "packages/bao_xterm/lib/LICENSE.txt": "b569f629d00f2626a8100df2a1798210535621e42164dfd426a6fe5aac7b0ccd",

@@ -249,6 +249,7 @@ jobs:
           test -x "$RUNNER_TEMP/installed/opt/open-baocode/baocode"
           cmp build/remote/servers.json "$RUNNER_TEMP/installed/opt/open-baocode/remote/servers.json"
           root="$RUNNER_TEMP/installed/opt/open-baocode"
+          cmp packages/bao_screen/linux/LICENSE.OpenH264 "$root/licenses/packages/bao_screen/linux/LICENSE.OpenH264"
           python3 tool/verify_community_release.py --installed "$root/data/flutter_assets" "$root/lib/libapp.so" "$GITHUB_SHA"
           python3 -IB tool/release_privacy.py --installed "$root"
           python3 -B tool/omp/smoke.py linux-${{ matrix.arch }} "$root" "$root/data/flutter_assets"

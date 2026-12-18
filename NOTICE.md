@@ -10,3 +10,5 @@ The application is free software under the GNU General Public License version 3 
 The original iOS and macOS specifications for bao_screen identify the component as proprietary. These markings have been retained. No separate grant is asserted here. The optional Windows shell is a separate GPL-3.0-or-later program with its own source and notices.
 
 On 2026-12-17 Open-BaoCode added a private Oh My Pi runtime to the desktop installers. Oh My Pi and Bun are separate programs with their own licenses. Bun uses LGPL-covered JavaScriptCore, WebKit components and TinyCC. See omp/licenses/README.md in the installed resources for notices, modifications and relinking instructions. The Open-BaoCode-OMP-19.6.1-Bun-1.4.5-sources.tar archive accompanies these installers at the same download location.
+
+On 2026-12-18 Open-BaoCode changed release packaging to check for private data and remove local account metadata. Linux builds that include Cisco OpenH264 2.6.0 carry its copyright notice and terms in licenses/packages/bao_screen/linux/LICENSE.OpenH264.

@@ -33,7 +33,7 @@ e1a16cf5718534898aabfa77d4f3e823d1d58caab6a5a84bd7a5b20370e2f81b  assets/keymaps
 f24d66613458e204f53710299ef87ef8b7074eefb4048d92d62998e53e37e321  lib/keybindings/window_keybindings.dart
 8118aa303319262252913aa1111878acc3476e0ad476e06a82f6dade41675062  packages/bao_editor/lib/monaco/flutter/editor_keybindings.dart
 7b0cee07835d9d4a43c6ade0597eec61b17d4a6b9c2b6353d4249bbd6abd86f5  test/diagnostics/crash_reports_test.dart
-e86f0bb3850a9dc31f5111d1ae1e974f516717f726483d698d3416a4746a64ff  tool/license_inventory.json
+b261cd01022ca021b037354663b7dac809f6d973c474acf9a40dd36b9fa31973  tool/license_inventory.json
 """)
 # Debug certificate material in the upstream trace CLI and a JWT parser
 # fixture in Zod. Byte-for-byte matches to the integrity-pinned npm tarballs.
