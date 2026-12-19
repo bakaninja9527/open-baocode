@@ -6,6 +6,7 @@ import 'package:baocode/chat/chat_session.dart';
 import 'package:baocode/chat/review/change_review.dart';
 import 'package:baocode/chat/review/review_store.dart';
 import 'package:baocode/kernel/agent_kernel.dart';
+import 'package:baocode/kernel/change_origin.dart';
 import 'package:baocode/kernel/kernel_types.dart';
 import 'package:baocode/kernel/mock/mock_kernels.dart';
 import 'package:baocode/theme/app_theme.dart';
@@ -35,21 +36,39 @@ class _Review extends ChangeReview {
   }
 
   @override
-  Future<void> before(String path, {String? turn}) async {
+  Future<void> beforeCommand(ChangeOrigin source, String command) async {}
+  @override
+  void command(ChangeOrigin source, String command, String status) =>
+      calls.add('shell $status');
+
+  @override
+  void nativeChanges(ChangeOrigin source, Map<String, Object?> event) =>
+      calls.add('native');
+
+  @override
+  Future<void> before(String path, {String? turn, ChangeOrigin? origin}) async {
     calls.add('before $path');
     await holdBefore?.future;
   }
 
   @override
-  Future<void> after(String path, {String? turn}) async =>
-      calls.add('after $path');
+  Future<void> after(
+    String path, {
+    String? turn,
+    ChangeOrigin? origin,
+    bool failed = false,
+  }) async => calls.add('after $path');
 
   @override
-  void report(FileChange change, {FileOriginal? original}) =>
-      calls.add('report ${change.path}');
+  void report(
+    FileChange change, {
+    FileOriginal? original,
+    ChangeOrigin? origin,
+  }) => calls.add('report ${change.path}');
 
   @override
-  Future<void> look() async => calls.add('look');
+  Future<void> look({String? turn, bool interrupted = false}) async =>
+      calls.add('look');
 
   @override
   Future<void> keep(Iterable<String> paths) async =>

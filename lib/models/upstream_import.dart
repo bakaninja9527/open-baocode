@@ -1,6 +1,4 @@
-/// An upstream as a site hands it over to be added in one click: the link
-/// on its key's page goes to baocode.dev/import (site/import.js), which
-/// opens `baocode://provider/import?…` (see docs/upstream-import.md).
+/// A request to add a provider, always subject to user confirmation.
 ///
 /// Only where it is, how it is spoken to, its name and the key come in
 /// this way: nothing that changes what Claude Code runs with (an upstream's
@@ -25,7 +23,7 @@ class UpstreamImport {
   static UpstreamImport? parse(String link) {
     final uri = Uri.tryParse(link.trim());
     if (uri == null ||
-        !uri.isScheme(scheme) ||
+        (!uri.isScheme(scheme) && !uri.isScheme('baocode')) ||
         uri.host != 'provider' ||
         uri.path != '/import') {
       return null;
@@ -48,8 +46,9 @@ class UpstreamImport {
     );
   }
 
-  /// The app's URL scheme (Info.plist, tool/baocode.iss).
-  static const scheme = 'baocode';
+  /// Register only our own scheme with the OS. Existing BaoCode import
+  /// links are still understood when explicitly handed to this app.
+  static const scheme = 'open-baocode';
 
   static const maxNameLength = 64;
   static const maxKeyLength = 512;

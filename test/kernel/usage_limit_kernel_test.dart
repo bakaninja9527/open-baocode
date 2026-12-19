@@ -71,12 +71,14 @@ Future<({ClaudeCodeKernel kernel, FakeCli cli})> _started([
   Map<String, String> settings = const {},
   CodexService? codex,
 ]) async {
-  late FakeCli cli;
+  final providers = ModelProviders.memory(providers: [_gateway, _chatgpt]);
+  await providers.setAutoRules(false);
+  final cli = FakeCli();
   final kernel = ClaudeCodeKernel(
     MockKernels.claudeCode,
     KernelContext(cwd: '/p', settings: settings),
-    start: (_) async => cli = FakeCli(),
-    providers: ModelProviders.memory(providers: [_gateway, _chatgpt]),
+    start: (_) async => cli,
+    providers: providers,
     codex: codex,
     providerEnvironment: (provider, model) async => {
       'ANTHROPIC_BASE_URL': 'http://proxy/${provider.id}',

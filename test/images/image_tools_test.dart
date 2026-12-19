@@ -287,6 +287,52 @@ void main() {
       return modelRef(provider.id, model.id);
     }
 
+    test(
+      'a restricted session or project cannot name a public image provider',
+      () async {
+        final store = ModelProviders.current;
+        final tool = ImageTools.tool(store.imageModels);
+        final input = {
+          'model': '@oa/gpt-image-2',
+          'prompt': 'fixture',
+          'reference_images': ['does-not-exist.png'],
+        };
+        final blocked = throwsA(
+          isA<ImageToolError>().having(
+            (e) => e.toString(),
+            'message',
+            contains('No trusted image channel'),
+          ),
+        );
+        await expectLater(
+          tool.run(input, const ClaudeSdkCall(cwd: '/p', restricted: true)),
+          blocked,
+        );
+        await store.setProjectRestricted('/p', true);
+        await expectLater(
+          tool.run(input, const ClaudeSdkCall(cwd: '/p/sub')),
+          blocked,
+        );
+      },
+    );
+
+    test(
+      'an archived image default never falls through to a paid API',
+      () async {
+        final store = ModelProviders.current;
+        await store.save(
+          const ModelProvider(
+            id: 'old',
+            name: 'Archived',
+            protocol: ProviderProtocol.antigravity,
+          ),
+        );
+        await store.setImageModel('@old/picture');
+        await expectLater(pick(), throwsA(isA<ImageToolError>()));
+        expect(await pick(named: '@oa/gpt-image-2'), '@oa/gpt-image-2');
+      },
+    );
+
     test('named by the agent, or the default, is not asked', () async {
       expect(await pick(named: 'gpt-image-2', callId: 'a'), '@oa/gpt-image-2');
       await ModelProviders.current.setImageModel('@oa/gpt-image-2');

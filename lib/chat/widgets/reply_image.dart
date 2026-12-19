@@ -500,7 +500,7 @@ class _ReplyBrandingMark extends StatelessWidget {
           BaoCodeLogo(size: 13, color: color),
           const SizedBox(width: 5),
           Text(
-            'BaoCode',
+            'Open-BaoCode',
             style: TextStyle(
               color: color,
               fontSize: 11.5,

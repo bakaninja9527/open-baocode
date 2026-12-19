@@ -8,7 +8,6 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 
 import '../platform/data_dir.dart';
-import '../telemetry/telemetry_io.dart' show abiArch;
 import '../update/version.dart';
 import 'crash_reports.dart';
 import 'diagnostics_bundle.dart';
@@ -59,7 +58,7 @@ final class DiagnosticsFailed extends DiagnosticsResult {
 }
 
 /// Uploads the logs folder's files and the system's crash reports of the
-/// app ([packDiagnostics]) to stats.baocode.dev
+/// app ([packDiagnostics]) to the configured diagnostic endpoint
 /// when the user asks to (Settings → Updates → Diagnostic Logs): with
 /// the note they typed, the app's version, the system's and the display
 /// language; nothing that tells who sent it, not the usage statistics'
@@ -82,7 +81,7 @@ class DiagnosticsUploader {
        version = version ?? '$currentAppVersion',
        os = os ?? Platform.operatingSystem,
        osVersion = osVersion ?? Platform.operatingSystemVersion,
-       arch = arch ?? abiArch(Abi.current()),
+       arch = arch ?? Abi.current().toString().split('_').last,
        _client = client ?? HttpClient.new;
 
   /// The app's: the data folder's `logs`, the system's crash reports
@@ -103,7 +102,7 @@ class DiagnosticsUploader {
     );
   }
 
-  static const defaultUrl = 'https://stats.baocode.dev/v1/diagnostics';
+  static const defaultUrl = 'https://disabled.invalid/v1/diagnostics';
 
   /// The version of the report's `meta`.
   static const schema = 1;
@@ -158,7 +157,7 @@ class DiagnosticsUploader {
       home: home,
       windows: windows,
     );
-    final boundary = 'BaoCode${_randomToken()}';
+    final boundary = 'Open-BaoCode${_randomToken()}';
     final body = multipartBody(boundary, {
       'v': schema,
       'version': version,
@@ -172,7 +171,7 @@ class DiagnosticsUploader {
     }, bundle.bytes);
     final client = _sending = _client()
       ..connectionTimeout = timeout
-      ..userAgent = 'BaoCode/$version ($os)';
+      ..userAgent = 'Open-BaoCode/$version ($os)';
     try {
       final request = await client.postUrl(url).timeout(timeout);
       request.headers.contentType = ContentType(

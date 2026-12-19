@@ -276,7 +276,7 @@ class ManagedClaude {
     final quoted = "'${directory.replaceAll("'", r"'\''")}'";
     final script =
         '#!/bin/sh\n'
-        '# BaoCode\'s Claude Code on this host, as BaoCode runs it.\n'
+        '# Open-BaoCode\'s Claude Code on this host, as Open-BaoCode runs it.\n'
         'dir=$quoted\n'
         'DISABLE_AUTOUPDATER=1\n'
         'export DISABLE_AUTOUPDATER\n'

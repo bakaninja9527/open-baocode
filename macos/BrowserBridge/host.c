@@ -38,7 +38,7 @@
 
 static pthread_mutex_t out_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_mutex_t socket_lock = PTHREAD_MUTEX_INITIALIZER;
-static int bao = -1;  // The socket to BaoCode, while connected.
+static int bao = -1;  // The socket to Open-BaoCode, while connected.
 static const char* origin = "";
 
 static int read_all(int fd, void* buffer, size_t size) {
@@ -146,7 +146,7 @@ static int socket_path(char* path, size_t size) {
   if (!dir || !*dir) dir = "/tmp";
   const size_t n = strlen(dir);
   const char* slash = n > 0 && dir[n - 1] == '/' ? "" : "/";
-  return snprintf(path, size, "%s%sbaocode-browser.sock", dir, slash) <
+  return snprintf(path, size, "%s%sopen-bao.sock", dir, slash) <
                  (int)size
              ? 0
              : -1;

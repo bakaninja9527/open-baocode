@@ -50,7 +50,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get languageSettingsDescription =>
-      'Ngôn ngữ dùng trong menu, các chế độ xem và thông báo của BaoCode. Thay đổi có hiệu lực ngay.';
+      'Ngôn ngữ dùng trong menu, các chế độ xem và thông báo của Open-BaoCode. Thay đổi có hiệu lực ngay.';
 
   @override
   String languageSettingsFollowSystemCurrent(String language) {
@@ -1530,7 +1530,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get browserOtherApp =>
-      'Một phiên BaoCode khác đang kết nối với trình duyệt.';
+      'Một phiên Open-BaoCode khác đang kết nối với trình duyệt.';
 
   @override
   String get browserWatchTitle =>
@@ -1538,7 +1538,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get browserWatchHint =>
-      'Hãy thực hiện thao tác trong tab BaoCode của trình duyệt. Khi xong, nhấn Hoàn tất ở đây hoặc nút BaoCode trên thanh công cụ trình duyệt.';
+      'Hãy thực hiện thao tác trong tab Open-BaoCode của trình duyệt. Khi xong, nhấn Hoàn tất ở đây hoặc nút Open-BaoCode trên thanh công cụ trình duyệt.';
 
   @override
   String browserWatchSteps(int count) {
@@ -1850,7 +1850,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get aboutDescription =>
-      'Các agent chạy Claude Code dưới dạng tiến trình cục bộ. Những hoạt động của chúng — tin nhắn, công cụ, diff và bảng điều khiển — được hiển thị tại đây.';
+      'Làm việc với các tác nhân lập trình cục bộ, xem thay đổi và quản lý dự án trong cùng một không gian.';
 
   @override
   String get agentUntitled => 'Trò chuyện mới';
@@ -3073,7 +3073,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String noticeKernelSwitch(String from, String to) {
-    return 'Đã chuyển nguyên vẹn ngữ cảnh từ $from sang $to';
+    return 'Đã chuyển cuộc trò chuyện từ $from sang $to';
   }
 
   @override
@@ -3999,10 +3999,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get generalSettingsClaudeCore => 'Bộ lõi';
-
-  @override
-  String get generalSettingsClaudeCoreDescription =>
-      'Claude Code CLI: Chương trình riêng của Anthropic, với thao tác đăng nhập và thiết lập của máy này; chọn nó để sử dụng đăng ký Claude. Tích hợp sẵn: đi kèm với BaoCode và chỉ sử dụng các kiểu máy được thêm vào Cài đặt → Kiểu máy. Theo mặc định, CLI nơi máy này có Claude Code, nếu không thì có lõi tích hợp sẵn; CLI, được chọn ở nơi không có, sẽ được tải xuống cho bạn. Những thay đổi áp dụng cho các phiên mới.';
 
   @override
   String get generalSettingsClaudeCoreBuiltin => 'Tích hợp sẵn';
@@ -5827,9 +5823,9 @@ class AppLocalizationsVi extends AppLocalizations {
       count,
       locale: localeName,
       other:
-          'BaoCode không biết các phím ngữ cảnh $keys: việc liên kết phím này không bao giờ được áp dụng.',
+          'Open-BaoCode không biết các phím ngữ cảnh $keys: việc liên kết phím này không bao giờ được áp dụng.',
       one:
-          'BaoCode không biết khóa ngữ cảnh $keys: việc liên kết phím này không bao giờ được áp dụng.',
+          'Open-BaoCode không biết khóa ngữ cảnh $keys: việc liên kết phím này không bao giờ được áp dụng.',
     );
     return '$_temp0';
   }
@@ -5906,7 +5902,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String kbCannotReadKey(String key) {
-    return 'BaoCode không thể đọc được key “$key”: liên kết phím này không bao giờ được áp dụng.';
+    return 'Open-BaoCode không thể đọc được key “$key”: liên kết phím này không bao giờ được áp dụng.';
   }
 
   @override
@@ -5914,7 +5910,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get kbNotSupportedHover =>
-      'BaoCode không có lệnh này: keybind được giữ nguyên nhưng không làm gì cả.';
+      'Open-BaoCode không có lệnh này: keybind được giữ nguyên nhưng không làm gì cả.';
 
   @override
   String get kbPressKeys => 'Nhấn tổ hợp phím mong muốn rồi nhấn Enter.';
@@ -5977,27 +5973,27 @@ class AppLocalizationsVi extends AppLocalizations {
   String get dataDirChecking => 'Đang kiểm tra thư mục…';
 
   @override
-  String get dataDirAlreadyHolds => 'Thư mục đã chứa dữ liệu BaoCode';
+  String get dataDirAlreadyHolds => 'Thư mục đã chứa dữ liệu Open-BaoCode';
 
   @override
   String get dataDirMoveBack =>
-      'Di chuyển dữ liệu của BaoCode về thư mục mặc định?';
+      'Di chuyển dữ liệu của Open-BaoCode về thư mục mặc định?';
 
   @override
   String get dataDirMoveHere =>
-      'Di chuyển dữ liệu của BaoCode vào thư mục này?';
+      'Di chuyển dữ liệu của Open-BaoCode vào thư mục này?';
 
   @override
   String get dataDirUseAsIsDetail =>
-      'Sau khi khởi động lại, BaoCode sử dụng dữ liệu ở đó; không có gì được sao chép và thư mục hiện tại sẽ giữ nguyên của bạn.';
+      'Sau khi khởi động lại, Open-BaoCode sử dụng dữ liệu ở đó; không có gì được sao chép và thư mục hiện tại sẽ giữ nguyên của bạn.';
 
   @override
   String get dataDirCopyDetail =>
-      'BaoCode sao chép các cài đặt, tổ hợp phím, máy chủ ngôn ngữ và trạng thái ở đó, đồng thời sử dụng thư mục đó sau khi khởi động lại.';
+      'Open-BaoCode sao chép các cài đặt, tổ hợp phím, máy chủ ngôn ngữ và trạng thái ở đó, đồng thời sử dụng thư mục đó sau khi khởi động lại.';
 
   @override
   String get dataDirOtherFiles =>
-      'Thư mục chứa các tệp khác: chúng ở lại, bên cạnh chính BaoCode.';
+      'Thư mục chứa các tệp khác: chúng ở lại, bên cạnh chính Open-BaoCode.';
 
   @override
   String get dataDirUseItsData => 'Sử dụng dữ liệu của nó';
@@ -6025,18 +6021,18 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get dataDirRestartTitle =>
-      'Khởi động lại BaoCode để sử dụng thư mục dữ liệu mới';
+      'Khởi động lại Open-BaoCode để sử dụng thư mục dữ liệu mới';
 
   @override
   String dataDirRestartDetail(String current, String next) {
-    return 'BaoCode tiếp tục sử dụng $current cho đến khi khởi động lại. Lần khởi động tiếp theo sử dụng $next và đề nghị loại bỏ những gì còn sót lại trong lần khởi động cũ.';
+    return 'Open-BaoCode tiếp tục sử dụng $current cho đến khi khởi động lại. Lần khởi động tiếp theo sử dụng $next và đề nghị loại bỏ những gì còn sót lại trong lần khởi động cũ.';
   }
 
   @override
   String get dataDirTheNewFolder => 'thư mục mới';
 
   @override
-  String get quitConfirmMessage => 'Thoát khỏi BaoCode?';
+  String get quitConfirmMessage => 'Thoát khỏi Open-BaoCode?';
 
   @override
   String get quitConfirmDetail =>
@@ -6074,7 +6070,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get dataDirDescription =>
-      'Nơi BaoCode lưu giữ các cài đặt, tổ hợp phím, máy chủ ngôn ngữ và trạng thái riêng của nó. Các chương trình khác cũng giữ các tệp ở đó (bộ nhớ đệm của chế độ xem web); BaoCode không bao giờ di chuyển hoặc loại bỏ những thứ đó.';
+      'Nơi Open-BaoCode lưu giữ các cài đặt, tổ hợp phím, máy chủ ngôn ngữ và trạng thái riêng của nó. Các chương trình khác cũng giữ các tệp ở đó (bộ nhớ đệm của chế độ xem web); Open-BaoCode không bao giờ di chuyển hoặc loại bỏ những thứ đó.';
 
   @override
   String get dataDirCurrentFolder => 'Thư mục hiện tại';
@@ -6105,14 +6101,15 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get dataDirSettingUnreadable =>
-      'Không đọc được cài đặt thư mục dữ liệu của BaoCode';
+      'Không đọc được cài đặt thư mục dữ liệu của Open-BaoCode';
 
   @override
   String get dataDirCannotWrite =>
-      'BaoCode không thể ghi vào thư mục dữ liệu của nó';
+      'Open-BaoCode không thể ghi vào thư mục dữ liệu của nó';
 
   @override
-  String get dataDirUnavailable => 'Thư mục dữ liệu của BaoCode không có sẵn';
+  String get dataDirUnavailable =>
+      'Thư mục dữ liệu của Open-BaoCode không có sẵn';
 
   @override
   String dataDirWhereEnv(String variable) {
@@ -6121,7 +6118,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String dataDirWhereFixPointer(String file) {
-    return 'Sửa hoặc xóa $file và thử lại; BaoCode chỉ thay đổi nó nếu bạn chọn thư mục khác.';
+    return 'Sửa hoặc xóa $file và thử lại; Open-BaoCode chỉ thay đổi nó nếu bạn chọn thư mục khác.';
   }
 
   @override
@@ -6145,11 +6142,11 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get dataDirRemoveOldTitle =>
-      'Xóa dữ liệu BaoCode còn sót lại trong thư mục trước đó?';
+      'Xóa dữ liệu Open-BaoCode còn sót lại trong thư mục trước đó?';
 
   @override
   String dataDirRemoveOldDetail(String current, String items) {
-    return 'BaoCode hiện giữ dữ liệu của nó trong $current. Chỉ các mục của chính nó mới bị xóa khỏi thư mục trước đó ($items); thư mục và mọi thứ khác trong đó vẫn ở đó.';
+    return 'Open-BaoCode hiện giữ dữ liệu của nó trong $current. Chỉ các mục của chính nó mới bị xóa khỏi thư mục trước đó ($items); thư mục và mọi thứ khác trong đó vẫn ở đó.';
   }
 
   @override
@@ -6163,7 +6160,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String dataDirRemoveOldInUseDetail(String items) {
-    return 'Các tệp trong $items đang được sử dụng, có thể bởi một chương trình khác. Mọi thứ khác đã bị xóa; BaoCode đề nghị loại bỏ phần còn lại vào lần khởi động tiếp theo.';
+    return 'Các tệp trong $items đang được sử dụng, có thể bởi một chương trình khác. Mọi thứ khác đã bị xóa; Open-BaoCode đề nghị loại bỏ phần còn lại vào lần khởi động tiếp theo.';
   }
 
   @override
@@ -6390,7 +6387,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String shellCommandOccupied(String path, String name) {
-    return '$path đã chạy lệnh \'$name\' của ứng dụng khác. Thay thế nó bằng BaoCode?';
+    return '$path đã chạy lệnh \'$name\' của ứng dụng khác. Thay thế nó bằng Open-BaoCode?';
   }
 
   @override
@@ -6411,7 +6408,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get generalSettingsMainWindowDescription =>
-      'BaoCode mở ra những gì: tác nhân hoặc cửa sổ IDE (như Restore Windows nói), không bao giờ cả hai. Theo mặc định, nó ở vị trí nào khi nó thoát lần cuối.';
+      'Open-BaoCode mở ra những gì: tác nhân hoặc cửa sổ IDE (như Restore Windows nói), không bao giờ cả hai. Theo mặc định, nó ở vị trí nào khi nó thoát lần cuối.';
 
   @override
   String generalSettingsMainWindowLabel(String name) {
@@ -6520,7 +6517,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String claudePathInUseDownloaded(String version) {
-    return 'Đang sử dụng: Claude Code $version, do BaoCode tải về';
+    return 'Đang sử dụng: Claude Code $version, do Open-BaoCode tải về';
   }
 
   @override
@@ -6676,7 +6673,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String generalSettingsShellCommandDescription(String location) {
-    return 'Mở file và thư mục trong BaoCode từ terminal: \'code <path>\'. Được cài đặt tại $location.';
+    return 'Mở file và thư mục trong Open-BaoCode từ terminal: \'code <path>\'. Được cài đặt tại $location.';
   }
 
   @override
@@ -6964,13 +6961,13 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get modelsBuiltinName => 'Claude Code (cấu hình trên máy này)';
+  String get modelsBuiltinName => 'Claude Code';
 
   @override
   String get modelsBuiltinDefault => 'Mặc định của Claude Code';
 
   @override
-  String get modelsBuiltinBadge => 'Tích hợp sẵn';
+  String get modelsBuiltinBadge => 'Cục bộ';
 
   @override
   String get modelsBuiltinDescription =>
@@ -6988,20 +6985,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get modelsDragToReorder => 'Kéo để sắp xếp lại';
 
   @override
-  String get modelsFeaturedWhy => 'Vì sao tôi thấy nội dung này?';
-
-  @override
-  String get modelsFeaturedNote =>
-      'Những dịch vụ này được BaoCode liệt kê chính thức';
-
-  @override
-  String get modelsFeaturedNoteHow =>
-      'Thêm tính năng nhập bằng một nhấp để được liệt kê miễn phí';
-
-  @override
-  String get modelsFeaturedNoteLink => 'Đề xuất dịch vụ của tôi';
-
-  @override
   String modelsImportTitle(String host) {
     return 'Nhập nguồn mô hình từ $host';
   }
@@ -7014,9 +6997,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get modelsImportKeyLabel => 'Khóa API';
-
-  @override
-  String get modelsImportListedBadge => 'Được liệt kê chính thức';
 
   @override
   String get modelsImportNoKey => 'chưa có, thêm sau';
@@ -7059,7 +7039,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get modelsImportInvalidDetail =>
-      'Liên kết cần có URL gốc (HTTP hoặc HTTPS) và giao thức mà BaoCode hỗ trợ. Hãy yêu cầu dịch vụ cung cấp liên kết mới hoặc tự thêm nguồn mô hình trong Cài đặt → Mô hình.';
+      'Kiểm tra URL máy chủ và giao thức hoặc thêm nhà cung cấp trong Cài đặt → Kênh.';
 
   @override
   String get modelsAddProvider => 'Thêm nguồn mô hình';
@@ -7117,7 +7097,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get modelsAccountsDescriptionAntigravity =>
-      'Đăng nhập bằng Google để dùng các mô hình Antigravity (Gemini, Claude) theo hạn mức gói của bạn, trên bộ lõi tích hợp sẵn của BaoCode. Mỗi nhóm mô hình có hạn mức riêng; nếu tài khoản hết hạn mức của một nhóm, chỉ các mô hình thuộc nhóm đó mới chuyển sang tài khoản tiếp theo. Google có thể đình chỉ tài khoản nếu phát hiện dùng ngoài Antigravity: chỉ sử dụng tài khoản mà bạn chấp nhận rủi ro bị mất quyền truy cập.';
+      'Đăng nhập bằng Google để dùng các mô hình Antigravity (Gemini, Claude) theo hạn mức gói của bạn, trên bộ lõi tích hợp sẵn của Open-BaoCode. Mỗi nhóm mô hình có hạn mức riêng; nếu tài khoản hết hạn mức của một nhóm, chỉ các mô hình thuộc nhóm đó mới chuyển sang tài khoản tiếp theo. Google có thể đình chỉ tài khoản nếu phát hiện dùng ngoài Antigravity: chỉ sử dụng tài khoản mà bạn chấp nhận rủi ro bị mất quyền truy cập.';
 
   @override
   String get modelsAccountsNone => 'Chưa có tài khoản';
@@ -7167,7 +7147,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get modelsAccountsImportConfirmDetail =>
-      'BaoCode sẽ lưu thông tin xác thực an toàn mà không sửa tệp gốc hoặc tự làm mới token khi nhập. Việc làm mới sau này có thể thay đổi refresh token và buộc công cụ ban đầu phải đăng nhập lại. Chỉ nhập thông tin xác thực của tài khoản mà bạn được phép sử dụng.';
+      'Open-BaoCode sẽ lưu thông tin xác thực an toàn mà không sửa tệp gốc hoặc tự làm mới token khi nhập. Việc làm mới sau này có thể thay đổi refresh token và buộc công cụ ban đầu phải đăng nhập lại. Chỉ nhập thông tin xác thực của tài khoản mà bạn được phép sử dụng.';
 
   @override
   String get modelsAccountsImportFailed =>
@@ -7456,11 +7436,11 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get agyProtocolDescription =>
-      'BaoCode điều khiển Antigravity CLI trên máy này qua ACP (Agent Client Protocol), không thông qua proxy cục bộ.';
+      'Open-BaoCode điều khiển Antigravity CLI trên máy này qua ACP (Agent Client Protocol), không thông qua proxy cục bộ.';
 
   @override
   String get agyCliDescription =>
-      'Antigravity CLI chính thức của Google, được BaoCode cài đặt và cập nhật. BaoCode giao tiếp với CLI chỉ qua ACP chính thức, tuân thủ chính sách ACP của Google.';
+      'Antigravity CLI chính thức của Google, được Open-BaoCode cài đặt và cập nhật. Open-BaoCode giao tiếp với CLI chỉ qua ACP chính thức, tuân thủ chính sách ACP của Google.';
 
   @override
   String agyVersion(String version) {
@@ -7526,7 +7506,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get agyQuotaHowWeCheckDetail =>
-      'BaoCode dùng Antigravity CLI chính thức, không sửa đổi, để lấy hạn mức. Lệnh cục bộ /usage có sẵn trong CLI không gọi mô hình, không tốn token, không đọc kho khóa, không trích xuất token OAuth và không gọi API nội bộ không được công bố. Kết quả được lưu đệm trên thiết bị và chỉ làm mới khi bạn bấm Làm mới hoặc mở bảng ngữ cảnh; không có kiểm tra nền định kỳ.';
+      'Open-BaoCode dùng Antigravity CLI chính thức, không sửa đổi, để lấy hạn mức. Lệnh cục bộ /usage có sẵn trong CLI không gọi mô hình, không tốn token, không đọc kho khóa, không trích xuất token OAuth và không gọi API nội bộ không được công bố. Kết quả được lưu đệm trên thiết bị và chỉ làm mới khi bạn bấm Làm mới hoặc mở bảng ngữ cảnh; không có kiểm tra nền định kỳ.';
 
   @override
   String get agyQuotaNotChecked => 'Chưa kiểm tra hạn mức. Bấm Làm mới để xem.';
@@ -7671,7 +7651,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get modelsMissingTooltip =>
-      'Nguồn mô hình không còn liệt kê mô hình này; BaoCode vẫn giữ lại cho đến khi bạn xóa.';
+      'Nguồn mô hình không còn liệt kê mô hình này; Open-BaoCode vẫn giữ lại cho đến khi bạn xóa.';
 
   @override
   String modelsRemoveMissing(int count) {
@@ -7742,7 +7722,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get modelsRolesDescription =>
-      'Mô hình Claude Code sử dụng cho từng phần công việc. Nếu không đặt, mô hình đang chọn sẽ được dùng. Các vai trò ngoài mô hình chính có thể dùng nguồn mô hình khác; proxy cục bộ của BaoCode sẽ chuyển tiếp yêu cầu đến đúng nguồn.';
+      'Mô hình Claude Code sử dụng cho từng phần công việc. Nếu không đặt, mô hình đang chọn sẽ được dùng. Các vai trò ngoài mô hình chính có thể dùng nguồn mô hình khác; proxy cục bộ của Open-BaoCode sẽ chuyển tiếp yêu cầu đến đúng nguồn.';
 
   @override
   String get modelsRoleUnset => 'Chưa thiết lập';
@@ -8049,8 +8029,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get modelsAuxiliaryAuto => 'Tự động';
 
   @override
-  String get modelsAuxiliaryBuiltin =>
-      'Claude Code Haiku (thiết lập của máy này)';
+  String get modelsAuxiliaryBuiltin => 'Claude Code Haiku';
 
   @override
   String get settingsSectionUpdates => 'Cập nhật';
@@ -8060,7 +8039,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get updatesSettingsDescription =>
-      'BaoCode kiểm tra phiên bản mới trên baocode.dev.';
+      'Open-BaoCode kiểm tra phiên bản mới trên GitHub Releases.';
 
   @override
   String get updateCurrentVersion => 'Phiên bản hiện tại';
@@ -8080,31 +8059,31 @@ class AppLocalizationsVi extends AppLocalizations {
   String get updateChecking => 'Đang kiểm tra cập nhật…';
 
   @override
-  String get updateUpToDate => 'BaoCode đã ở phiên bản mới nhất.';
+  String get updateUpToDate => 'Open-BaoCode đã ở phiên bản mới nhất.';
 
   @override
   String updateAvailable(String version) {
-    return 'Đã có BaoCode $version.';
+    return 'Đã có Open-BaoCode $version.';
   }
 
   @override
   String updateReady(String version) {
-    return 'Đã tải xuống BaoCode $version. Khởi động lại để cập nhật.';
+    return 'Đã tải xuống Open-BaoCode $version. Khởi động lại để cập nhật.';
   }
 
   @override
   String updateDownloading(String version) {
-    return 'Đang tải BaoCode $version…';
+    return 'Đang tải Open-BaoCode $version…';
   }
 
   @override
   String updateDownloadingProgress(String version, int percent) {
-    return 'Đang tải BaoCode $version… $percent%';
+    return 'Đang tải Open-BaoCode $version… $percent%';
   }
 
   @override
   String updateMandatory(String version) {
-    return 'Phiên bản BaoCode này không còn được hỗ trợ. Hãy cập nhật lên $version để tiếp tục sử dụng.';
+    return 'Phiên bản Open-BaoCode này không còn được hỗ trợ. Hãy cập nhật lên $version để tiếp tục sử dụng.';
   }
 
   @override
@@ -8122,7 +8101,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String updateFailed(String error) {
-    return 'Không thể cập nhật BaoCode: $error';
+    return 'Không thể cập nhật Open-BaoCode: $error';
   }
 
   @override
@@ -8135,11 +8114,11 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get updateUnsupported =>
-      'Bản dựng BaoCode này không hỗ trợ tự cập nhật.';
+      'Bản dựng Open-BaoCode này không hỗ trợ tự cập nhật.';
 
   @override
   String updateManual(String reason) {
-    return 'Không thể tự cập nhật BaoCode ở đây ($reason). Hãy tải phiên bản mới từ baocode.dev.';
+    return 'Không thể tự cập nhật Open-BaoCode ở đây ($reason). Hãy tải phiên bản mới từ GitHub Releases.';
   }
 
   @override
@@ -8147,7 +8126,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String updateUnfinished(String version, String current) {
-    return 'Chưa cài đặt BaoCode $version; phiên bản hiện tại vẫn là $current. Hãy thử lại tại Cài đặt > Cập nhật hoặc tải từ baocode.dev.';
+    return 'Chưa cài đặt Open-BaoCode $version; phiên bản hiện tại vẫn là $current. Hãy thử lại tại Cài đặt > Cập nhật hoặc tải từ GitHub Releases.';
   }
 
   @override
@@ -8166,7 +8145,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get updateModeDescription =>
-      'Thiết lập BaoCode có tự kiểm tra phiên bản mới hay không (update.mode).';
+      'Thiết lập Open-BaoCode có tự kiểm tra phiên bản mới hay không (update.mode).';
 
   @override
   String updateModeLabel(String name) {
@@ -8187,7 +8166,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get diagnosticsDescription =>
-      'Gửi nhật ký lỗi của BaoCode cũng như các báo cáo về sự cố và treo mà hệ thống lưu giữ cho các nhà phát triển để giúp tìm ra vấn đề. Không có gì được gửi cho đến khi bạn tải lên.';
+      'Gửi nhật ký lỗi của Open-BaoCode cũng như các báo cáo về sự cố và treo mà hệ thống lưu giữ cho các nhà phát triển để giúp tìm ra vấn đề. Không có gì được gửi cho đến khi bạn tải lên.';
 
   @override
   String get diagnosticsUpload => 'Tải lên…';
@@ -8238,7 +8217,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get diagnosticsUploadedDetail =>
-      'Đưa ID này cho các nhà phát triển của BaoCode để họ có thể tìm thấy các nhật ký này.';
+      'Đưa ID này cho các nhà phát triển của Open-BaoCode để họ có thể tìm thấy các nhật ký này.';
 
   @override
   String diagnosticsOmittedDumps(int count) {
@@ -8527,7 +8506,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get appearanceSettingsReplyImageBrandingDescription =>
-      'Hiện logo BaoCode ở góc dưới bên phải khi sao chép câu trả lời dưới dạng ảnh.';
+      'Hiện logo Open-BaoCode ở góc dưới bên phải khi sao chép câu trả lời dưới dạng ảnh.';
 
   @override
   String chatDateYearMonthDay(int year, String month, int day) {
@@ -8697,11 +8676,11 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get generalSettingsContextMenuDescription =>
-      'Thêm “Mở bằng BaoCode” (agent mới) và “Mở bằng Fast IDE” (cửa sổ IDE mới) vào menu ngữ cảnh của tệp, thư mục và vùng trống trong thư mục.';
+      'Thêm “Mở bằng Open-BaoCode” (agent mới) và “Mở bằng Fast IDE” (cửa sổ IDE mới) vào menu ngữ cảnh của tệp, thư mục và vùng trống trong thư mục.';
 
   @override
   String get generalSettingsContextMenuMacNote =>
-      'Cài đặt của Finder nằm trong phần tiện ích mở rộng ở Cài đặt hệ thống, nơi bạn cũng có thể bật hoặc tắt tiện ích BaoCode.';
+      'Cài đặt của Finder nằm trong phần tiện ích mở rộng ở Cài đặt hệ thống, nơi bạn cũng có thể bật hoặc tắt tiện ích Open-BaoCode.';
 
   @override
   String get generalSettingsContextMenuOn => 'Bật';
@@ -8943,7 +8922,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get updateButton => 'Cập nhật';
 
   @override
-  String get tipsSetupTitle => 'Thiết Lập BaoCode';
+  String get tipsSetupTitle => 'Thiết Lập Open-BaoCode';
 
   @override
   String tipsSetupCount(int done, int total) {
@@ -8977,7 +8956,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String tipsUpdated(String version, String features) {
-    return 'BaoCode đã được cập nhật thành $version. Mới: $features.';
+    return 'Open-BaoCode đã được cập nhật thành $version. Mới: $features.';
   }
 
   @override
@@ -8992,7 +8971,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get tipContextMenuBody =>
-      'Mở tệp và thư mục trong BaoCode từ menu ngữ cảnh của chúng.';
+      'Mở tệp và thư mục trong Open-BaoCode từ menu ngữ cảnh của chúng.';
 
   @override
   String tipShellCommandTitle(String name) {
@@ -9001,7 +8980,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String tipShellCommandBody(String name) {
-    return 'Mở các thư mục trong BaoCode từ Terminal: $name <path>.';
+    return 'Mở các thư mục trong Open-BaoCode từ Terminal: $name <path>.';
   }
 
   @override
@@ -9017,22 +8996,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get cmdShowSetupGuide => 'Hiển thị hướng dẫn thiết lập';
-
-  @override
-  String get cmdStarOnGitHub => 'Sao BaoCode trên GitHub';
-
-  @override
-  String get starPromptMessage => 'Bạn có thích BaoCode không?';
-
-  @override
-  String get starPromptDetail =>
-      'BaoCode là mã nguồn mở và miễn phí. Nếu điều đó giúp ích cho bạn thì một ngôi sao trên GitHub sẽ giúp người khác tìm thấy nó.';
-
-  @override
-  String get starPromptStar => 'Sao trên GitHub';
-
-  @override
-  String get starPromptLater => 'Có lẽ sau này';
 
   @override
   String get cmdResetFeatureTips => 'Đặt lại mẹo về tính năng';
@@ -9222,14 +9185,14 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get networkSettingsDescription =>
-      'Làm thế nào BaoCode và Claude Code bắt đầu tiếp cận internet.';
+      'Làm thế nào Open-BaoCode và Claude Code bắt đầu tiếp cận internet.';
 
   @override
   String get networkProxy => 'ủy quyền';
 
   @override
   String get networkProxyDescription =>
-      'Proxy cho BaoCode và Claude Code (http.proxyMode). Proxy hệ thống tuân theo cài đặt của hệ thống, chẳng hạn như proxy hệ thống của Clash. Phiên mới có sự thay đổi; khởi động lại một cái đang chạy cho nó.';
+      'Proxy cho Open-BaoCode và Claude Code (http.proxyMode). Proxy hệ thống tuân theo cài đặt của hệ thống, chẳng hạn như proxy hệ thống của Clash. Phiên mới có sự thay đổi; khởi động lại một cái đang chạy cho nó.';
 
   @override
   String networkProxyLabel(String name) {
@@ -9289,7 +9252,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get networkProxyStatusAutoConfig =>
-      'Trực tiếp: hệ thống đặt proxy bằng tệp tự động cấu hình (PAC), mà BaoCode không tuân theo. Bật proxy hệ thống của Clash hoặc nhập địa chỉ theo cách thủ công.';
+      'Trực tiếp: hệ thống đặt proxy bằng tệp tự động cấu hình (PAC), mà Open-BaoCode không tuân theo. Bật proxy hệ thống của Clash hoặc nhập địa chỉ theo cách thủ công.';
 
   @override
   String get networkProxyRefresh => 'Phát hiện lại';
@@ -9371,7 +9334,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get extsCapabilityPartialDetail =>
-      'Các chủ đề của nó được áp dụng; phần còn lại không có tác dụng gì trong BaoCode.';
+      'Các chủ đề của nó được áp dụng; phần còn lại không có tác dụng gì trong Open-BaoCode.';
 
   @override
   String extsEngineIncompatible(String current, String requested) {
@@ -9583,7 +9546,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get extsCapabilityUnsupportedDetail =>
-      'Nó không có chủ đề màu sắc hoặc biểu tượng tệp: BaoCode chỉ sử dụng chủ đề từ tiện ích mở rộng.';
+      'Nó không có chủ đề màu sắc hoặc biểu tượng tệp: Open-BaoCode chỉ sử dụng chủ đề từ tiện ích mở rộng.';
 
   @override
   String get extsFindingCode => 'Mã của nó không chạy.';
@@ -9699,7 +9662,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get mobileSettingsDescription =>
-      'Theo dõi và điều khiển các tác nhân của máy tính này từ BaoCode trên điện thoại của bạn: trực tiếp trên cùng một mạng, qua internet thông qua một lỗ được đục lỗ trên các bộ định tuyến giữa chúng hoặc thông qua rơle của BaoCode khi cả hai đều không hoạt động. Những gì diễn ra giữa chúng đều được mã hóa nối đầu; rơle không thể đọc được nó.';
+      'Ghép nối ứng dụng điện thoại tương thích để kết nối trực tiếp hoặc sử dụng máy chủ chuyển tiếp riêng.';
 
   @override
   String get mobileAllow => 'Cho phép điện thoại kết nối';
@@ -9734,7 +9697,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get mobilePairDescription =>
-      'Quét mã bằng BaoCode trên điện thoại (Tôi → Máy tính được ghép nối → Ghép nối máy tính) hoặc chọn máy tính này trong Máy tính lân cận ở đó.';
+      'Quét mã trong ứng dụng tương thích hoặc chọn máy tính này trên cùng mạng.';
 
   @override
   String get mobilePairShow => 'Hiển thị mã QR';
@@ -9751,13 +9714,6 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get mobilePairQrHint =>
       'Click để sao chép link, để dán vào điện thoại';
-
-  @override
-  String get mobileGetApp => 'Tải ứng dụng điện thoại';
-
-  @override
-  String get mobileGetAppDescription =>
-      'Quét bằng camera điện thoại: tải về tương tự như trên baocode.dev.';
 
   @override
   String get mobileGetAndroidDetail => 'APK; nó luôn cập nhật';
@@ -9874,7 +9830,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get mobileRelayCustomDescription =>
-      'Địa chỉ rơle bạn tự chạy (baocode-relay).';
+      'Địa chỉ máy chủ chuyển tiếp tương thích mà bạn tin cậy.';
 
   @override
   String get mobileRelayInUse => 'Đang sử dụng';
@@ -9892,9 +9848,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get mobileRelayAdd => 'Thêm Rơle';
 
   @override
-  String get mobileRelayAddPick => 'Chọn…';
-
-  @override
   String get mobileRelayMode => 'Làm sao';
 
   @override
@@ -9902,14 +9855,14 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get mobileRelayModeAutoDescription =>
-      'Rơle của BaoCode, gần nhất có câu trả lời.';
+      'Tự động chọn máy chủ chuyển tiếp đã cấu hình, hoặc kết nối trực tiếp nếu danh sách trống.';
 
   @override
   String get mobileRelayModePinned => 'Danh sách của bạn';
 
   @override
   String get mobileRelayModePinnedDescription =>
-      'Các rơ-le mà bạn liệt kê theo thứ tự: tiếp theo khi không thể liên lạc được và quay lại cái trước đó khi có thể. BaoCode\'s hoặc địa chỉ tùy chỉnh.';
+      'Thử các máy chủ chuyển tiếp theo thứ tự, hoặc kết nối trực tiếp nếu danh sách trống.';
 
   @override
   String get mobileRelayModeDirect => 'Chỉ trực tiếp';
@@ -9985,21 +9938,22 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsSectionStash => 'Stash';
 
   @override
-  String get settingsSectionBuiltinCore => 'Bộ lõi tích hợp';
+  String get settingsSectionBuiltinCore => 'Lõi';
 
   @override
   String get settingsBuiltinCoreKeywords =>
-      'Tác nhân hướng dẫn nhắc nhở hệ thống lõi tích hợp';
+      'lõi codex claude code agy chỉ dẫn quy tắc tệp oh my pi omp skills mcp lsp terminal tiện ích';
 
   @override
-  String get builtinCoreSettingsTitle => 'Lõi tích hợp';
+  String get builtinCoreSettingsTitle => 'Lõi';
 
   @override
   String get builtinCoreSettingsDescription =>
-      'Tùy chỉnh lời nhắc hệ thống được sử dụng bởi lõi tích hợp của BaoCode. Những thay đổi áp dụng cho các cuộc hội thoại mới; bot giữ lời nhắc của riêng họ.';
+      'Tùy chỉnh lời nhắc hệ thống được sử dụng bởi lõi tích hợp của Open-BaoCode. Những thay đổi áp dụng cho các cuộc hội thoại mới; bot giữ lời nhắc của riêng họ.';
 
   @override
-  String get builtinCoreSystemPromptGroup => 'Lời nhắc hệ thống';
+  String get builtinCoreSystemPromptGroup =>
+      'Lời nhắc hệ thống của lõi tích hợp';
 
   @override
   String get builtinCoreSystemPromptMode => 'Cách thức';
@@ -10020,7 +9974,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get builtinCoreModeDefaultDetail =>
-      'Sử dụng các hướng dẫn cốt lõi mặc định của BaoCode.';
+      'Sử dụng các hướng dẫn cốt lõi mặc định của Open-BaoCode.';
 
   @override
   String get builtinCoreModeAppendDetail =>
@@ -10556,7 +10510,7 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get stashImplement => 'Triển khai trong BaoCode';
+  String get stashImplement => 'Triển khai trong Open-BaoCode';
 
   @override
   String get stashImplementHow => 'Agent nên làm việc như thế nào?';
@@ -10675,7 +10629,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get stashSettingsDirectoryRestart =>
-      'Có hiệu lực sau khi BaoCode khởi động lại.';
+      'Có hiệu lực sau khi Open-BaoCode khởi động lại.';
 
   @override
   String get stashAll => 'Tất cả';
@@ -10819,7 +10773,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String accountsSignOutDetail(String forge) {
-    return 'Mã thông báo sẽ bị xóa khỏi máy tính này. Để thu hồi hoàn toàn quyền truy cập của BaoCode, hãy thu hồi nó trong cài đặt $forge của bạn.';
+    return 'Mã thông báo sẽ bị xóa khỏi máy tính này. Để thu hồi hoàn toàn quyền truy cập của Open-BaoCode, hãy thu hồi nó trong cài đặt $forge của bạn.';
   }
 
   @override
@@ -10875,7 +10829,7 @@ class AppLocalizationsVi extends AppLocalizations {
     String issuer,
     String fingerprint,
   ) {
-    return 'Không thể xác minh chứng chỉ $host ($issuer).\n\nDấu vân tay SHA-256:\n$fingerprint\n\nViệc tin tưởng nó sẽ cho phép BaoCode tiếp cận máy chủ này và chỉ chứng chỉ có dấu vân tay này mới được chấp nhận. Bạn được hỏi lại nếu chứng chỉ thay đổi.';
+    return 'Không thể xác minh chứng chỉ $host ($issuer).\n\nDấu vân tay SHA-256:\n$fingerprint\n\nViệc tin tưởng nó sẽ cho phép Open-BaoCode tiếp cận máy chủ này và chỉ chứng chỉ có dấu vân tay này mới được chấp nhận. Bạn được hỏi lại nếu chứng chỉ thay đổi.';
   }
 
   @override
@@ -10888,7 +10842,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String accountsBrowserDetail(String host) {
-    return 'Nhập mã này vào $host để BaoCode truy cập vào tài khoản của bạn:';
+    return 'Nhập mã này vào $host để Open-BaoCode truy cập vào tài khoản của bạn:';
   }
 
   @override
@@ -11107,7 +11061,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get stashWelcomeAgent =>
-      'Nhấp vào Thực hiện trong BaoCode hoặc đề cập đến nó trong cuộc trò chuyện; cuộc trò chuyện và kho lưu trữ vẫn được liên kết.';
+      'Nhấp vào Thực hiện trong Open-BaoCode hoặc đề cập đến nó trong cuộc trò chuyện; cuộc trò chuyện và kho lưu trữ vẫn được liên kết.';
 
   @override
   String get stashWelcomeTrackTitle => 'Xem nó diễn ra thế nào';
@@ -11185,7 +11139,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get browserSettingsNotRunningDescription =>
-      'Mở trình duyệt có tiện ích mở rộng của BaoCode: nó tự động kết nối.';
+      'Mở trình duyệt có tiện ích mở rộng của Open-BaoCode: nó tự động kết nối.';
 
   @override
   String get browserSettingsSandboxed =>
@@ -11193,7 +11147,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get browserSettingsSandboxedDescription =>
-      'Hộp cát của họ ngăn không cho trình trợ giúp của BaoCode chạy. Thay vào đó, hãy cài đặt trình duyệt từ gói .deb hoặc .rpm của riêng nó, chẳng hạn như Google Chrome từ google.com/chrome.';
+      'Hộp cát của họ ngăn không cho trình trợ giúp của Open-BaoCode chạy. Thay vào đó, hãy cài đặt trình duyệt từ gói .deb hoặc .rpm của riêng nó, chẳng hạn như Google Chrome từ google.com/chrome.';
 
   @override
   String browserSettingsConnected(String browser) {
@@ -11231,14 +11185,14 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get browserSettingsAppOld =>
-      'Tiện ích mở rộng mới hơn BaoCode này. Cập nhật BaoCode.';
+      'Tiện ích mở rộng mới hơn Open-BaoCode này. Cập nhật Open-BaoCode.';
 
   @override
   String get browserSettingsNoFileAccess => 'Quyền truy cập tệp bị tắt';
 
   @override
   String get browserSettingsNoFileAccessDescription =>
-      'Nhân viên không thể mở tệp HTML cục bộ hoặc tải tệp lên. Trong chrome://extensions, nhấp vào Chi tiết trên BaoCode và bật Cho phép truy cập URL tệp.';
+      'Nhân viên không thể mở tệp HTML cục bộ hoặc tải tệp lên. Trong chrome://extensions, nhấp vào Chi tiết trên Open-BaoCode và bật Cho phép truy cập URL tệp.';
 
   @override
   String get browserSettingsInstall => 'Nhận tiện ích mở rộng';
@@ -11272,7 +11226,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get browserHistoryDescription =>
-      'Những gì các tab được chia sẻ với BaoCode thực hiện sẽ được giữ nguyên như cũ, không cần ghi lại: các trang, yêu cầu, lỗi và cảnh báo trên bảng điều khiển. Nhân viên nhìn lại khi bạn hỏi (“nó không thành công khi tôi lưu”). Được lưu giữ trên máy tính này; cookie và mã thông báo thì không.';
+      'Những gì các tab được chia sẻ với Open-BaoCode thực hiện sẽ được giữ nguyên như cũ, không cần ghi lại: các trang, yêu cầu, lỗi và cảnh báo trên bảng điều khiển. Nhân viên nhìn lại khi bạn hỏi (“nó không thành công khi tôi lưu”). Được lưu giữ trên máy tính này; cookie và mã thông báo thì không.';
 
   @override
   String get browserHistoryDetailed => 'Lịch sử chi tiết';
@@ -11314,14 +11268,14 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get browserWelcomeLead =>
-      'Với tiện ích mở rộng BaoCode, agent có thể mở trang, đọc, nhấp và nhập nội dung ngay trong Chrome của bạn, với phiên đăng nhập hiện tại.';
+      'Với tiện ích mở rộng Open-BaoCode, agent có thể mở trang, đọc, nhấp và nhập nội dung ngay trong Chrome của bạn, với phiên đăng nhập hiện tại.';
 
   @override
   String get browserWelcomeSharedTitle => 'Chỉ các tab bạn chia sẻ';
 
   @override
   String get browserWelcomeShared =>
-      'Chúng hoạt động riêng trong nhóm tab BaoCode màu vàng; các tab khác vẫn là của bạn.';
+      'Chúng hoạt động riêng trong nhóm tab Open-BaoCode màu vàng; các tab khác vẫn là của bạn.';
 
   @override
   String get browserWelcomeWatchTitle => 'Xem nó hoạt động';
@@ -11355,7 +11309,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get browserWelcomeTry =>
-      'Hãy thử nói với nhân viên hỗ trợ: “Mở baocode.dev và xem trang tải xuống.”';
+      'Hãy thử nói với nhân viên hỗ trợ: “Mở GitHub Releases và xem trang tải xuống.”';
 
   @override
   String get browserWelcomeUnpacked => 'Zip chế độ nhà phát triển';
@@ -11379,48 +11333,16 @@ class AppLocalizationsVi extends AppLocalizations {
   String get modelWelcomeTitle => 'Chọn một mô hình để bắt đầu';
 
   @override
-  String get modelWelcomeLead =>
-      'BaoCode điều hành các agent của bạn theo mô hình bạn chọn. Thêm một dịch vụ ngược dòng, một dịch vụ có khóa API và các mô hình của nó đã sẵn sàng để sử dụng.';
-
-  @override
-  String get modelWelcomeAnyTitle => 'Bất kỳ thượng nguồn nào';
-
-  @override
-  String get modelWelcomeAny =>
-      'API của Anthropic, Hoàn thành hoặc Phản hồi trò chuyện của OpenAI hoặc dịch vụ nói một trong số chúng, chẳng hạn như OpenRouter hoặc DeepSeek.';
-
-  @override
-  String get modelWelcomeKeysTitle => 'Chìa khóa của bạn luôn ở bên bạn';
-
-  @override
-  String get modelWelcomeKeys =>
-      'Các khóa được lưu trong chuỗi khóa hệ thống và các yêu cầu sẽ đi thẳng từ máy tính này lên thượng nguồn.';
-
-  @override
-  String get modelWelcomeSwitchTitle => 'Chuyển đổi bất cứ lúc nào';
-
-  @override
-  String get modelWelcomeSwitch =>
-      'Thêm nhiều nội dung ngược dòng hơn bất cứ khi nào bạn muốn và chọn mô hình cho mỗi cuộc hội thoại dưới đầu vào của nó.';
-
-  @override
-  String get modelWelcomeStepTitle => 'Thêm thượng nguồn đầu tiên của bạn';
-
-  @override
   String get modelWelcomeStep =>
-      'Địa chỉ và khóa của nó, sau đó là mẫu máy sẽ sử dụng. Một số dịch vụ cũng có thể thêm dịch vụ của chúng chỉ bằng một cú nhấp chuột từ Cài đặt → Kiểu máy.';
+      'Nhập địa chỉ kênh và chọn mô hình. Khóa API được lưu trong chuỗi khóa hệ thống.';
 
   @override
-  String get modelWelcomeReadyTitle => 'Sẵn sàng để đi';
+  String get modelWelcomeReadyTitle => 'Mô hình mặc định';
 
   @override
   String modelWelcomeReady(String model) {
-    return 'Cuộc trò chuyện mới bắt đầu trên $model. Chọn một cái khác dưới đầu vào bất cứ lúc nào.';
+    return 'Cuộc trò chuyện mới sẽ dùng $model.';
   }
-
-  @override
-  String get modelWelcomeLater =>
-      'Bạn cũng có thể thêm một cái sau trong Cài đặt → Kiểu máy.';
 
   @override
   String get modelWelcomeSkip => 'Sau đó';
@@ -11429,8 +11351,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get modelWelcomeStart => 'Bắt đầu trò chuyện';
 
   @override
-  String get healthNoModel =>
-      'Chọn một mô hình để bắt đầu: thêm một mô hình ngược dòng và các mô hình của nó đã sẵn sàng để sử dụng.';
+  String get healthNoModel => 'Thêm kênh trong Cài đặt để chọn mô hình.';
 
   @override
   String get modelSetUp => 'Thiết lập một mô hình';
@@ -11586,7 +11507,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get sshServerCoreBuiltinHint =>
-      'Cốt lõi riêng của BaoCode: nó chạy trên thượng nguồn của Cài đặt → Mô hình.';
+      'Dùng các nhà cung cấp trong Cài đặt → Kênh.';
 
   @override
   String get sshServerCoreCliHint =>
@@ -11667,223 +11588,16 @@ class AppLocalizationsVi extends AppLocalizations {
       'WSL không thể khởi động bản phân phối này: hãy kiểm tra xem WSL đã được cài đặt chưa và bản phân phối đó có được liệt kê bởi wsl --list hay không.';
 
   @override
-  String get channelSetupTitle => 'Chào mừng đến với BaoCode';
-
-  @override
-  String get channelSetupLead =>
-      'Hoàn tất quá trình thiết lập lần đầu của bạn trên baocode.dev. Mất khoảng 10 giây.';
-
-  @override
-  String get channelSetupStepTitle =>
-      'Hoàn tất thiết lập trong trình duyệt của bạn';
-
-  @override
-  String get channelSetupStep =>
-      'BaoCode mở baocode.dev trong trình duyệt của bạn. Khi trang thông báo đã hoàn tất, BaoCode sẽ tự động tiếp tục.';
-
-  @override
-  String get channelSetupWaitingTitle => 'Đang chờ trình duyệt của bạn…';
-
-  @override
-  String get channelSetupWaiting =>
-      'Khi trang thông báo đã hoàn tất, BaoCode sẽ tự động tiếp tục. Đóng trang do nhầm lẫn? Mở nó lại.';
-
-  @override
-  String get channelSetupOpenFailedTitle => 'Trình duyệt của bạn không mở';
-
-  @override
-  String get channelSetupOpenFailed =>
-      'Sao chép địa chỉ này và mở nó trong trình duyệt của bạn. Khi trang thông báo đã hoàn tất, BaoCode sẽ tự động tiếp tục.';
-
-  @override
-  String get channelSetupAddressCopied => 'Đã sao chép';
-
-  @override
-  String get channelSetupOffline =>
-      'Không thể truy cập baocode.dev. Bạn cần trực tuyến để hoàn tất quá trình thiết lập.';
-
-  @override
-  String get channelSetupRetry => 'Thử lại';
-
-  @override
-  String get channelSetupDoneTitle => 'Thiết lập hoàn tất';
-
-  @override
-  String get channelSetupOpen => 'Hoàn tất thiết lập trong trình duyệt';
-
-  @override
-  String get channelSetupOpenAgain => 'Mở lại trang';
-
-  @override
-  String get channelSetupNoResponse => 'Trình duyệt không phản hồi?';
-
-  @override
-  String get channelSetupPasteLead =>
-      'Nếu trang hiển thị liên kết, hãy sao chép và dán vào đây:';
-
-  @override
-  String get channelSetupPasteConfirm => 'ĐƯỢC RỒI';
-
-  @override
-  String get channelSetupLinkInvalid =>
-      'Đó không phải là liên kết từ trang. Sao chép toàn bộ liên kết hiển thị ở đó.';
-
-  @override
-  String get channelSetupLinkOther =>
-      'Liên kết đó dành cho một bản cài đặt BaoCode khác. Sử dụng trang BaoCode này đã mở.';
-
-  @override
-  String get channelSetupTrouble => 'Gặp rắc rối?';
-
-  @override
-  String get channelSetupOnceTitle => 'Chỉ một lần';
-
-  @override
-  String get channelSetupOnce =>
-      'Sau khi hoàn tất, thông tin này sẽ không hiển thị lại, kể cả sau khi cập nhật.';
-
-  @override
-  String get channelSetupPrivateTitle => 'Không có gì cá nhân';
-
-  @override
-  String get channelSetupPrivate =>
-      'Trang này chỉ cho BaoCode biết bạn biết đến nó từ đâu, chẳng hạn như video hoặc trang web.';
-
-  @override
-  String get channelSetupFindingTitle => 'Đang chuẩn bị kênh của bạn…';
-
-  @override
-  String get channelSetupFinding => 'Chỉ một lát thôi.';
-
-  @override
-  String get channelSetupSiteOfflineTitle => 'Không thể truy cập baocode.dev';
-
-  @override
-  String get channelSetupSiteOffline =>
-      'BaoCode cần online mới đọc được kênh của bạn. Kiểm tra kết nối của bạn và thử lại.';
-
-  @override
-  String get channelSetupUnavailableTitle => 'Kênh này không có sẵn';
-
-  @override
-  String get channelSetupUnavailable =>
-      'Kênh của trình cài đặt này chưa được thiết lập tài khoản. Nếu bạn đã tải xuống qua kênh khác, hãy xác nhận bạn đến từ đâu trong trình duyệt của mình; nếu không hãy liên hệ với người đã cung cấp cho bạn trình cài đặt hoặc tải xuống phiên bản tiêu chuẩn từ baocode.dev.';
-
-  @override
-  String get channelSetupConfirmAgain => 'Xác nhận trong trình duyệt';
-
-  @override
-  String channelWelcomeTitle(String channel) {
-    return 'Chào mừng đến với $channel';
-  }
-
-  @override
-  String channelWelcomeText(String channel) {
-    return 'Đăng nhập vào tài khoản $channel của bạn để bắt đầu.';
-  }
-
-  @override
-  String get channelWelcomeSignIn => 'Đăng nhập';
-
-  @override
-  String get channelWelcomeSigningIn => 'Đăng nhập vào cửa sổ đã mở…';
-
-  @override
-  String get channelWelcomePreparing => 'Đang chuẩn bị…';
-
-  @override
-  String channelWelcomeFailed(String error) {
-    return 'Không thể hoàn tất đăng nhập: $error';
-  }
-
-  @override
-  String get channelAccountTitle => 'Tài khoản';
-
-  @override
-  String get channelAccountBalance => 'Sự cân bằng';
-
-  @override
-  String get channelAccountRefresh => 'Làm cho khỏe lại';
-
-  @override
-  String get channelAccountSignOut => 'Đăng xuất';
-
-  @override
-  String get channelAccountSignOutTitle => 'Đăng xuất?';
-
-  @override
-  String channelAccountSignOutDetail(String channel) {
-    return 'Bạn sẽ cần đăng nhập lại vào $channel để tiếp tục sử dụng BaoCode.';
-  }
-
-  @override
-  String get channelAccountOpenSite => 'Mở trang web';
-
-  @override
-  String get channelAccountDefaultModel =>
-      'Mô hình mặc định cho các cuộc trò chuyện mới';
-
-  @override
-  String get channelAccountNoModels =>
-      'Chìa khóa đang sử dụng không đạt được bất kỳ mô hình nào.';
-
-  @override
-  String get channelAccountKeys => 'Khóa API của tôi';
-
-  @override
-  String get channelAccountCreateKey => 'Tạo khóa';
-
-  @override
-  String get channelAccountKeyName => 'Tên';
-
-  @override
-  String get channelAccountKeyGroup => 'Nhóm';
-
-  @override
-  String get channelAccountUseKey => 'Sử dụng khóa này';
-
-  @override
-  String get channelAccountInUse => 'Đang sử dụng';
-
-  @override
-  String get channelAccountNoKeys => 'Chưa có khóa API nào.';
-
-  @override
-  String get channelAccountSignedOut => 'Bạn chưa đăng nhập.';
-
-  @override
-  String get channelAccountUnavailable =>
-      'Kênh này không có sẵn. Liên hệ với người đã cung cấp cho bạn trình cài đặt.';
-
-  @override
-  String channelAccountFailed(String error) {
-    return 'Đã xảy ra lỗi: $error';
-  }
-
-  @override
-  String channelAccountBlocked(String site, String request) {
-    return '$site từ chối kết nối của máy tính này ($request); tường lửa của nó có thể đang chặn IP của mạng hoặc proxy của bạn. Hãy thử mạng khác hoặc truy cập $site mà không cần proxy.';
-  }
-
-  @override
   String get settingsSectionAbout => 'Giới thiệu';
 
   @override
   String get aboutTagline =>
-      'Giao diện người dùng máy tính để bàn tuyệt vời, dễ sử dụng dành cho Claude Code, được tích hợp sẵn IDE nhanh một phần nghìn giây.';
+      'Trợ lý lập trình và IDE mã nguồn mở cho máy tính.';
 
   @override
   String aboutVersion(String version, int build) {
     return 'Phiên bản $version ($build)';
   }
-
-  @override
-  String aboutRepository(String repository) {
-    return '$repository · mã nguồn mở và miễn phí, theo GPL-3.0';
-  }
-
-  @override
-  String get aboutWebsite => 'Trang web';
 
   @override
   String get aboutChangelog => 'Nhật ký thay đổi';
@@ -12082,7 +11796,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get stashImplementEmpty =>
-      'Viết cái gì đó trước rồi triển khai trong BaoCode';
+      'Viết cái gì đó trước rồi triển khai trong Open-BaoCode';
 
   @override
   String stashIssueDuplicateBanner(String issue, String stash) {
@@ -13995,6 +13709,17 @@ class AppLocalizationsVi extends AppLocalizations {
   String get ustatFieldModel => 'Người mẫu';
 
   @override
+  String get ustatFastRequested => 'Đã yêu cầu Fast';
+
+  @override
+  String ustatTierReturned(String tier) {
+    return 'Mức thực tế $tier';
+  }
+
+  @override
+  String get ustatTierUnknown => 'Máy chủ không báo mức dịch vụ';
+
+  @override
   String get ustatFieldEffort => 'Cố gắng';
 
   @override
@@ -14068,7 +13793,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get ustatConversationEmptyDetail =>
-      'Chỉ các cuộc hội thoại trên thượng nguồn tùy chỉnh mới được tính: Dịch vụ chính thức của Claude không thông qua proxy của BaoCode.';
+      'Chỉ các cuộc hội thoại trên thượng nguồn tùy chỉnh mới được tính: Dịch vụ chính thức của Claude không thông qua proxy của Open-BaoCode.';
 
   @override
   String get ustatRecordOff => 'Việc sử dụng không được ghi lại';
@@ -14088,7 +13813,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get ustatRecordDescription =>
-      'Các cuộc gọi riêng của Claude Code được đọc từ những gì nó in ra; các phiên trên luồng ngược tùy chỉnh sẽ đi qua proxy cục bộ của BaoCode, nơi lưu giữ từng cuộc gọi. Áp dụng cho agent bắt đầu từ bây giờ.';
+      'Các cuộc gọi riêng của Claude Code được đọc từ những gì nó in ra; các phiên trên luồng ngược tùy chỉnh sẽ đi qua proxy cục bộ của Open-BaoCode, nơi lưu giữ từng cuộc gọi. Áp dụng cho agent bắt đầu từ bây giờ.';
 
   @override
   String get ustatRecordOffDescription =>
@@ -14160,6 +13885,147 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get ustatClearDetail =>
       'Các cuộc gọi sẽ bị xóa khỏi máy tính này. Điều này không thể hoàn tác được.';
+
+  @override
+  String get ruleTitle => 'Tệp quy tắc chung';
+
+  @override
+  String get ruleByFamily => 'Theo dòng mô hình';
+
+  @override
+  String get ruleByProvider => 'Theo nhà cung cấp hoặc mô hình';
+
+  @override
+  String get ruleConfigured => 'Đã cấu hình';
+
+  @override
+  String get ruleFamilyHelp =>
+      'Ưu tiên tệp của mô hình, sau đó đến nhà cung cấp và dòng mô hình. Nội dung tệp được gửi đến các mô hình tương ứng.';
+
+  @override
+  String get ruleProviderHelp =>
+      'Ưu tiên tệp của mô hình. Xóa đường dẫn để kế thừa lại. Ứng dụng đọc tệp gốc khi bắt đầu cuộc trò chuyện hoặc gửi tin nhắn sau khi đổi mô hình. Quy tắc dự án vẫn có hiệu lực.';
+
+  @override
+  String get ruleProviderDefault => 'Mặc định cho nhà cung cấp này';
+
+  @override
+  String get ruleModel => 'Tệp riêng của mô hình';
+
+  @override
+  String get ruleInherited => 'Kế thừa';
+
+  @override
+  String get ruleUnconfigured =>
+      'Chưa đặt tệp riêng. Vẫn áp dụng quy tắc hiện có.';
+
+  @override
+  String get ruleBrowse => 'Chọn tệp…';
+
+  @override
+  String get ruleSuggested => 'Dùng đường dẫn đề xuất';
+
+  @override
+  String get ruleClear => 'Xóa đường dẫn';
+
+  @override
+  String get rulePathHint => 'Đường dẫn tuyệt đối hoặc ~/…';
+
+  @override
+  String get ruleReady => 'Sẵn sàng đọc trực tiếp từ tệp gốc.';
+
+  @override
+  String get ruleEmpty => 'Tệp trống. Hãy thêm chỉ dẫn để kích hoạt.';
+
+  @override
+  String get ruleMissing =>
+      'Không tìm thấy tệp. Kiểm tra đường dẫn. Ứng dụng sẽ không nạp tệp của dòng mô hình khác.';
+
+  @override
+  String get ruleLarge => 'Đã bỏ qua tệp lớn hơn 1 MB.';
+
+  @override
+  String get ruleUnreadable =>
+      'Không đọc được tệp. Hãy kiểm tra quyền và mã hóa UTF-8.';
+
+  @override
+  String get ruleAuto => 'Tự tìm tệp quy tắc';
+
+  @override
+  String get ruleAutoHelp =>
+      'Nội dung quy tắc đang dùng sẽ được gửi tới kênh đã chọn.';
+
+  @override
+  String get promptView => 'Lời nhắc và quy tắc hiện tại';
+
+  @override
+  String get promptReload => 'Làm mới';
+
+  @override
+  String get promptStale =>
+      'Phiên đã thay đổi hoặc không khả dụng. Làm mới để thử lại.';
+
+  @override
+  String get promptRemote => 'Không thể xem lời nhắc cho phiên từ xa.';
+
+  @override
+  String get promptRuleText => 'Nguồn quy tắc chung';
+
+  @override
+  String get promptAppend => 'Lời nhắc từ Open-BaoCode';
+
+  @override
+  String get promptSystem => 'Lời nhắc hệ thống';
+
+  @override
+  String get promptContext => 'Môi trường và kỹ năng';
+
+  @override
+  String get promptReminders => 'Quy tắc dự án, bộ nhớ và lời nhắc';
+
+  @override
+  String get promptFiles => 'Các tệp quy tắc do bộ máy báo cáo';
+
+  @override
+  String get promptPreview =>
+      'Chưa có bộ máy đang chạy. Xem trước quy tắc cho lượt tiếp theo.';
+
+  @override
+  String get promptExternal =>
+      'Chỉ hiển thị phần do Open-BaoCode cung cấp. Các chỉ dẫn bổ sung của CLI và máy chủ không hiển thị.';
+
+  @override
+  String get promptLast =>
+      'Lượt chính gần nhất do bộ máy tích hợp tạo, không gồm lịch sử trò chuyện và đối số công cụ.';
+
+  @override
+  String get promptPrepared =>
+      'Bộ máy tích hợp đã sẵn sàng. Đây là bản xem trước, chưa gửi.';
+
+  @override
+  String get promptActual => 'Mô hình gần nhất';
+
+  @override
+  String get promptNext => 'Lượt tiếp theo';
+
+  @override
+  String get promptNative => 'Tệp này được trình nạp quy tắc của Claude xử lý.';
+
+  @override
+  String get promptNoSnapshot =>
+      'Không có lời nhắc bổ sung nào được ghi lại cho phiên bên ngoài này.';
+
+  @override
+  String get promptEstimate =>
+      'Ước tính bốn ký tự mỗi token. Các phần có thể trùng nhau. Chỉ dùng để xem trên máy, không dùng để tính phí.';
+
+  @override
+  String get useFiveHourCredits =>
+      'Dùng tín dụng bổ sung khi hết hạn mức 5 giờ';
+
+  @override
+  String get useFiveHourCreditsDescription =>
+      'Áp dụng cho mọi tài khoản tại đây. Yêu cầu có thể dùng tín dụng bổ sung khi hết hạn mức 5 giờ. Thẻ đặt lại tự động được cấu hình riêng.';
 
   @override
   String get autoResetCreditsToggle => 'Tín dụng đặt lại tự động sử dụng';
@@ -14571,7 +14437,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get ustatPricesAgentHint =>
-      'BaoCode có thể giữ những thứ này cho bạn: yêu cầu nó trong phần trò chuyện để tra cứu giá hiện tại của các mẫu này và cập nhật chúng. Nó kiểm tra trang định giá của chính thượng nguồn và ghi chúng vào đây.';
+      'Open-BaoCode có thể giữ những thứ này cho bạn: yêu cầu nó trong phần trò chuyện để tra cứu giá hiện tại của các mẫu này và cập nhật chúng. Nó kiểm tra trang định giá của chính thượng nguồn và ghi chúng vào đây.';
 
   @override
   String get ustatPriceCurrency => 'Tiền tệ';
@@ -14748,6 +14614,13 @@ class AppLocalizationsVi extends AppLocalizations {
       'Bấm lần nữa để bỏ chọn: quay lại bối cảnh như hiện tại';
 
   @override
+  String get desktopOpenTitle => 'Mở trên màn hình Windows';
+
+  @override
+  String get desktopOpenReason =>
+      'Trình duyệt hoặc ứng dụng có thể tiếp tục chạy sau khi tác vụ kết thúc. Chỉ mở ứng dụng mà bạn tin tưởng.';
+
+  @override
   String get localRunTitle => 'Chạy trên máy tính này';
 
   @override
@@ -14905,7 +14778,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get generalSettingsRewindFilesDescription =>
-      'Chọn cách xử lý các tệp đã bị agent thay đổi sau tin nhắn cũ khi bạn sửa và gửi lại tin nhắn đó. Thay đổi do lệnh Bash không được theo dõi. Chỉ hỗ trợ Claude Code và agent BaoCode.';
+      'Chọn cách xử lý các tệp đã bị agent thay đổi sau tin nhắn cũ khi bạn sửa và gửi lại tin nhắn đó. Thay đổi do lệnh Bash không được theo dõi. Chỉ hỗ trợ Claude Code và agent Open-BaoCode.';
 
   @override
   String get generalSettingsRewindAsk => 'Hỏi mỗi lần';
@@ -14966,11 +14839,11 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settingsTransferImported =>
-      'Đã nhập khẩu. Một số cài đặt có hiệu lực sau khi BaoCode khởi động lại.';
+      'Đã nhập khẩu. Một số cài đặt có hiệu lực sau khi Open-BaoCode khởi động lại.';
 
   @override
   String get settingsTransferNotAFile =>
-      'Đây không phải là file cài đặt BaoCode được xuất.';
+      'Đây không phải là file cài đặt Open-BaoCode được xuất.';
 
   @override
   String settingsTransferFailed(String error) {
@@ -14987,9 +14860,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get generalSettingsCommandLine => 'Dòng lệnh';
-
-  @override
-  String get baoBashRecommended => 'BaoCode Bash (được khuyến nghị)';
 
   @override
   String get baoBashDescription =>
@@ -15031,22 +14901,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String baoBashFailed(String error) {
     return 'Không thể cài đặt nó: $error';
   }
-
-  @override
-  String get baoBashNoticeTitle => 'Trên Windows nên sử dụng BaoCode Bash';
-
-  @override
-  String get baoBashNoticeBody =>
-      'Các agent chạy lệnh đáng tin cậy hơn với nó. Nó mang đến bash với rg, grep, sed, awk, find, jq, tar và khoảng 80 lệnh phổ biến khác, không cần Git cho Windows; nó có các đường dẫn C:\\ và /c/ giống nhau, do đó các lệnh không còn bị lỗi do sự khác biệt giữa cmd và PowerShell.';
-
-  @override
-  String get baoBashNoticeLater => 'Không phải bây giờ';
-
-  @override
-  String get baoBashSource => 'Nguồn mở:';
-
-  @override
-  String get baoBashHintInstall => 'Cài đặt và sử dụng';
 
   @override
   String get commandLineShell => 'Vỏ bọc';
@@ -15440,16 +15294,16 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String claudeSettingsGuardSourceNote(String source) {
-    return 'Có thể do $source ghi. Hãy quản lý nguồn kết nối trong Cài đặt → Mô hình của BaoCode thay vì sửa tệp cấu hình Claude Code.';
+    return 'Có thể do $source ghi. Hãy quản lý nguồn kết nối trong Cài đặt → Kênh của Open-BaoCode thay vì sửa tệp cấu hình Claude Code.';
   }
 
   @override
   String get claudeSettingsGuardGuidance =>
-      'Tránh sửa trực tiếp tệp cấu hình Claude Code. Hãy thêm và chuyển nguồn kết nối tùy chỉnh trong Cài đặt → Mô hình của BaoCode.';
+      'Tránh sửa trực tiếp tệp cấu hình Claude Code. Hãy thêm và chuyển nguồn kết nối tùy chỉnh trong Cài đặt → Kênh của Open-BaoCode.';
 
   @override
   String get claudeSettingsGuardBackupNote =>
-      'Khi khôi phục mặc định, BaoCode sao lưu tệp hiện tại thành settings.json.bak rồi chỉ xóa các mục thay thế và ghi đè nêu trên. Tiện ích, quyền, hook và các cài đặt khác được giữ nguyên.';
+      'Khi khôi phục mặc định, Open-BaoCode sao lưu tệp hiện tại thành settings.json.bak rồi chỉ xóa các mục thay thế và ghi đè nêu trên. Tiện ích, quyền, hook và các cài đặt khác được giữ nguyên.';
 
   @override
   String get claudeSettingsGuardKindGateway =>
@@ -15523,4 +15377,377 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get remoteDialogShortcutHint => '↑↓ Chuyển · ↵ Kết nối';
+
+  @override
+  String get queueNeedsRetry => 'Bị gián đoạn · Thử lại thủ công';
+
+  @override
+  String get queueRetryWarning => 'Thử lại (có thể lặp lại thao tác)';
+
+  @override
+  String get engineMatch => 'Tự chọn bộ máy';
+
+  @override
+  String get engineCli => 'Đường dẫn Codex';
+
+  @override
+  String get engineCliMissing =>
+      'Không tìm thấy Codex CLI. Cài đặt hoặc chọn tệp thực thi.';
+
+  @override
+  String get engineAuto => 'Tự động';
+
+  @override
+  String get engineSession => 'Lõi';
+
+  @override
+  String get engineProfile => 'Quy tắc chung';
+
+  @override
+  String get engineNoRules => 'Chỉ quy tắc dự án';
+
+  @override
+  String get engineNext =>
+      'Khi đổi bộ máy, lịch sử gần đây sẽ được chuyển cho bộ máy mới.';
+
+  @override
+  String get aboutLicense => 'Giấy phép và thông báo';
+
+  @override
+  String get aboutComponents => 'Giấy phép thành phần';
+
+  @override
+  String get bundledBash => 'Open-BaoCode Bash';
+
+  @override
+  String get channelTitle => 'Kênh và chuyển dự phòng';
+
+  @override
+  String get channelSharedHelp =>
+      'Chế độ chung có thể gửi lịch sử tới mọi kênh tương thích trong nhóm.';
+
+  @override
+  String get channelAutomatic => 'Tự động nhóm mã mô hình';
+
+  @override
+  String get channelAutomaticHelp =>
+      'Lịch sử có thể được gửi sang kênh cùng nhóm. Kiểm tra nhóm trước khi dùng.';
+
+  @override
+  String get channelGroupEmpty => 'Chưa có mô hình nào dùng chung nhóm kênh';
+
+  @override
+  String get channelMapHelp => 'Đặt cùng tên cho các kênh của cùng mô hình.';
+
+  @override
+  String get channelTrustHelp =>
+      'Cho phép mọi điểm cuối của kênh nhận nội dung riêng tư.';
+
+  @override
+  String get channelTrustChanged =>
+      'Địa chỉ đã thay đổi. Kiểm tra trước khi tin cậy lại.';
+
+  @override
+  String get channelTrusted => 'Kênh tin cậy';
+
+  @override
+  String get channelPreset => 'Máy chủ đã cài chỉ dẫn';
+
+  @override
+  String get channelPresetHelp =>
+      'Bỏ qua mẫu cục bộ. Giữ quy tắc dự án và lõi.';
+
+  @override
+  String get channelRaw => 'Chuyển tiếp nguyên bản';
+
+  @override
+  String get channelOrder => 'Thứ tự thử';
+
+  @override
+  String get channelOrderHelp =>
+      'Số nhỏ trước rồi tới chi phí thấp. Chi phí trống xếp cuối.';
+
+  @override
+  String get channelPriority => 'Ưu tiên kênh';
+
+  @override
+  String get channelCost => 'Chi phí tương đối';
+
+  @override
+  String get channelNumberHelp =>
+      'Ưu tiên phải là số nguyên từ 0 đến 9999. Chi phí không âm.';
+
+  @override
+  String get channelModelPriority => 'Ưu tiên mô hình';
+
+  @override
+  String get channelModelCost => 'Chi phí mô hình';
+
+  @override
+  String get channelSeparate => 'Tách riêng mô hình này';
+
+  @override
+  String get channelAlias => 'Tên chung';
+
+  @override
+  String get channelAliasHelp => 'Tối đa 100 ký tự trên một dòng.';
+
+  @override
+  String get channelModelPreset => 'Chỉ dẫn của mô hình';
+
+  @override
+  String get channelAuto => 'Tự động chuyển kênh';
+
+  @override
+  String get channelActual => 'Kênh phản hồi gần nhất';
+
+  @override
+  String get channelLock => 'Kênh';
+
+  @override
+  String get channelPrivate => 'Hạn chế cuộc trò chuyện';
+
+  @override
+  String get channelProject => 'Hạn chế toàn dự án';
+
+  @override
+  String get channelPrivateHelp =>
+      'Chỉ dùng kênh tin cậy. Dừng khi không có kênh.';
+
+  @override
+  String get channelBlocked => 'Không có kênh tin cậy';
+
+  @override
+  String get channelPinBlocked => 'Kênh đã ghim không khả dụng';
+
+  @override
+  String get channelExtension => 'Chỉ dẫn bổ sung cục bộ';
+
+  @override
+  String get channelSkipped => 'Kênh có chỉ dẫn sẵn. Đã bỏ qua mẫu cục bộ.';
+
+  @override
+  String get channelRestricted => 'Hạn chế';
+
+  @override
+  String get channelAutomaticShort => 'Dùng chung';
+
+  @override
+  String get channelCodexHelp => 'Codex yêu cầu Responses.';
+
+  @override
+  String get channelBusy =>
+      'Chờ lượt này và hàng đợi hoàn tất trước khi chuyển.';
+
+  @override
+  String get channelRoute => 'Kênh';
+
+  @override
+  String get channelUnrestrict => 'Cho phép dùng chung kênh?';
+
+  @override
+  String get channelUnrestrictHelp =>
+      'Yêu cầu sau có thể gửi lịch sử và mã riêng tư tới các kênh khác, kể cả kênh công cộng đã cấu hình.';
+
+  @override
+  String get channelUnavailable => 'Không có kênh tương thích';
+
+  @override
+  String get channelMixedHelp => 'Chỉ hiện kênh tương thích với lõi.';
+
+  @override
+  String get settingsChannels => 'Kênh';
+
+  @override
+  String get channelKeywords =>
+      'nhà cung cấp tài khoản hạn mức chi phí tin cậy';
+
+  @override
+  String get modelKeywords => 'mô hình mặc định quy tắc lõi';
+
+  @override
+  String get modelColumn => 'Mô hình';
+
+  @override
+  String get engineColumn => 'Lõi';
+
+  @override
+  String get rulesColumn => 'Quy tắc chung';
+
+  @override
+  String get ruleFollow => 'Theo lõi';
+
+  @override
+  String get engineClaudePath => 'Đường dẫn Claude Code';
+
+  @override
+  String get engineFallback => 'Lõi mặc định cho mô hình tương thích';
+
+  @override
+  String get ruleModelDefault => 'Theo mô hình';
+
+  @override
+  String get agyRetired => 'Antigravity đã tắt';
+
+  @override
+  String get agyRetiredHelp =>
+      'Đã tắt kết nối trực tiếp. Cấu hình cũ được giữ lại. Hãy đăng nhập bằng CLI chính thức rồi chọn mô hình ACP.';
+
+  @override
+  String get agyOpenAcp => 'Mở Antigravity ACP';
+
+  @override
+  String get turnDiff => 'Thay đổi trong lượt';
+
+  @override
+  String get turnDiffObserved => 'Thay đổi đã quan sát';
+
+  @override
+  String get turnDiffGap => 'Có thay đổi chưa theo dõi giữa các lần sửa';
+
+  @override
+  String get turnDiffConflict => 'Thay đổi chồng chéo, chưa rõ nguồn';
+
+  @override
+  String get turnDiffMissing => 'Thiếu bản chụp';
+
+  @override
+  String get turnDiffEmpty => 'Không còn thay đổi';
+
+  @override
+  String get turnDiffPartial => 'Có thể thiếu một số thay đổi';
+
+  @override
+  String get turnDiffShell => 'Lệnh có thể đã sửa tệp khác';
+
+  @override
+  String get turnDiffStale => 'Đã thay đổi sau lượt này';
+
+  @override
+  String get turnDiffExcluded => 'Đã loại trừ một số tệp';
+
+  @override
+  String get turnDiffCreated => 'Đã tạo';
+
+  @override
+  String get turnDiffDeleted => 'Đã xóa';
+
+  @override
+  String get turnDiffRecreated => 'Đã tạo lại';
+
+  @override
+  String get turnDiffRenamed => 'Đã đổi tên';
+
+  @override
+  String get ompMissing => 'Kiểm tra Oh My Pi trong Cài đặt → Bộ máy.';
+
+  @override
+  String get ompMissingCli =>
+      'Kiểm tra bản cài đặt Oh My Pi hoặc chọn tệp thực thi bên ngoài.';
+
+  @override
+  String get ompBundled => 'Tích hợp';
+
+  @override
+  String get ompRestore => 'Dùng bản tích hợp';
+
+  @override
+  String get ompPortable => 'Dùng chế độ tương thích';
+
+  @override
+  String get ompPortableReason =>
+      'Đang dùng RPC. Các tính năng nâng cao cần Bun và gói npm Oh My Pi 19.6.1.';
+
+  @override
+  String get ompTasks => 'Tác vụ con';
+
+  @override
+  String get ompReview => 'Đánh giá';
+
+  @override
+  String get ompAdvisor => 'Cố vấn';
+
+  @override
+  String get ompHelper => 'Tiêu đề tác vụ';
+
+  @override
+  String get ompCharge => 'Yêu cầu bổ sung tính phí theo kênh API đã chọn.';
+
+  @override
+  String get ompInherit => 'Mô hình hội thoại';
+
+  @override
+  String get ompDisabled => 'Tắt';
+
+  @override
+  String get ompNoRoute => 'Không khả dụng';
+
+  @override
+  String get ompTerminal => 'Thiết bị đầu cuối tương tác';
+
+  @override
+  String get ompTerminalCaution =>
+      'Đầu ra sẽ được gửi đến mô hình. Không nhập thông tin bí mật.';
+
+  @override
+  String get ompLsp => 'Máy chủ ngôn ngữ';
+
+  @override
+  String get ompExternal =>
+      'Chế độ hạn chế tắt lệnh shell, máy chủ ngôn ngữ, phần mở rộng và MCP.';
+
+  @override
+  String get ompExtensions => 'Phần mở rộng công cụ';
+
+  @override
+  String get ompMcp => 'Cấu hình MCP';
+
+  @override
+  String get ompAttach => 'Chọn tệp';
+
+  @override
+  String get ompTrust => 'Tin cậy và bật';
+
+  @override
+  String get ompTrustHint =>
+      'Cho phép tệp này chạy mã cục bộ và truy cập mạng?';
+
+  @override
+  String get ompProgramDetail =>
+      'Chỉ chọn công cụ đáng tin cậy. Khi tệp này thay đổi, bạn cần xác nhận lại. Các tệp phụ thuộc không được kiểm tra.';
+
+  @override
+  String get ompFileInvalid =>
+      'Không dùng được tệp đã chọn. Hãy kiểm tra loại tệp và quyền truy cập.';
+
+  @override
+  String get ompNeedsApproval => 'Tệp đã đổi hoặc bị thiếu. Hãy chọn lại.';
+
+  @override
+  String get ompBilling =>
+      'Kênh API đã chọn tính phí. Không dùng tài khoản thuê bao.';
+
+  @override
+  String get ompApiOption => 'Oh My Pi · API';
+
+  @override
+  String get reviewApprove =>
+      'Gửi các thay đổi này đến Claude Code để đánh giá chỉ đọc?';
+
+  @override
+  String get reviewBilling =>
+      'Các kênh đã chọn có thể tính phí khi nhận yêu cầu, quy tắc và phiên bản tệp.';
+
+  @override
+  String get reviewFiles => 'Tệp để đánh giá';
+
+  @override
+  String get reviewTree =>
+      'Tất cả thay đổi chưa commit, kể cả các chỉnh sửa trước';
+
+  @override
+  String get reviewMultiple => 'Các lượt đã chọn';
+
+  @override
+  String get reviewLatest => 'Lượt chỉnh sửa gần nhất';
 }

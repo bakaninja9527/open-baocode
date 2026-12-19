@@ -464,6 +464,26 @@ void main() {
       },
     );
 
+    test('a truncated summary leaves the active history intact', () async {
+      h = await Harness.start();
+      h.model.script.addAll([
+        Reply.text('original answer'),
+        Reply([
+          {'type': 'text', 'text': '<summary>partial'},
+        ], stopReason: 'max_tokens'),
+        Reply.text('continued'),
+      ]);
+      await h.turn('original question');
+      await h.turn('/compact');
+      expect(h.lastResult['is_error'], isTrue);
+      expect(h.of('system', 'compact_boundary'), isEmpty);
+      await h.turn('continue');
+      final sent = sentIn(h.model.requests.last);
+      expect(sent, contains('original question'));
+      expect(sent, contains('original answer'));
+      expect(sent, isNot(contains('<summary>partial')));
+    });
+
     test('nothing to compact; the summary failing', () async {
       h = await Harness.start();
       await h.turn('/compact');

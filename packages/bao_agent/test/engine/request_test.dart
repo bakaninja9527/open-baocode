@@ -193,7 +193,7 @@ void main() {
       expect(
         defaultCoreSystemPrompt(),
         allOf(
-          contains('You are the coding agent built into BaoCode.'),
+          contains('You are the coding agent built into Open-BaoCode.'),
           contains('# How you write'),
         ),
       );
@@ -215,7 +215,7 @@ void main() {
       expect(system, contains('<total_tokens>'));
       expect(
         system,
-        isNot(contains('You are the coding agent built into BaoCode.')),
+        isNot(contains('You are the coding agent built into Open-BaoCode.')),
       );
       expect(system, isNot(contains('# Honesty over agreement')));
       expect(messages, contains('Always run the unit tests.'));

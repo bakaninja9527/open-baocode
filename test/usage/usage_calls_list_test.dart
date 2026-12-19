@@ -43,6 +43,30 @@ Widget _app(
 );
 
 void main() {
+  for (final tier in ['default', null]) {
+    testWidgets('Fast shows the request and actual tier ($tier)', (
+      tester,
+    ) async {
+      final now = DateTime(2026, 11, 1, 16);
+      final ledger = UsageLedger(MemoryUsageStorage(), clock: () => now);
+      addTearDown(ledger.dispose);
+      final call = UsageCall(
+        at: now,
+        duration: const Duration(seconds: 1),
+        status: 200,
+        provider: 'relay',
+        model: 'gpt-6.3-astra',
+        fast: true,
+        serviceTier: tier,
+      );
+      await tester.pumpWidget(_app([call], ledger));
+      await tester.tap(find.byType(UsageClassTag));
+      await tester.pump();
+      final actual = tier == null ? '服务端未返回档位' : '实际档位 default';
+      expect(find.textContaining('已请求 Fast · $actual'), findsOneWidget);
+    });
+  }
+
   testWidgets('a call opened stays open as the calls are read again', (
     tester,
   ) async {

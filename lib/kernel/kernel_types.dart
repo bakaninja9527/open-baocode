@@ -772,6 +772,29 @@ class TextPreview extends ApprovalPreview {
   final String text;
 }
 
+/// A live, per-request selection. Non-desktop approval views get the
+/// same scope as text. Only removal from the frozen allowlist is possible.
+class ReviewSelection extends TextPreview {
+  ReviewSelection(this.scope, this.request, Iterable<String> files)
+    : paths = List.unmodifiable(files.toSet()),
+      _selected = files.toSet(),
+      super('');
+  final String scope;
+  final String request;
+  final List<String> paths;
+  final Set<String> _selected;
+  Set<String> get selected => Set.unmodifiable(_selected);
+  bool includes(String path) => _selected.contains(path);
+  bool canToggle(String path) => !includes(path) || _selected.length > 1;
+  void toggle(String path) {
+    if (!paths.contains(path) || !canToggle(path)) return;
+    if (!_selected.remove(path)) _selected.add(path);
+  }
+
+  @override
+  String get text => [scope, request, ...paths.where(includes)].join('\n');
+}
+
 /// The agent asks leave to use a tool.
 class ApprovalRequest extends InteractionRequest {
   const ApprovalRequest({

@@ -6,7 +6,6 @@ import 'package:baocode/kernel/acp/acp_connection.dart';
 import 'package:baocode/kernel/agent_kernel.dart' show KernelChoiceKind;
 import 'package:baocode/kernel/antigravity/agy_runtime.dart';
 import 'package:baocode/link/link_quota.dart';
-import 'package:baocode/models/antigravity/antigravity_api.dart';
 import 'package:baocode/models/codex/codex_service.dart';
 import 'package:baocode/models/codex/codex_usage.dart';
 import 'package:baocode/models/model_provider.dart';
@@ -25,14 +24,14 @@ class _Session extends ChatSession {
 
 /// Antigravity's accounts: out of quota on a model alone.
 class _Accounts extends CodexService {
+  var refreshes = 0;
   final usages = <String, CodexUsage>{};
   final limitedOn = <String, DateTime>{};
 
   @override
-  Future<void> refreshUsage(
-    ModelProvider provider, {
-    bool force = true,
-  }) async {}
+  Future<void> refreshUsage(ModelProvider provider, {bool force = true}) async {
+    refreshes++;
+  }
 
   @override
   ProviderAccount? accountFor(ModelProvider provider, {String? session}) =>
@@ -77,100 +76,31 @@ class _Accounts extends CodexService {
 }
 
 void main() {
-  test("Antigravity's, as the phone reads it: the model's pool", () {
-    const a = ProviderAccount(id: 'a@x', email: 'a@x');
-    const b = ProviderAccount(id: 'b@x', email: 'b@x');
-    final providers = ModelProviders.memory(
-      providers: [
-        const ModelProvider(
-          id: 'ag',
-          name: 'Antigravity',
-          protocol: ProviderProtocol.antigravity,
-          accounts: [a, b],
-        ),
-      ],
-    );
-    final now = DateTime.now();
-    final resets = DateTime.utc(2100, 1, 1);
-    final models = parseAntigravityModels({
-      'models': {
-        'gemini-4-neon-high': {'displayName': 'Gemini 4 Neon (High)'},
-        'claude-opus-5-5-high': {'displayName': 'Claude Opus 5.5 (High)'},
-      },
-    });
-    CodexUsage usage(double gemini) => antigravityUsage(
-      models: models,
-      now: now,
-      plan: 'Google AI Ultra',
-      summary: {
-        'groups': [
-          {
-            'displayName': 'Gemini Models',
-            'buckets': [
-              {
-                'window': '5h',
-                'remainingFraction': gemini,
-                'resetTime': resets.toIso8601String(),
-              },
-              {
-                'window': 'weekly',
-                'remainingFraction': 0.5,
-                'resetTime': resets.toIso8601String(),
-              },
-            ],
-          },
-          {
-            'displayName': 'Claude and GPT models',
-            'buckets': [
-              {'window': '5h', 'remainingFraction': 1},
-            ],
-          },
+  test(
+    'the phone cannot refresh or reuse quota for an archived subscription',
+    () async {
+      const a = ProviderAccount(id: 'a@x', email: 'a@x');
+      const b = ProviderAccount(id: 'b@x', email: 'b@x');
+      final providers = ModelProviders.memory(
+        providers: [
+          const ModelProvider(
+            id: 'ag',
+            name: 'Antigravity',
+            protocol: ProviderProtocol.antigravity,
+            accounts: [a, b],
+          ),
         ],
-      },
-    );
-    final until = DateTime.utc(2100, 1, 1);
-    final accounts = _Accounts()
-      ..usages['a@x'] = usage(0)
-      ..usages['b@x'] = usage(0.75)
-      ..limitedOn['a@x/gemini-4-neon'] = until;
-    final quota = LinkQuota(providers: providers, codex: accounts);
-
-    final gemini = quota.of(_Session(modelRef('ag', 'gemini-4-neon')))!;
-    final ms = resets.millisecondsSinceEpoch;
-    expect(gemini['provider'], 'Antigravity');
-    expect(gemini['accounts'], [
-      {
-        'name': 'a@x',
-        'plan': 'Google AI Ultra',
-        'until': until.millisecondsSinceEpoch,
-        'at': now.millisecondsSinceEpoch,
-        'windows': [
-          {'minutes': 300, 'name': 'Gemini', 'left': 0, 'resets': ms},
-          {'minutes': 10080, 'name': 'Gemini', 'left': 50, 'resets': ms},
-        ],
-      },
-      {
-        'name': 'b@x',
-        'plan': 'Google AI Ultra',
-        'current': true,
-        'at': now.millisecondsSinceEpoch,
-        'windows': [
-          {'minutes': 300, 'name': 'Gemini', 'left': 75, 'resets': ms},
-          {'minutes': 10080, 'name': 'Gemini', 'left': 50, 'resets': ms},
-        ],
-      },
-    ]);
-    // It goes over the link as JSON.
-    expect(jsonDecode(jsonEncode(gemini)), gemini);
-
-    final claude = quota.of(_Session(modelRef('ag', 'claude-opus-5-5')))!;
-    final first = (claude['accounts']! as List).first as Map;
-    expect(first['current'], isTrue);
-    expect(first.containsKey('until'), isFalse);
-    expect(first['windows'], [
-      {'minutes': 300, 'name': 'Claude & GPT', 'left': 100},
-    ]);
-  });
+      );
+      final accounts = _Accounts();
+      final quota = LinkQuota(providers: providers, codex: accounts);
+      final session = _Session(modelRef('ag', 'gemini-4-neon'));
+      expect(quota.of(session), isNull);
+      await quota.refresh(session);
+      expect(accounts.refreshes, 0);
+      accounts.dispose();
+      providers.dispose();
+    },
+  );
 
   test('Antigravity ACP: CLI quota pools, masked account, and refresh', () async {
     final fetchedAt = DateTime.utc(2026, 12, 8, 3, 12);

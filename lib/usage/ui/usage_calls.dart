@@ -772,7 +772,14 @@ class UsageCallDetail extends StatelessWidget {
       ),
       (
         l10n.ustatFieldEffort,
-        [?call.effort, if (call.fast) 'fast'].join(' · '),
+        [
+          ?call.effort,
+          if (call.fast) l10n.ustatFastRequested,
+          if (call.serviceTier case final tier?)
+            l10n.ustatTierReturned(tier)
+          else if (call.fast)
+            l10n.ustatTierUnknown,
+        ].join(' · '),
       ),
       (l10n.ustatFieldClass, UsageFormat.ofClass(context, call.requestClass)),
       (

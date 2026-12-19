@@ -1,32 +1,12 @@
-/// BaoCode's relays, for when two ends cannot reach each other directly:
-/// both keep to them, and a connection goes through one until a direct
-/// path is found, or for good when none is. More than one, in different
-/// places: an end sends through all it knows of the other's until a path
-/// is chosen, so one being down holds nothing up.
-///
-/// A relay only passes along what is sealed between the two ends; it
-/// cannot read it.
-const defaultLinkRelays = ['https://relay-hk1.baocode.dev'];
+/// No bundled relay. A direct link does not contact any relay service.
+const defaultLinkRelays = <String>[];
 
-/// Built-in relays that have been retired (NXDOMAIN). Filtered out of cached
-/// relay lists when at least one active relay remains, so endpoints do not
-/// stall 3 s on every bind/rebind probing dead hosts.
-const retiredLinkRelays = {
-  'https://relay-us1.baocode.dev',
-  'https://relay-jp1.baocode.dev',
-};
+/// Normalize only the addresses provided by the user.
+List<String> linkRelays([List<String> custom = defaultLinkRelays]) =>
+    filterActiveRelays(custom);
 
-/// Drops [retiredLinkRelays] from [urls] when another relay is present.
-List<String> filterActiveRelays(Iterable<String> urls) {
-  final normalized = <String>{
-    for (final url in urls) parseRelayUrl(url) ?? url,
-  };
-  final active = [
-    for (final url in normalized)
-      if (!retiredLinkRelays.contains(url)) url,
-  ];
-  return active.isNotEmpty ? active : normalized.toList();
-}
+List<String> filterActiveRelays(Iterable<String> urls) =>
+    {for (final url in urls) ?parseRelayUrl(url)}.toList();
 
 /// [text] as a relay URL (`https://host[:port]`, a bare host taken as
 /// https), or null when it is not one.
@@ -43,15 +23,9 @@ String? parseRelayUrl(String text) {
   if ((uri.scheme != 'https' && uri.scheme != 'http') || uri.host.isEmpty) {
     return null;
   }
+  if (uri.userInfo.isNotEmpty || uri.hasQuery || uri.hasFragment) return null;
   if (uri.path.isNotEmpty && uri.path != '/') return null;
   final port = uri.hasPort ? ':${uri.port}' : '';
   final host = uri.host.contains(':') ? '[${uri.host}]' : uri.host;
   return '${uri.scheme}://$host$port';
 }
-
-/// The relays to keep to: BaoCode's, and the user's own [custom] ones (a
-/// self-hosted one, say). iroh keeps to the nearest that answers.
-List<String> linkRelays([List<String> custom = const []]) => {
-  ...defaultLinkRelays,
-  for (final url in custom) ?parseRelayUrl(url),
-}.toList();

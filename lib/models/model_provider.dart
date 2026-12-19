@@ -26,9 +26,7 @@ enum ProviderProtocol {
   /// a key: through the local proxy, as Responses.
   codex('codex'),
 
-  /// Google's Antigravity, signed in with Google accounts (OAuth), not a
-  /// key: through the local proxy, as Gemini's Code Assist; on BaoCode's
-  /// own core only.
+  /// Kept solely for reading old settings. Only agy may use a subscription.
   antigravity('antigravity'),
 
   /// Google's Antigravity CLI (`agy`), which BaoCode installs and drives
@@ -51,7 +49,11 @@ enum ProviderProtocol {
   /// Whether an upstream may be switched to it: Antigravity no longer, as
   /// Google's terms forbid it outside its own tools; those that speak it
   /// already keep it. Its CLI ([agy]), Google's own tool, may be.
-  bool get selectable => this != antigravity;
+  bool get retired => this == antigravity;
+  bool get selectable => !retired;
+
+  static const retiredMessage =
+      'Legacy Antigravity is disabled. Add Antigravity ACP in Settings → Channels and sign in with the official CLI. No API fallback was used.';
 
   /// Those a model may be spoken to at instead of its upstream's
   /// ([ProviderModel.protocol]): at the same base URL and key, so not
@@ -254,10 +256,30 @@ class ProviderModel {
   /// The efforts offered in the picker.
   List<String> get effortLevels => efforts ?? defaultEfforts;
 
+  /// Fixed efforts and persistent reasoning use different wire contracts.
+  /// A provider's explicit list takes priority, including relay-only levels.
+  List<String> levelsFor(ProviderProtocol transport) {
+    if (!isAstraModel(id) ||
+        (transport != ProviderProtocol.openaiResponses &&
+            transport != ProviderProtocol.codex)) {
+      return effortLevels;
+    }
+    final levels = efforts ?? const ['low', 'medium', 'high', 'xhigh', 'max'];
+    return [
+      for (final level in levels)
+        if (level != 'persistent') level,
+      if (transport == ProviderProtocol.openaiResponses &&
+          (efforts == null || levels.contains('persistent')))
+        'persistent',
+    ];
+  }
+
   /// The effort picked unless another is: [defaultEffort] if offered,
   /// else the first; null with none offered.
   String? get initialEffort {
-    final levels = effortLevels;
+    // A long-running request must be explicitly chosen, never inferred
+    // from an upstream's list order.
+    final levels = effortLevels.where((level) => level != 'persistent');
     return levels.contains(defaultEffort) ? defaultEffort : levels.firstOrNull;
   }
 
@@ -411,6 +433,7 @@ class ProviderModel {
 
 /// An effort as the picker shows it: `X-High`, `Disable` for `none`.
 String effortLabel(String level) => switch (level) {
+  'persistent' => 'Persistent (24h)',
   'none' => 'Disable',
   'xhigh' => 'X-High',
   '' => level,
@@ -652,6 +675,7 @@ class ModelProvider {
     this.balance = AccountBalance.roundRobin,
     this.autoResetCredits = false,
     this.resetCreditsFiveHours = false,
+    this.useFiveHourCredits = false,
     this.icon,
     this.follows,
   });
@@ -722,6 +746,7 @@ class ModelProvider {
   /// of its own, if it has one, and goes on.
   final bool autoResetCredits;
   final bool resetCreditsFiveHours;
+  final bool useFiveHourCredits;
 
   /// What the picker heads its models with, picked in the icon picker
   /// (the site's icon among its choices); its maker's logo, as its base URL
@@ -757,7 +782,9 @@ class ModelProvider {
             '';
 
   /// Whether it has what it is reached with: a base URL, or an account.
-  bool get connected => protocol.usesAccounts
+  bool get connected => protocol.retired
+      ? false
+      : protocol.usesAccounts
       ? accounts.isNotEmpty
       // Antigravity's CLI: reached on this machine, signed in there.
       : protocol == ProviderProtocol.agy || host.isNotEmpty;
@@ -780,13 +807,21 @@ class ModelProvider {
   List<ProviderModel> get enabledModels =>
       _enabled[this] ??= List.unmodifiable([
         for (final model in sortedModels)
-          if (model.enabled && !model.kind.generatesImages) model,
+          if (model.enabled &&
+              !protocol.retired &&
+              !protocolOf(model).retired &&
+              !model.kind.generatesImages)
+            model,
       ]);
 
   /// The image models turned on: the agents' `generate_image`'s.
   List<ProviderModel> get imageModels => [
     for (final model in sortedModels)
-      if (model.enabled && model.kind.generatesImages) model,
+      if (model.enabled &&
+          !protocol.retired &&
+          !protocolOf(model).retired &&
+          model.kind.generatesImages)
+        model,
   ];
 
   /// [model]'s name in a list of this upstream's: its [ProviderModel.
@@ -934,6 +969,7 @@ class ModelProvider {
     AccountBalance? balance,
     bool? autoResetCredits,
     bool? resetCreditsFiveHours,
+    bool? useFiveHourCredits,
     ProjectIcon? Function()? icon,
   }) => ModelProvider(
     id: id,
@@ -957,6 +993,7 @@ class ModelProvider {
     balance: balance ?? this.balance,
     autoResetCredits: autoResetCredits ?? this.autoResetCredits,
     resetCreditsFiveHours: resetCreditsFiveHours ?? this.resetCreditsFiveHours,
+    useFiveHourCredits: useFiveHourCredits ?? this.useFiveHourCredits,
     icon: icon == null ? this.icon : icon(),
     follows: follows,
   );
@@ -1003,6 +1040,7 @@ class ModelProvider {
     if (balance != AccountBalance.roundRobin) 'balance': balance.id,
     if (autoResetCredits) 'autoResetCredits': true,
     if (resetCreditsFiveHours) 'resetCreditsFiveHours': true,
+    if (useFiveHourCredits) 'useFiveHourCredits': true,
     'icon': ?icon?.toJson(),
     'follows': ?follows,
   };
@@ -1049,6 +1087,7 @@ class ModelProvider {
       balance: AccountBalance.parse(json['balance']),
       autoResetCredits: json['autoResetCredits'] == true,
       resetCreditsFiveHours: json['resetCreditsFiveHours'] == true,
+      useFiveHourCredits: json['useFiveHourCredits'] == true,
       icon: ProjectIcon.fromJson(json['icon']),
       follows: switch (json['follows']) {
         final String app when app.isNotEmpty => app,
@@ -1212,3 +1251,8 @@ int? parseTokens(String text) {
   }.round();
   return tokens > 0 ? tokens : -1;
 }
+
+bool isAstraModel(String id) => RegExp(
+  r'^gpt-6[.]3-astra(?:-[0-9]{4}-[0-9]{2}-[0-9]{2})?$',
+  caseSensitive: false,
+).hasMatch(id);

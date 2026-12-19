@@ -43,8 +43,7 @@ class DiagnosticsBundle {
   final int omittedDumps;
 }
 
-/// The most the server takes of a bundle (stats.baocode.dev's
-/// `/v1/diagnostics`).
+/// Maximum diagnostic archive size.
 const maxDiagnosticsBytes = 10 * 1024 * 1024;
 
 /// The logs of [folder]: its own `*.log` (errors.log and the run before's,

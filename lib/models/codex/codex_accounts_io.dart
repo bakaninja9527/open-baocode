@@ -85,7 +85,11 @@ class CodexAccounts extends CodexService {
   DateTime? limitedUntil(String providerId, String accountId) {
     final key = _key(providerId, accountId);
     final now = _now();
-    final until = [?_limited[key], ?_usage[key]?.limitedUntil]
+    final provider = _providers().provider(providerId);
+    final estimate = _usage[key]?.requestLimit(
+      useFiveHourCredits: provider?.useFiveHourCredits ?? false,
+    );
+    final until = [?_limited[key], ?estimate]
         .where((time) => time.isAfter(now))
         .fold<DateTime?>(
           null,
@@ -579,7 +583,14 @@ class CodexAccounts extends CodexService {
         final usage = CodexUsage.fromJson(_decode(text), _now());
         _usage[key] = usage;
         _errors.remove(key);
-        if (!usage.limitReached) _limited.remove(key);
+        // "Allowed" can refer to paid usage. Clear a live 429 on an
+        // actual window reset, never just because extra credits exist.
+        if (_limited[key]?.isAfter(_now()) == false ||
+            (!usage.limitReached &&
+                usage.primary?.usedPercent == 0 &&
+                (usage.mostUsed ?? 100) < 100)) {
+          _limited.remove(key);
+        }
         switch (usage.resetCredits) {
           case 0:
             _resetCredits[key] = const [];
@@ -772,7 +783,7 @@ class CodexAccounts extends CodexService {
             : 'No account can be used now.',
       );
     }
-    // The version baocode.dev says now: a new model shows without a restart.
+    // Refresh version metadata before listing models.
     await loadCodexVersion();
     try {
       final url = endpoints.models;
@@ -807,6 +818,7 @@ class CodexAccounts extends CodexService {
     required ContentType contentType,
     String? session,
     bool events = false,
+    void Function()? beforeSend,
     Duration timeout = const Duration(minutes: 5),
   }) async {
     final tried = <String>{};
@@ -829,7 +841,15 @@ class CodexAccounts extends CodexService {
             account,
             rejected: rejected,
           );
+          beforeSend?.call();
           final request = await _http.postUrl(url);
+          request.followRedirects = false;
+          try {
+            beforeSend?.call();
+          } catch (_) {
+            request.abort();
+            rethrow;
+          }
           codexHeaders(
             token,
             accountId: account.accountId,

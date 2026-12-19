@@ -8,20 +8,11 @@ String compactPrompt([String? instructions]) {
       : '\n\nThe user asks this of the summary:\n${instructions.trim()}';
   return '''The conversation above is about to be cleared, and the work will go on from a summary of it alone. Write that summary now: all that whoever picks the work up needs, so that nothing has to be asked again or found out twice.
 
-First go through the conversation from start to end in <analysis> tags, as notes for yourself: what the user asked for, word by word where it matters; what was decided and why; the files read and changed; the code that matters; what went wrong and how it was put right; anything the user corrected or asked to be done otherwise.
+Write a concise handoff in <summary> tags, in the user's language. Prefer a few paragraphs and short lists. Merge earlier summaries into the current state. Do not quote full conversations, long tool outputs, or entire files. Keep exact identifiers, paths, commands, and short error excerpts when they are needed to resume.
 
-Then the summary itself, in <summary> tags, under these headings:
+Include the goal, user constraints and corrections, decisions, completed changes with their locations, checks run and results, unresolved issues, and the next concrete step. Distinguish confirmed findings from hypotheses. Preserve pending user requests.$extra
 
-- The task: what the user wants, all of it, with the limits and preferences they set.
-- What is known: the technical facts, tools and ideas the work rests on.
-- Files: each file that was read, changed or made, why it matters, what was changed, and the code worth keeping in full.
-- Problems: what failed, how it was fixed, and what the user said of it.
-- The user's words: each thing the user wrote (not tool results), as nearly as it was written.
-- Still to do: what the user asked for and is not done.
-- Where it stopped: exactly what was being done last, with files and code.
-- Next: the one step that comes next, if it follows from what the user asked last; quote the last messages to show where things stood. Leave it out if there is none.$extra
-
-Write only the <analysis> and the <summary>, and call no tools.''';
+Write only the <summary> and call no tools.''';
 }
 
 /// The message the conversation goes on from after it is compacted.

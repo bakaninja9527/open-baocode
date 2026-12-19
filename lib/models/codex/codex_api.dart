@@ -8,7 +8,7 @@ import 'dart:convert';
 import '../upstream.dart';
 import 'codex_feed_stub.dart' if (dart.library.io) 'codex_feed_io.dart';
 
-/// The Codex CLI's version this speaks as until baocode.dev says another
+/// Default version for the Codex backend
 /// ([codexVersion]).
 const codexClientVersion = '0.177.3';
 
@@ -18,8 +18,10 @@ const codexClientVersion = '0.177.3';
 /// models are listed, so that a new one needs no release.
 String codexVersion = codexClientVersion;
 
-/// Where baocode.dev keeps the version ([codexVersion]): site/codex.json.
-final codexVersionFeed = Uri.parse('https://baocode.dev/codex.json');
+/// Community-managed compatibility metadata for the model list.
+final codexVersionFeed = Uri.parse(
+  'https://raw.githubusercontent.com/bakaninja9527/open-baocode/main/community/codex.json',
+);
 
 /// The version in [text] (codex.json's): null when it has none.
 String? parseCodexVersion(String text) {
@@ -34,12 +36,12 @@ String? parseCodexVersion(String text) {
   return null;
 }
 
-/// How [loadCodexVersion] gets codex.json's text: null where baocode.dev
+/// How [loadCodexVersion] gets codex.json. Null when the repository
 /// does not answer. Tests set their own.
 Future<String?> Function(Uri url) codexFeed = fetchCodexFeed;
 
 /// Sets [codexVersion] as [codexVersionFeed] says; left as it is where
-/// baocode.dev does not answer in [timeout].
+/// the repository does not answer in [timeout].
 Future<void> loadCodexVersion({
   Duration timeout = const Duration(seconds: 5),
 }) async {

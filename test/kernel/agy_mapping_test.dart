@@ -8,6 +8,19 @@ AcpToolCall call(Map<String, Object?> update) =>
     AcpToolCall('${update['toolCallId'] ?? 'c1'}')..merge(update);
 
 void main() {
+  test('all ACP edit blocks survive a final status update', () {
+    final edits = call({
+      'kind': 'edit',
+      'content': [
+        {'type': 'diff', 'path': 'a', 'oldText': 'a1', 'newText': 'a2'},
+        {'type': 'diff', 'path': 'b', 'oldText': 'b1', 'newText': 'b2'},
+      ],
+    });
+    edits.merge({'status': 'completed', 'content': []});
+    expect(edits.diffs.map((e) => e.path), ['a', 'b']);
+    expect(edits.diff?.oldText, 'a1');
+  });
+
   group('tools as Claude Code\'s', () {
     test('an edit: the lines it changed, numbered as in the file', () {
       final edit = call({
@@ -820,9 +833,9 @@ Note: Source URLs are HTTP redirects; check where they resolve if you need the d
     });
     test('normalizes Windows slashed-drive paths from ACP tool calls', () {
       const slashed =
-          '/E:/Data/BaoCode/antigravity/home/antigravity-cli/brain/s1/implementation_plan.md';
+          '/E:/Data/Open-BaoCode/antigravity/home/antigravity-cli/brain/s1/implementation_plan.md';
       const cleaned =
-          'E:/Data/BaoCode/antigravity/home/antigravity-cli/brain/s1/implementation_plan.md';
+          'E:/Data/Open-BaoCode/antigravity/home/antigravity-cli/brain/s1/implementation_plan.md';
 
       expect(normalizeAcpPath(slashed), cleaned);
       expect(normalizeAcpPath(r'/c:\proj\a.dart'), r'c:\proj\a.dart');
@@ -854,9 +867,9 @@ Note: Source URLs are HTTP redirects; check where they resolve if you need the d
 
       final grepCall = call({
         'kind': 'search',
-        'rawInput': {'Query': 'foo', 'SearchPath': '/E:/Data/BaoCode'},
+        'rawInput': {'Query': 'foo', 'SearchPath': '/E:/Data/Open-BaoCode'},
       });
-      expect(claudeToolUse(grepCall).input['path'], 'E:/Data/BaoCode');
+      expect(claudeToolUse(grepCall).input['path'], 'E:/Data/Open-BaoCode');
     });
   });
 

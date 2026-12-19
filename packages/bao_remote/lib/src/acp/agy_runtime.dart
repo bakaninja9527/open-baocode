@@ -80,23 +80,14 @@ class AgyCredentialSyncResult {
 
   static const unchanged = AgyCredentialSyncResult(changed: false);
 
-  /// Whether the isolated `--gemini-dir` credentials were newly seeded or
-  /// changed relative to the running process (so any live `agy acp` process
-  /// should be restarted).
+  /// Whether the runtime sign-in changed and cached connections must stop.
   final bool changed;
-
-  /// Whether this represents an account switch from a previously synced/active
-  /// account (rather than seeding an empty `--gemini-dir` for the first time).
   final bool switched;
 
-  /// The active account's email (`id_token_email`), if available in the token.
+  /// A display identifier reported by the CLI, when available.
   final String? account;
 
-  /// Stable opaque fingerprint of the current credential (e.g. SHA-256 of
-  /// account + refresh token, or keychain modification stamp). When non-null,
-  /// [AgyTransportCore] compares it against the last fingerprint observed by
-  /// that conversation so every open conversation notices a switch even when
-  /// sharing a singleton [AgyRuntime].
+  /// Opaque login generation shared by sessions, never a credential digest.
   final String? fingerprint;
 }
 
@@ -136,9 +127,8 @@ String? extractJwtEmail(Object? token) {
   return null;
 }
 
-/// Optional capability on an [AgyRuntime] to synchronize external file-based
-/// OAuth credentials (e.g. `~/.gemini/antigravity-cli/antigravity-oauth-token`
-/// on SSH hosts) into BaoCode's isolated `--gemini-dir`.
+/// Returns a login-generation marker from runtime notifications. Clients
+/// must not read, import or forward authentication material.
 abstract interface class AgyCredentialSync {
   Future<AgyCredentialSyncResult> syncCredentials();
 }
@@ -227,7 +217,7 @@ const agyHello = {
     'terminal': false,
     'elicitation': {'form': <String, Object?>{}},
   },
-  'clientInfo': {'name': 'baocode', 'title': 'BaoCode', 'version': '1'},
+  'clientInfo': {'name': 'baocode', 'title': 'Open-BaoCode', 'version': '1'},
 };
 
 /// The thinking levels agy names its models with (`-high`), least first.
@@ -334,4 +324,31 @@ class AgyUnavailable implements Exception {
 
   @override
   String toString() => detail == null ? message : '$message\n$detail';
+}
+
+/// Serializes writes to the public status cache. An old CLI query must not
+/// populate a different account's quota, even if its disk write was pending.
+class AgyAccountUpdates {
+  int _revision = 0;
+  int get revision => _revision;
+  int next() => ++_revision;
+  Future<void> _saved = Future.value();
+
+  void check(int expected) {
+    if (_revision != expected) {
+      throw const AgyUnavailable(
+        'Antigravity account changed. Refresh to retry.',
+      );
+    }
+  }
+
+  Future<void> save(int expected, Future<void> Function() action) {
+    final saved = _saved.then((_) async {
+      check(expected);
+      await action();
+      check(expected);
+    });
+    _saved = saved.catchError((Object _) {});
+    return saved;
+  }
 }

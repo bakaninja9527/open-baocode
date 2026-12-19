@@ -498,6 +498,53 @@ void main() {
       expect(read.brief.serverTools, call.serverTools);
     });
 
+    for (final tier in ['default', 'priority', null]) {
+      test('Responses Fast records only the final tier ($tier)', () {
+        final meter =
+            UsageMeter(
+                provider: 'gw',
+                model: 'gpt-6.3-astra',
+                info: const UsageRequestInfo(requestClass: UsageClass.main),
+              )
+              ..sentResponses({'service_tier': 'priority'})
+              ..upstreamLine(
+                'data: {"type":"response.created","response":{"service_tier":"auto"}}',
+              )
+              ..upstreamLine(
+                'data: {"type":"response.output_item.done","item":{"service_tier":"flex"}}',
+              )
+              ..upstreamLine('data: {"service_tier":"bad"');
+        expect(meter.progress.fast, isTrue);
+        expect(meter.progress.serviceTier, isNull);
+        meter.upstreamLine(
+          jsonEncode({
+            'type': 'response.completed',
+            'response': {'service_tier': ?tier},
+          }),
+        );
+        final result = meter.finish(200)!;
+        expect(result.fast, isTrue);
+        expect(result.serviceTier, tier);
+      });
+    }
+
+    test('an explicit speed can suppress Fast from a model suffix', () {
+      final meter =
+          UsageMeter(
+              provider: 'gw',
+              model: 'm',
+              fast: true,
+              info: const UsageRequestInfo(requestClass: UsageClass.main),
+            )
+            ..sentResponses({})
+            ..upstreamLine(
+              'data: {"type":"response.incomplete","response":{"service_tier":"default"}}',
+            );
+      final result = meter.finish(200)!;
+      expect(result.fast, isFalse);
+      expect(result.serviceTier, 'default');
+    });
+
     test("an OpenAI upstream's service tier and web searches", () {
       final meter =
           UsageMeter(

@@ -24,7 +24,7 @@ Future<String?> fetchPageTitle(String url) async {
     request.headers.set(HttpHeaders.acceptHeader, 'text/html');
     request.headers.set(
       HttpHeaders.userAgentHeader,
-      'Mozilla/5.0 (Macintosh) BaoCode',
+      'Mozilla/5.0 (Macintosh) Open-BaoCode',
     );
     final response = await request.close().timeout(const Duration(seconds: 5));
     if (response.statusCode >= 400) return null;

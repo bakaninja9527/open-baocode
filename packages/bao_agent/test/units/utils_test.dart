@@ -501,10 +501,10 @@ void main() {
       expect(windows({}, {}).executable, 'cmd.exe');
     });
 
-    test('on Windows: BaoCode Bash, where the app installed it, before '
+    test('on Windows: Open-BaoCode Bash, where the app installed it, before '
         'Git\'s; the one set before both', () {
       const bao =
-          r'C:\Users\me\AppData\Roaming\BaoCode\tools\bash-exe\bash.exe';
+          r'C:\Users\me\AppData\Roaming\Open-BaoCode\tools\bash-exe\bash.exe';
       const git = r'C:\Program Files\Git\bin\bash.exe';
       final found = windows({Shell.baoBashVariable: bao}, {bao, git});
       expect((found.executable, found.posix, found.baoBash), (bao, true, true));
@@ -522,7 +522,7 @@ void main() {
 
     test('on Windows: the shell the app\'s settings pick, before all', () {
       const bao =
-          r'C:\Users\me\AppData\Roaming\BaoCode\tools\bash-exe\bash.exe';
+          r'C:\Users\me\AppData\Roaming\Open-BaoCode\tools\bash-exe\bash.exe';
       const git = r'C:\Program Files\Git\bin\bash.exe';
       const ps = r'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe';
       final env = {
@@ -698,11 +698,11 @@ void main() {
     expect(disabled, contains('Do not add any attribution'));
 
     final enabled = attributionReminder(
-      commit: 'Co-Authored-By: BaoCode <noreply@baocode.dev>',
-      pr: 'Generated with BaoCode',
+      commit: 'Co-Authored-By: Open-BaoCode <noreply@users.noreply.github.com>',
+      pr: 'Generated with Open-BaoCode',
     );
-    expect(enabled, contains('Co-Authored-By: BaoCode'));
-    expect(enabled, contains('Generated with BaoCode'));
+    expect(enabled, contains('Co-Authored-By: Open-BaoCode'));
+    expect(enabled, contains('Generated with Open-BaoCode'));
     expect(enabled, isNot(contains('Do not add')));
   });
 }

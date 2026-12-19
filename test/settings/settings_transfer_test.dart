@@ -158,7 +158,7 @@ void main() {
     await tester.tap(find.text('Import…').last);
     await settle();
     expect(
-      find.text('Imported. Some settings take effect once BaoCode restarts.'),
+      find.text('Imported. Some settings take effect once Open-BaoCode restarts.'),
       findsOneWidget,
     );
     final imported = await tester.runAsync(() async {
@@ -172,7 +172,7 @@ void main() {
     await tester.tap(find.text('Import…'));
     await settle();
     expect(
-      find.text('Not done: This is not a settings file BaoCode exported.'),
+      find.text('Not done: This is not a settings file Open-BaoCode exported.'),
       findsOneWidget,
     );
   });

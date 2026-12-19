@@ -287,6 +287,7 @@ class _QueuedRow extends StatelessWidget {
         ? l10n.queuedImages(message.images.length)
         : null;
     final collapsedLabel = [
+      if (message.retryOnly) l10n.queueNeedsRetry,
       if (summary.isNotEmpty) summary,
       ?imagesLabel,
     ].join(' · ');
@@ -384,8 +385,10 @@ class _QueuedRow extends StatelessWidget {
                 onTap: onEdit,
               ),
               _Action(
-                icon: Codicons.arrowUp,
-                tooltip: l10n.queuedSendNow,
+                icon: message.retryOnly ? Codicons.refresh : Codicons.arrowUp,
+                tooltip: message.retryOnly
+                    ? l10n.queueRetryWarning
+                    : l10n.queuedSendNow,
                 onTap: onSendNow,
               ),
               _Action(

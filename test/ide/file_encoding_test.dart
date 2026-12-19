@@ -12,6 +12,7 @@ import 'package:baocode/ide/ide_quick_input.dart';
 import 'package:baocode/ide/ide_status_bar.dart' show ideEolEdits, ideEolLabel;
 import 'package:baocode/ide/ide_workspace.dart';
 import 'package:baocode/settings/user_settings.dart';
+import 'package:flutter/gestures.dart' show kSecondaryMouseButton;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
@@ -349,44 +350,50 @@ void main() {
   });
 
   group('Chat side panel FilePreview encoding', () {
-    testWidgets('decodes GBK file and shows GBK button in preview bar', (
-      tester,
-    ) async {
-      tester.view.physicalSize = const Size(900, 600);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
+    testWidgets(
+      'decodes GBK and offers its encoding in the preview header menu',
+      (tester) async {
+        tester.view.physicalSize = const Size(900, 600);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
 
-      final gbkPath = inRoot('QFunction-0.lua');
-      const source = '-- 玩家登录触发脚本\nlocal name = "测试"\n';
-      final files = _ByteEncodedFiles({
-        gbkPath: TextEncodings.encode(source, 'gbk'),
-      });
-      var editEncoding = '';
-      var editText = '';
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: ThemeData.dark(),
-          home: Scaffold(
-            body: FilePreview(
-              request: FileOpenRequest(gbkPath),
-              files: files,
-              root: testRoot,
-              onEdit: (edit) {
-                editEncoding = edit.encoding;
-                editText = edit.controller.document.text;
-              },
+        final gbkPath = inRoot('QFunction-0.lua');
+        const source = '-- 玩家登录触发脚本\nlocal name = "测试"\n';
+        final files = _ByteEncodedFiles({
+          gbkPath: TextEncodings.encode(source, 'gbk'),
+        });
+        var editEncoding = '';
+        var editText = '';
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark(),
+            home: Scaffold(
+              body: FilePreview(
+                request: FileOpenRequest(gbkPath),
+                files: files,
+                root: testRoot,
+                onEdit: (edit) {
+                  editEncoding = edit.encoding;
+                  editText = edit.controller.document.text;
+                },
+              ),
             ),
           ),
-        ),
-      );
-      await tester.pump();
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
+        );
+        await tester.pump();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
 
-      expect(editEncoding, 'gbk');
-      expect(editText, source);
-      expect(find.text('GBK'), findsOneWidget);
-    });
+        expect(editEncoding, 'gbk');
+        expect(editText, source);
+        await tester.tap(
+          find.textContaining('QFunction-0.lua', findRichText: true).first,
+          buttons: kSecondaryMouseButton,
+        );
+        await tester.pumpAndSettle();
+        expect(find.textContaining('(GBK)'), findsOneWidget);
+      },
+    );
   });
 }
 

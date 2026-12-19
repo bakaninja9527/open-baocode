@@ -34,10 +34,8 @@ class UpdateController {
 
   /// [version]'s notes on the site's changelog (tool/build_changelog.dart
   /// makes it), the Chinese page for [languageCode] `zh`.
-  static Uri changelogUrl(AppVersion version, String languageCode) => Uri.parse(
-    'https://baocode.dev/${languageCode.startsWith('zh') ? 'zh/' : ''}'
-    'changelog#v${version.marketing}',
-  );
+  static Uri changelogUrl(AppVersion version, String languageCode) =>
+      Uri.parse('https://github.com/bakaninja9527/open-baocode/releases');
 
   bool _restarting = false;
 

@@ -2089,7 +2089,7 @@ class _EditorSurfaceState extends State<EditorSurface>
   }
 
   void _onPointerMove(PointerMoveEvent event) {
-    if (_dragPointer != event.pointer) return;
+    if (!mounted || _dragPointer != event.pointer) return;
     final layout = _layout;
     final geometry = _geometry;
     if (layout == null || geometry == null) return;
@@ -2230,6 +2230,7 @@ class _EditorSurfaceState extends State<EditorSurface>
   }
 
   void _onPointerUp(PointerEvent event) {
+    if (!mounted) return;
     _focusFromPointer = false;
     if (_dragPointer != event.pointer) return;
     _dragPointer = null;
@@ -2285,7 +2286,10 @@ class _EditorSurfaceState extends State<EditorSurface>
     });
   }
 
+  // A chat row can be recycled in the middle of a trackpad gesture.
+  // The pointer dispatcher keeps the original hit path until its end.
   void _onPanZoomStart(PointerPanZoomStartEvent event) {
+    if (!mounted) return;
     (_fling ??= TrackpadFling(
       vsync: this,
       move: _flingBy,
@@ -2293,6 +2297,7 @@ class _EditorSurfaceState extends State<EditorSurface>
   }
 
   void _onPanZoomUpdate(PointerPanZoomUpdateEvent event) {
+    if (!mounted) return;
     // Trackpad scrolling: content follows the fingers pixel for pixel.
     _scrollBy(-event.localPanDelta.dx, -event.localPanDelta.dy);
     _fling?.update(event);
@@ -2300,7 +2305,7 @@ class _EditorSurfaceState extends State<EditorSurface>
 
   void _onPanZoomEnd(PointerPanZoomEndEvent event) {
     final layout = _layout;
-    if (layout == null) return;
+    if (!mounted || layout == null) return;
     _fling?.end(
       context,
       at: Offset(_scrollLeft, _scrollTop),

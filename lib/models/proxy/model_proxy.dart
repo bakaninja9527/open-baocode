@@ -6,31 +6,41 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:bao_websearch/bao_websearch.dart';
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../network/tls.dart';
 import '../../usage/usage_capture.dart';
 import '../../usage/usage_ledger.dart';
+import '../../usage/usage_record.dart' show UsageClass;
 import '../../usage/usage_trace.dart';
-import '../antigravity/antigravity_accounts_io.dart';
-import '../antigravity/antigravity_api.dart';
+import '../channel_routing.dart';
 import '../codex/codex_accounts_io.dart';
 import '../codex/codex_api.dart';
 import '../codex/codex_service.dart';
 import '../launch_environment.dart';
 import '../model_provider.dart';
+import '../omp_policy.dart';
 import '../upstream.dart';
 import 'prompt_cache_key.dart';
 import 'translate/antigravity_request.dart';
 import 'translate/antigravity_response.dart';
 import 'translate/antigravity_signature.dart';
 import 'translate/gemini_request.dart';
+import 'translate/json_value.dart';
 import 'translate/openai_chat_request.dart';
 import 'translate/openai_chat_response.dart';
 import 'translate/responses_request.dart';
 import 'translate/responses_response.dart';
 import 'translate/thinking.dart';
 import 'watched_socket.dart';
+
+part 'native_responses.dart';
+part 'model_controls.dart';
+part 'omp_native.dart';
+part 'omp_replay.dart';
+part 'channel_dispatch.dart';
+part 'chat_continuations.dart';
 
 /// Anthropic's Messages API on this machine, in front of the upstreams
 /// that speak OpenAI's: Claude Code is pointed at it
@@ -50,13 +60,7 @@ import 'watched_socket.dart';
 /// `ANTHROPIC_AUTH_TOKEN`), made anew each run. The providers' keys stay
 /// here: read as each request goes out, so a key changed applies at once.
 ///
-/// A ChatGPT (Codex) provider's request goes as one of its accounts
-/// ([CodexAccounts]), an Antigravity one's as one of its Google accounts
-/// ([AntigravityAccounts]): to another when that one is out of quota.
-///
-/// `/p/<provider>/v1/messages` and `/p/<provider>/v1/messages/count_tokens`
-/// (an estimate: the upstreams have none).
-///
+/// ChatGPT requests use the selected provider's own accounts.
 /// A request Claude Code gives up on (it closes the connection: it timed
 /// out, or was interrupted) is given up on upstream too, at once, and kept
 /// as cancelled ([UsageCall.cancelled]).
@@ -72,7 +76,6 @@ class ModelProxy {
     this._onError,
     this._findProxy,
     this._codex,
-    this._antigravity,
     this._signatures,
     this._usage,
     WebSearch? webSearch,
@@ -93,9 +96,6 @@ class ModelProxy {
 
   /// The ChatGPT (Codex) providers' accounts.
   final CodexAccounts? _codex;
-
-  /// The Antigravity providers' accounts.
-  final AntigravityAccounts? _antigravity;
 
   /// Where Gemini's thought signatures are kept, which its calls' ids
   /// refer to; in the ids themselves without it.
@@ -129,6 +129,16 @@ class ModelProxy {
     ].join();
   }
 
+  final _native =
+      <
+        String,
+        ({NativeCodexTarget target, String session, ChannelScope? scope})
+      >{};
+  final _scopes = <String, _ChannelLease>{};
+  // An endpoint may reject one conversation's input while another works.
+  // Only authoritative provider account limits are shared between sessions.
+  final _cooldowns = Expando<Map<String, DateTime>>();
+
   Future<HttpServer>? _server;
   WatchedServerSocket? _sockets;
   HttpClient? _client;
@@ -161,6 +171,8 @@ class ModelProxy {
   }
 
   Future<void> close() async {
+    _native.clear();
+    _scopes.clear();
     final server = await _server;
     _server = null;
     await server?.close(force: true);
@@ -220,6 +232,10 @@ class ModelProxy {
   /// the request: let go of then, its connection closed (an answer under
   /// way is not ended by aborting its request).
   static Stream<List<int>> _whileClient(Stream<List<int>> answer) {
+    if (_slot?.attempt?.pending case final replay?) {
+      _slot!.attempt!.pending = null;
+      return replay;
+    }
     final gone = _slot?.gone;
     if (gone == null) return answer;
     StreamSubscription<List<int>>? reading;
@@ -251,13 +267,19 @@ class ModelProxy {
   Future<void> _answer(HttpRequest request) async {
     final slot = _slot!;
     final response = request.response;
-    UsageMeter? meter;
-    UsageLedger? ledger;
     try {
-      if (!_authorized(request)) {
+      final segments = request.uri.pathSegments;
+      final lease = _scopeOf(request);
+      if (lease != null && lease.grant != null) {
+        return await _nativeOmp(request, lease);
+      }
+      if (segments.length >= 4 && segments[3] == 'responses') {
+        return await _nativeResponses(request);
+      }
+      final scope = lease?.scope;
+      if (scope == null && !_authorized(request)) {
         return await _fail(response, 401, 'Not this proxy\'s token');
       }
-      final segments = request.uri.pathSegments;
       if (request.method != 'POST' ||
           segments.length < 4 ||
           segments[0] != 'p' ||
@@ -286,7 +308,128 @@ class ModelProxy {
       // that one, by its own name.
       final ref = parseModelRef('${body['model'] ?? ''}');
       final wanted = ref?.provider ?? providerId;
-      final found = wanted == builtinProviderId ? null : _provider(wanted);
+      if (scope == null) {
+        return await _message(request, text, body, providerId, countTokens);
+      }
+      final suffix = parseSuffix(ref?.model ?? '${body['model'] ?? ''}');
+      final name = suffix.modelName.trim();
+      final logical = modelRef(wanted, name);
+      // Claude Code calls count_tokens once per tool or message fragment.
+      // Repeating the entire user file in these probes inflates the sum.
+      // A full system prompt still gets the same rules as generation does.
+      final countFragment =
+          countTokens &&
+          switch (body['system']) {
+            final String s => s.trim().isEmpty,
+            final List blocks => blocks.isEmpty,
+            _ => true,
+          };
+      final background =
+          countTokens ||
+          request.headers.value(UsageHeaders.agentId) != null ||
+          request.headers.value(UsageHeaders.session) != null ||
+          switch (UsageClass.parse(
+            request.headers.value(UsageHeaders.requestClass),
+          )) {
+            null || UsageClass.main => false,
+            _ => true,
+          };
+      return await _dispatch(
+        scope,
+        logical,
+        response,
+        (channel) async {
+          final extra = channel.protocol.proxied && suffix.hasSuffix
+              ? '(${suffix.rawSuffix})'
+              : '';
+          final original = jsonDecode(text) as Map<String, Object?>;
+          final outgoing = scope.body(
+            original,
+            channel,
+            responses: false,
+            countFragment: countFragment,
+            suffix: extra,
+            roleInstructions:
+                !countFragment &&
+                    !channel.preset &&
+                    channel.group != scope.group
+                ? await scope.roleTemplate?.call(channel)
+                : null,
+          );
+          // Portable OMP RPC uses a bare model name, unlike Claude
+          // Code. Apply the selection only to this conversation's main call.
+          if (!background && scope.ompSelection != null) {
+            final choice = scope.ompSelection!;
+            if (channel.protocol == ProviderProtocol.anthropic) {
+              _deepSeekControls(
+                outgoing,
+                channel.model.id,
+                choice.effort,
+                messages: true,
+              );
+            }
+            outgoing['model'] = requestedModel(
+              channel.provider,
+              channel.model,
+              effort: choice.effort,
+              fast: choice.fast,
+            );
+          }
+          if (ref != null) {
+            outgoing['model'] = modelRef(
+              channel.provider.id,
+              '${outgoing['model']}',
+            );
+          }
+          await _message(
+            request,
+            text,
+            outgoing,
+            channel.provider.id,
+            countTokens,
+            channel: channel,
+          );
+        },
+        continuation: _ChatContinuations(
+          scope,
+          logical,
+          request.headers.value(UsageHeaders.agentId),
+          body,
+        ),
+        background: background,
+      );
+    } on FormatException catch (error) {
+      await _fail(response, 400, 'The request is not JSON: ${error.message}');
+    } on Object catch (error) {
+      if (slot.left) {
+        // Given up on by Claude Code, its upstream request with it; closed
+        // for the server to let its connection go.
+        await response.close().catchError((_) {});
+      } else {
+        debugPrint('Model proxy: $error');
+        await _fail(response, 502, '$error');
+      }
+    }
+  }
+
+  Future<void> _message(
+    HttpRequest request,
+    String text,
+    Map<String, Object?> body,
+    String providerId,
+    bool countTokens, {
+    ModelChannel? channel,
+  }) async {
+    final response = request.response;
+    final slot = _slot!;
+    final ref = parseModelRef('${body['model'] ?? ''}');
+    final wanted = ref?.provider ?? providerId;
+    UsageMeter? meter;
+    UsageLedger? ledger;
+    try {
+      final found =
+          channel?.provider ??
+          (wanted == builtinProviderId ? null : _provider(wanted));
       if (found == null) {
         return await _fail(response, 404, 'No such provider: $wanted');
       }
@@ -294,11 +437,18 @@ class ModelProxy {
       // API): spoken to there, its effort after its name as ever.
       final requested = parseSuffix(ref?.model ?? '${body['model'] ?? ''}');
       final provider = found.speakingFor(requested.modelName.trim());
+      if (found.protocol.retired ||
+          provider.protocol.retired ||
+          provider.protocol == ProviderProtocol.agy) {
+        return await _fail(response, 410, ProviderProtocol.retiredMessage);
+      }
       if (ref != null) {
         // Agent definitions send effort separately; the picker uses a suffix.
         // Only one the model offers, as the picker would.
         final efforts =
-            found.model(requested.modelName.trim())?.effortLevels ??
+            found
+                .model(requested.modelName.trim())
+                ?.levelsFor(provider.protocol) ??
             ProviderModel.defaultEfforts;
         body['model'] = switch ((body['thinking'], body['output_config'])) {
           ({'type': 'disabled'}, _) => ref.model,
@@ -370,31 +520,29 @@ class ModelProxy {
         body,
         response,
         sessionHeader: request.headers.value(sessionHeaderName),
+        compacting: isSummaryRequest(body, request.headers.value),
         meter: meter,
         search: search,
         probe: probe,
       );
-    } on FormatException catch (error) {
-      meter?.fail('The request is not JSON: ${error.message}');
-      await _fail(response, 400, 'The request is not JSON: ${error.message}');
     } on Object catch (error) {
       if (slot.left) {
-        // Given up on by Claude Code, its upstream request with it; closed
-        // for the server to let its connection go.
         meter?.cancel();
-        await response.close().catchError((_) {});
       } else {
-        debugPrint('Model proxy: $error');
         meter?.fail('$error');
-        await _fail(response, 502, '$error');
+        if (slot.attempt case final attempt?) {
+          attempt.failedStatus ??= error is TimeoutException ? 408 : 502;
+        }
       }
+      rethrow;
     } finally {
       final trace = meter?.trace;
+      final status = slot.attempt?.failedStatus ?? response.statusCode;
       trace?.finish(
-        response.statusCode,
+        status,
         UsageTraceMessage.headersOf(response.headers.forEach),
       );
-      if (meter?.finish(response.statusCode) case final call?) {
+      if (meter?.finish(status) case final call?) {
         ledger?.record(call, trace: trace);
       }
       if (meter != null) ledger?.end(meter);
@@ -441,6 +589,7 @@ class ModelProxy {
     UsageMeter? meter,
     Map<String, Object?>? search,
     _Probe? probe,
+    bool compacting = false,
   }) async {
     // Claude Code's session id, for the custom headers' variables
     // ({{CLAUDE_SESSION_ID}}): the same its `metadata.user_id` carries.
@@ -458,17 +607,9 @@ class ModelProxy {
             .trim();
     final thinking = effort.isNotEmpty && effort != ThinkingLevel.none;
     final stream = body['stream'] == true;
-    if (provider.protocol == ProviderProtocol.antigravity) {
-      return _forwardAntigravity(
-        provider,
-        body,
-        response,
-        modelId: modelId,
-        effort: effort,
-        stream: stream,
-        sessionHeader: sessionHeader,
-        meter: meter,
-      );
+    if (provider.protocol.retired ||
+        provider.protocol == ProviderProtocol.agy) {
+      return _fail(response, 410, ProviderProtocol.retiredMessage);
     }
     if (provider.protocol == ProviderProtocol.gemini) {
       return _forwardGemini(
@@ -485,27 +626,53 @@ class ModelProxy {
       );
     }
     final Map<String, Object?> outgoing;
+    final attempt = _slot?.attempt;
+    final chat = attempt?.continuation;
+    final verified = chat is _ChatContinuations ? chat : null;
+    final observation = attempt == null
+        ? null
+        : verified?.start(attempt.channel);
     if (provider.protocol == ProviderProtocol.openaiChat) {
       outgoing = convertClaudeRequestToOpenAI(
         modelId,
         body,
         stream,
         preserveThinking: provider.preserveThinking,
+        issuedThinking: verified?.allows,
       );
       if (thinking) {
         outgoing['reasoning_effort'] = effort;
       } else {
         outgoing.remove('reasoning_effort');
       }
+      _deepSeekControls(outgoing, modelId, effort);
       if (stream) outgoing['stream_options'] = {'include_usage': true};
     } else {
       outgoing = convertClaudeRequestToResponses(
         modelId,
         body,
-        reasoning: thinking,
+        // A summary is a new task. Keep visible history and tool pairs,
+        // without replaying encrypted reasoning or starting another 24h job.
+        reasoning: thinking && !compacting,
       );
-      if (thinking) {
-        outgoing['reasoning'] = {'effort': effort, 'summary': reasoningSummary};
+      if (compacting && provider.protocol == ProviderProtocol.openaiResponses) {
+        // The summary's ceiling was lost in Messages → Responses conversion.
+        // Codex subscription endpoints reject this field.
+        if (body['max_tokens'] case final int limit when limit > 0) {
+          outgoing['max_output_tokens'] = limit;
+        }
+      }
+      if (thinking && !compacting) {
+        if (isAstraModel(modelId) &&
+            effort == 'persistent' &&
+            provider.protocol != ProviderProtocol.openaiResponses) {
+          return _fail(
+            response,
+            400,
+            'Persistent reasoning requires the Responses API.',
+          );
+        }
+        applyResponsesEffort(outgoing, modelId, effort);
       }
       if (fast &&
           (provider.protocol == ProviderProtocol.openaiResponses ||
@@ -514,6 +681,7 @@ class ModelProxy {
           !body.containsKey('speed')) {
         outgoing['service_tier'] = 'priority';
       }
+      meter?.sentResponses(outgoing);
     }
     if (provider.promptCacheKey) {
       if (promptCacheKey(body, header: sessionHeader) case final key?) {
@@ -568,16 +736,18 @@ class ModelProxy {
         headers: UsageTraceMessage.headersOf(upstreamRequest.headers.forEach),
         body: payload,
       );
-      upstreamRequest.add(encoded);
-      _dropWithClient(response, upstreamRequest);
-      final answer = upstream = await upstreamRequest.close();
+      final answer = upstream = await _sendToChannel(
+        upstreamRequest,
+        encoded,
+        response,
+      );
       meter?.answered();
       meter?.trace?.answered(
         answer.statusCode,
         UsageTraceMessage.headersOf(answer.headers.forEach),
       );
       if (answer.statusCode >= 400) {
-        final text = await utf8.decodeStream(answer);
+        final text = await _failureBody(answer);
         meter?.trace?.upstreamText(text);
         if (search != null) {
           return _searchRefused(provider, probe, answer.statusCode, text, () {
@@ -587,6 +757,7 @@ class ModelProxy {
         final message = upstreamErrorMessage(answer.statusCode, text);
         meter?.fail(message);
         _onError?.call(provider.id, message);
+        _retryableAnswer(answer.statusCode, text);
         return _json(
           response,
           answer.statusCode,
@@ -594,9 +765,13 @@ class ModelProxy {
         );
       }
       _onError?.call(provider.id, null);
-      lines = _whileClient(answer)
-          .transform(const Utf8Decoder(allowMalformed: true))
-          .transform(const LineSplitter());
+      // Nonstream Chat reads the response as one JSON document below.
+      // Its scoped preflight stream can be claimed only once.
+      lines = provider.protocol == ProviderProtocol.openaiChat && !stream
+          ? const Stream.empty()
+          : _whileClient(answer)
+                .transform(const Utf8Decoder(allowMalformed: true))
+                .transform(const LineSplitter());
     }
     // The upstream's own lines, as they came, while debugging.
     final trace = meter?.trace;
@@ -612,6 +787,7 @@ class ModelProxy {
         final text = await utf8.decodeStream(_whileClient(upstream!));
         trace?.upstreamText(text);
         meter?.upstreamLine(text);
+        observation?.complete(text);
         final message = convertOpenAIResponseToClaudeNonStream(body, text);
         meter?.message(message);
         return _json(response, 200, message);
@@ -620,6 +796,7 @@ class ModelProxy {
       final translator = OpenAIChatResponseTranslator(body);
       var done = false;
       await for (final line in upstreamLines) {
+        observation?.delta(line);
         if (line.trim() == 'data: [DONE]') done = true;
         meter?.upstreamLine(line);
         for (final frame in translator.convert(line)) {
@@ -628,6 +805,7 @@ class ModelProxy {
         }
         await response.flush();
       }
+      observation?.complete();
       if (!done) {
         for (final frame in translator.convert('data: [DONE]')) {
           response.write(frame);
@@ -699,7 +877,7 @@ class ModelProxy {
   bool? _runsWebSearch(ModelProvider provider, String model) =>
       switch (provider.protocol) {
         ProviderProtocol.openaiChat => false,
-        ProviderProtocol.antigravity => antigravitySupportsWebSearch(model),
+        ProviderProtocol.antigravity || ProviderProtocol.agy => false,
         ProviderProtocol.gemini =>
           antigravitySupportsWebSearch(model)
               ? _searchSupport.lookup(
@@ -755,6 +933,13 @@ class ModelProxy {
     HttpResponse response, {
     UsageMeter? meter,
   }) async {
+    if (_slot?.attempt?.scope.restricted() == true) {
+      return _fail(
+        response,
+        403,
+        'No external search fallback in restricted mode.',
+      );
+    }
     final query = webSearchQueryOf(body);
     final model = '${body['model'] ?? ''}';
     Map<String, Object?> message;
@@ -815,6 +1000,12 @@ class ModelProxy {
     Map<String, Object?>? search,
     _Probe? probe,
   }) async {
+    final attempt = _slot?.attempt;
+    final state = attempt?.continuation;
+    final observe =
+        !countTokens && state is _ChatContinuations && attempt != null
+        ? state.start(attempt.channel)
+        : null;
     final messages = UpstreamUrls.messages(provider);
     if (messages == null) {
       return _fail(response, 400, '${provider.name} has no valid base URL');
@@ -838,6 +1029,7 @@ class ModelProxy {
     final opencode = isOpenCode(provider);
     request.headers.forEach((name, values) {
       if (!_notPassed.contains(name) &&
+          !(name == UsageHeaders.agentId && _scopeOf(request)?.grant != null) &&
           !UsageHeaders.hintsOnly.contains(name) &&
           !(opencode && openCodeUntold.contains(name))) {
         upstreamRequest.headers.set(name, values);
@@ -863,16 +1055,14 @@ class ModelProxy {
       headers: UsageTraceMessage.headersOf(upstreamRequest.headers.forEach),
       body: payload,
     );
-    upstreamRequest.add(encoded);
-    _dropWithClient(response, upstreamRequest);
-    final answer = await upstreamRequest.close();
+    final answer = await _sendToChannel(upstreamRequest, encoded, response);
     meter?.answered();
     meter?.trace?.answered(
       answer.statusCode,
       UsageTraceMessage.headersOf(answer.headers.forEach),
     );
     if (answer.statusCode >= 400) {
-      final text = await utf8.decodeStream(answer);
+      final text = await _failureBody(answer);
       meter?.trace
         ?..upstreamText(text)
         ..passedOn = true;
@@ -887,11 +1077,19 @@ class ModelProxy {
       final message = upstreamErrorMessage(answer.statusCode, text);
       meter?.fail(message);
       _onError?.call(provider.id, message);
+      _retryableAnswer(answer.statusCode, text);
       _answerAs(response, answer);
       response.write(text);
       return response.close();
     }
     if (!countTokens) _onError?.call(provider.id, null);
+    final observer = observe == null
+        ? null
+        : _MessageObservation(
+            observe,
+            answer.headers.contentType?.mimeType == 'text/event-stream' ||
+                (answer.headers.contentType == null && body['stream'] == true),
+          );
     if (probe != null) {
       // Whether it searched is seen once it has answered: held till then.
       final held = BytesBuilder(copy: false);
@@ -907,6 +1105,9 @@ class ModelProxy {
       )) {
         return _searchHere(body, probe.search, response);
       }
+      observer
+        ?..add(bytes)
+        ..close();
       _answerAs(response, answer);
       response.add(bytes);
       return response.close();
@@ -914,10 +1115,12 @@ class ModelProxy {
     _answerAs(response, answer);
     response.bufferOutput = false;
     await for (final chunk in _whileClient(answer)) {
+      observer?.add(chunk);
       response.add(chunk);
       meter?.bytes(chunk);
       await response.flush();
     }
+    observer?.close();
     return response.close();
   }
 
@@ -946,15 +1149,18 @@ class ModelProxy {
     String modelId,
     String? session,
     String? sessionHeader,
-    UsageMeter? meter,
-  ) async {
+    UsageMeter? meter, {
+    bool native = false,
+  }) async {
     final codex = _codex;
     if (codex == null) {
       await _fail(response, 501, 'ChatGPT accounts are not available here');
       return null;
     }
     prepareCodexRequest(outgoing);
-    final cacheKey = promptCacheKey(body, header: sessionHeader);
+    final cacheKey = native && session != null
+        ? promptCacheKeyOf(session)
+        : promptCacheKey(body, header: sessionHeader);
     // The user's own headers on the Codex backend too, with the same
     // session and model variables.
     final custom = customUpstreamHeaders(
@@ -1030,9 +1236,7 @@ class ModelProxy {
           headers: UsageTraceMessage.headersOf(request.headers.forEach),
           body: payload,
         );
-        request.add(encoded);
-        _dropWithClient(response, request);
-        final upstream = await request.close();
+        final upstream = await _sendToChannel(request, encoded, response);
         codex.record(provider, account, upstream.headers.value);
         final status = upstream.statusCode;
         meter?.trace?.answered(
@@ -1040,7 +1244,7 @@ class ModelProxy {
           UsageTraceMessage.headersOf(upstream.headers.forEach),
         );
         if (status >= 400) {
-          final text = await utf8.decodeStream(upstream);
+          final text = await _failureBody(upstream);
           meter?.trace?.upstreamText(text);
           if (status == 401 && rejected == null) {
             rejected = token;
@@ -1066,6 +1270,7 @@ class ModelProxy {
           }
           meter?.fail(message);
           _onError?.call(provider.id, message);
+          _retryableAnswer(status, text);
           await _json(response, status, anthropicError(status, message));
           return null;
         }
@@ -1088,6 +1293,14 @@ class ModelProxy {
           } on FormatException {
             event = null;
           }
+          if (event is Map &&
+              const {
+                'response.created',
+                'response.in_progress',
+                'ping',
+              }.contains(event['type'])) {
+            continue;
+          }
           limited = codexLimitResetOf(event, DateTime.now());
           if (limited != null) {
             limitMessage = upstreamErrorMessage(429, line.substring(5).trim());
@@ -1108,233 +1321,6 @@ class ModelProxy {
           ?..answered()
           ..account = account.displayName;
         return _rest(head, iterator);
-      }
-      tried.add(account.id);
-    }
-  }
-
-  /// [body] to an Antigravity provider, as Code Assist's request, as one of
-  /// its Google accounts; its stream back as Anthropic's. The conversation
-  /// keeps one session ([antigravitySessionId]) and, while it can, one
-  /// account: its prompt is cached there. An account out of quota on the
-  /// model, or signed out, gives way to the next.
-  Future<void> _forwardAntigravity(
-    ModelProvider provider,
-    Map<String, Object?> body,
-    HttpResponse response, {
-    required String modelId,
-    required String effort,
-    required bool stream,
-    String? sessionHeader,
-    UsageMeter? meter,
-  }) async {
-    final accounts = _antigravity;
-    if (accounts == null) {
-      return _fail(
-        response,
-        501,
-        'Antigravity accounts are not available here',
-      );
-    }
-    final session = sessionId(body, header: sessionHeader);
-    final cacheKey = promptCacheKey(body, header: sessionHeader);
-    final conversation = antigravitySessionId(
-      '${session ?? ''}\n${antigravityFirstUserText(body)}',
-    );
-    final custom = customUpstreamHeaders(
-      provider,
-      session: session,
-      model: modelId,
-    );
-    await accounts.loadVersion();
-    final client = await _upstream();
-    final tried = <String>{};
-    String? lastError;
-    var lastStatus = 429;
-    var askedQuota = false;
-    while (true) {
-      final account = accounts.pick(
-        provider,
-        session: cacheKey,
-        model: modelId,
-        exclude: tried,
-      );
-      // Out of quota as last learned: asked again first, as it may have
-      // started over.
-      if (account == null &&
-          !askedQuota &&
-          accounts.backAtFor(provider, model: modelId) != null) {
-        askedQuota = true;
-        await accounts.refreshUsage(provider, force: false).catchError((_) {});
-        continue;
-      }
-      if (account == null) {
-        final back = accounts.backAtFor(provider, model: modelId);
-        final message = back != null
-            ? [
-                'Every Google account of ${provider.name} is out of quota on '
-                    '$modelId until ${back.toLocal().toString().substring(0, 16)}',
-                ?lastError,
-              ].join(': ')
-            : lastError ??
-                  (provider.accounts.isEmpty
-                      ? '${provider.name} is not signed in to a Google account'
-                      : 'No Google account of ${provider.name} can be used now');
-        if (back != null) response.headers.set('x-should-retry', 'false');
-        meter?.fail(message);
-        _onError?.call(provider.id, message);
-        return _json(response, lastStatus, anthropicError(lastStatus, message));
-      }
-      final String project;
-      final List<String> ids;
-      try {
-        project = await accounts.project(provider, account);
-        ids = await accounts.modelIds(provider, account);
-      } on CodexException catch (error) {
-        lastError = '${account.displayName}: ${error.message}';
-        lastStatus = 401;
-        tried.add(account.id);
-        continue;
-      }
-      final sent = antigravityModelId(
-        ids,
-        modelId,
-        effort.isEmpty ? null : effort,
-      );
-      final request = convertClaudeRequestToAntigravity(
-        body,
-        model: sent,
-        effort: effort.isEmpty ? null : effort,
-        store: _signatures,
-      )..['sessionId'] = conversation;
-      final (payload, encoded, gzipped) = await _encodeJsonGzipped({
-        'model': sent,
-        'project': project,
-        'userAgent': 'antigravity',
-        'requestType': 'agent',
-        'requestId': 'agent-${_uuid()}',
-        'request': request,
-      });
-      String? rejected;
-      var waited = false;
-      for (var attempt = 0; attempt < 3; attempt++) {
-        final String token;
-        try {
-          token = await accounts.accessToken(
-            provider,
-            account,
-            rejected: rejected,
-          );
-        } on CodexException catch (error) {
-          lastError = '${account.displayName}: ${error.message}';
-          lastStatus = 401;
-          break;
-        }
-        final upstreamRequest = await client.postUrl(accounts.endpoints.stream);
-        accounts.headers(token).forEach(upstreamRequest.headers.set);
-        custom.forEach(upstreamRequest.headers.set);
-        upstreamRequest.headers
-          ..contentType = ContentType.json
-          ..set(HttpHeaders.acceptHeader, 'text/event-stream');
-        if (gzipped) {
-          upstreamRequest.headers.set(
-            HttpHeaders.contentEncodingHeader,
-            'gzip',
-          );
-        }
-        upstreamRequest.contentLength = encoded.length;
-        meter?.trace?.sending(
-          method: 'POST',
-          url: accounts.endpoints.stream,
-          headers: UsageTraceMessage.headersOf(upstreamRequest.headers.forEach),
-          body: payload,
-        );
-        upstreamRequest.add(encoded);
-        _dropWithClient(response, upstreamRequest);
-        final upstream = await upstreamRequest.close();
-        final status = upstream.statusCode;
-        meter?.trace?.answered(
-          status,
-          UsageTraceMessage.headersOf(upstream.headers.forEach),
-        );
-        if (status >= 400) {
-          final text = await utf8.decodeStream(upstream);
-          meter?.trace?.upstreamText(text);
-          if (status == 401 && rejected == null) {
-            rejected = token;
-            continue;
-          }
-          final message = upstreamErrorMessage(status, text);
-          if (status == 429) {
-            final now = DateTime.now();
-            if (antigravityLimitReset(status, text, now) case final until?) {
-              accounts.markLimited(provider, account, modelId, until);
-            } else if (antigravityRetryAfter(text) case final delay?
-                when !waited) {
-              // A moment's rate limit: the same account, once more.
-              waited = true;
-              await Future<void>.delayed(delay);
-              continue;
-            }
-          }
-          if (status == 401 || status == 403 || status == 429) {
-            accounts.markError(provider, account, message);
-            lastError = '${account.displayName}: $message';
-            lastStatus = status;
-            break;
-          }
-          meter?.fail(message);
-          _onError?.call(provider.id, message);
-          return _json(response, status, anthropicError(status, message));
-        }
-        accounts.markError(provider, account, null);
-        _onError?.call(provider.id, null);
-        meter
-          ?..answered()
-          ..account = account.displayName;
-        final trace = meter?.trace;
-        final lines = _whileClient(upstream)
-            .transform(const Utf8Decoder(allowMalformed: true))
-            .transform(const LineSplitter());
-        final translator = AntigravityResponseTranslator(
-          model: '${body['model'] ?? modelId}',
-          store: _signatures,
-        );
-        if (!stream) {
-          await for (final line in lines) {
-            trace?.upstreamText('$line\n');
-            meter?.upstreamLine(line);
-            translator.convert(line);
-          }
-          translator.finish();
-          final message = antigravityMessage(translator.events);
-          if (message == null) {
-            meter?.fail('${provider.name} ended without a reply');
-            return _fail(
-              response,
-              502,
-              '${provider.name} ended without a reply',
-            );
-          }
-          meter?.message(message);
-          return _json(response, 200, message);
-        }
-        _startEvents(response);
-        await for (final line in lines) {
-          trace?.upstreamText('$line\n');
-          meter?.upstreamLine(line);
-          final frames = translator.convert(line);
-          if (frames.isEmpty) continue;
-          response.write(frames);
-          meter?.events(frames);
-          await response.flush();
-        }
-        final end = translator.finish();
-        if (end.isNotEmpty) {
-          response.write(end);
-          meter?.events(end);
-        }
-        return response.close();
       }
       tried.add(account.id);
     }
@@ -1394,16 +1380,14 @@ class ModelProxy {
       headers: UsageTraceMessage.headersOf(upstreamRequest.headers.forEach),
       body: payload,
     );
-    upstreamRequest.add(encoded);
-    _dropWithClient(response, upstreamRequest);
-    final answer = await upstreamRequest.close();
+    final answer = await _sendToChannel(upstreamRequest, encoded, response);
     meter?.answered();
     meter?.trace?.answered(
       answer.statusCode,
       UsageTraceMessage.headersOf(answer.headers.forEach),
     );
     if (answer.statusCode >= 400) {
-      final text = await utf8.decodeStream(answer);
+      final text = await _failureBody(answer);
       meter?.trace?.upstreamText(text);
       if (search != null) {
         return _searchRefused(provider, probe, answer.statusCode, text, () {
@@ -1413,6 +1397,7 @@ class ModelProxy {
       final message = upstreamErrorMessage(answer.statusCode, text);
       meter?.fail(message);
       _onError?.call(provider.id, message);
+      _retryableAnswer(answer.statusCode, text);
       return _json(
         response,
         answer.statusCode,
@@ -1565,22 +1550,6 @@ class ModelProxy {
     return response.close();
   }
 
-  /// A version 4 UUID.
-  static String _uuid() {
-    final random = Random.secure();
-    final bytes = [for (var i = 0; i < 16; i++) random.nextInt(256)];
-    bytes[6] = bytes[6] & 0x0f | 0x40;
-    bytes[8] = bytes[8] & 0x3f | 0x80;
-    final hex = [for (final b in bytes) b.toRadixString(16).padLeft(2, '0')];
-    return [
-      hex.sublist(0, 4),
-      hex.sublist(4, 6),
-      hex.sublist(6, 8),
-      hex.sublist(8, 10),
-      hex.sublist(10),
-    ].map((part) => part.join()).join('-');
-  }
-
   static Stream<String> _rest(
     List<String> head,
     StreamIterator<String> rest,
@@ -1634,23 +1603,6 @@ class ModelProxy {
     return _slot?.large ?? false ? Isolate.run(encode) : encode();
   }
 
-  /// [json] as [_encodeJson] gives it, its bytes gzipped (and true) when
-  /// large enough to be worth it: for an upstream that takes a gzipped
-  /// request (Antigravity), whose long conversations, their screenshots
-  /// sent again each turn, run to megabytes.
-  static Future<(String, List<int>, bool)> _encodeJsonGzipped(
-    Object? json,
-  ) async {
-    (String, List<int>, bool) encode() {
-      final text = jsonEncode(json);
-      final bytes = utf8.encode(text);
-      if (bytes.length < 16 * 1024) return (text, bytes, false);
-      return (text, GZipCodec(level: 1).encode(bytes), true);
-    }
-
-    return _slot?.large ?? false ? Isolate.run(encode) : encode();
-  }
-
   /// [estimateInputTokens], off the UI isolate for a large request.
   static Future<int> _estimate(Map<String, Object?> body) async =>
       _slot?.large ?? false
@@ -1662,6 +1614,7 @@ class ModelProxy {
     int status,
     Object? body,
   ) async {
+    _retryableAnswer(status, body);
     final text = jsonEncode(body);
     _trace?.answerText(text);
     response
@@ -1704,6 +1657,8 @@ class ModelProxy {
   ) async {
     try {
       await _json(response, status, anthropicError(status, message));
+    } on _ChannelFailure {
+      rethrow;
     } on Object {
       // Already answered, or the client gone.
       await response.close().catchError((_) {});
@@ -1722,6 +1677,7 @@ class _Slot {
     unawaited(gone?.then((_) => left = true));
   }
 
+  _ChannelAttempt? attempt;
   UsageTrace? trace;
 
   /// Its body is large: its JSON is handled off the UI isolate.

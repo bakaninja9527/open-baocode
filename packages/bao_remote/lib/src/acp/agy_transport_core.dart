@@ -3,8 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
-import 'package:bao_agent/bao_agent.dart'
-    show AgentPaths, ForeignBrief, SessionStore, newUuid;
+import 'package:bao_agent/bao_agent.dart' show ForeignBrief;
+import 'package:bao_shared/conversation.dart' show AgentPaths, SessionStore, newUuid;
 import 'package:meta/meta.dart' show visibleForTesting;
 import 'package:path/path.dart' as p;
 
@@ -182,7 +182,10 @@ class AgyTransportCore {
     _model = options.model;
     _effort = options.effort;
     _sdkServers = [...options.sdkServers];
-    if (_syncLine case final line?) {
+    // ACP resume reuses the original system prompt. A new rule file
+    // needs a fresh ACP session with the existing handoff transcript.
+    if (_syncLine case final line?
+        when line.rules == options.flagSettings['baoRuleDigest']) {
       _agySession = line.session;
       _synced = line.synced;
       _handedOff = line.handedOff;
@@ -284,7 +287,7 @@ class AgyTransportCore {
     if (await runtime.version() == null) {
       throw const ClaudeUnavailable(
         'Antigravity is not installed',
-        detail: 'Install it in Settings → Models → Antigravity.',
+        detail: 'Install it in Settings → Channels → Antigravity.',
       );
     }
     final base = options.baseEnvironment ?? await ClaudeEnvironment.of();
@@ -730,7 +733,7 @@ class AgyTransportCore {
       }
     } on AgyUnavailable catch (unavailable) {
       error = unavailable.signIn
-          ? 'Sign in to Antigravity in Settings → Models → Antigravity.'
+          ? 'Sign in to Antigravity in Settings → Channels → Antigravity.'
           : '$unavailable';
     } on AcpError catch (failure) {
       error = turn.stalled
@@ -784,6 +787,7 @@ class AgyTransportCore {
       _store.note({
         'type': syncType,
         'agySessionId': _agySession,
+        'baoRuleDigest': ?options.flagSettings['baoRuleDigest'],
         'syncedUuid': _synced,
         'handedOff': _handedOff,
         'used': ?_used,
@@ -803,6 +807,7 @@ class AgyTransportCore {
           ? 'error_during_execution'
           : 'success',
       'is_error': error != null,
+      if (turn.stalled && !turn.cancelled) 'retry_interrupted': true,
       'result': ?error,
       'duration_ms': DateTime.now().difference(turn.begun).inMilliseconds,
       'usage': compactedOnly
@@ -2137,12 +2142,20 @@ class AgyTransportCore {
   static const syncType = 'antigravity-session';
 
   /// The last note of agy's session in the conversation's file.
-  ({String session, String? synced, int handedOff, int? used, int? size})?
+  ({
+    String session,
+    String? synced,
+    int handedOff,
+    int? used,
+    int? size,
+    Object? rules,
+  })?
   get _syncLine {
     for (final entry in _store.extras.reversed) {
       if (entry case {'type': syncType, 'agySessionId': final String id}) {
         return (
           session: id,
+          rules: entry['baoRuleDigest'],
           synced: entry['syncedUuid'] as String?,
           handedOff: (entry['handedOff'] as num?)?.toInt() ?? 0,
           used: (entry['used'] as num?)?.toInt(),
@@ -2322,7 +2335,7 @@ class AgyTransportCore {
         ...base,
         '_meta': {
           'antigravity': {
-            'systemPrompt': {'append': _appendedPrompt()},
+            'systemPrompt': {'append': submittedPrompt = _appendedPrompt()},
           },
         },
       });
@@ -2360,6 +2373,11 @@ class AgyTransportCore {
     }
     _swarmWatcher?.dispose();
     final watcher = SwarmWatcher(
+      // Never let an active worker time out before the first fallback poll
+      // when the host cannot deliver file-system notifications.
+      pollInterval: stallAfter < const Duration(milliseconds: 2400)
+          ? stallAfter ~/ 2
+          : const Duration(milliseconds: 1200),
       brainDir: brainDir,
       swarmId: session,
       activeSince: _processBornAt,
@@ -2570,12 +2588,13 @@ class AgyTransportCore {
   /// When [AgyLaunchOptions.ownPrompt] is set (e.g. a bot), keeps ACP's
   /// `systemPrompt.append` mechanism but omits coding-agent formatting rules
   /// and project CLAUDE.md/skills briefs so the bot's own instructions lead.
+  String? submittedPrompt;
   String _appendedPrompt() {
     if (options.ownPrompt) {
       _toldBrief = const ForeignBrief();
       return [
         if (options.instructions case final text? when text.isNotEmpty) text,
-        'Notes from BaoCode, the app you run in, come in <system-reminder> '
+        'Notes from Open-BaoCode, the app you run in, come in <system-reminder> '
             'tags in the user\'s messages: take them in, without mentioning '
             'them to the user. One may tell you what was said and done in this '
             'conversation with another model while you were not in it.',
@@ -2586,11 +2605,11 @@ class AgyTransportCore {
           AgyLaunchOptions.defaultAppendedSystemPrompt,
       if (options.instructions case final text? when text.isNotEmpty) text,
       ?(_toldBrief = _brief()).text,
-      'Notes from BaoCode, the app you run in, come in <system-reminder> '
+      'Notes from Open-BaoCode, the app you run in, come in <system-reminder> '
           'tags in the user\'s messages: take them in, without mentioning '
           'them to the user. One may tell you what was said and done in this '
           'conversation with another model while you were not in it. '
-          'Follow BaoCode\'s <citing_code>, <file_links>, and <formatting> '
+          'Follow Open-BaoCode\'s <citing_code>, <file_links>, and <formatting> '
           'rules over any conflicting link or image path rules above (in '
           'particular: use absolute paths without file://, and always wrap '
           'link or image paths containing spaces in angle brackets <...>).',
@@ -3756,6 +3775,27 @@ class AgyTransportCore {
     final isBrainArtifact = _isBrainArtifactPath(targetPath);
     final isPlanArtifact = _isPlanArtifactPath(targetPath);
     final diff = call.edits ? call.acp.diff : null;
+    if (call.edits && !isBrainArtifact && !isPlanArtifact) {
+      _emit({
+        'type': 'system',
+        'subtype': 'open_bao_changes',
+        'kind': 'blocks',
+        'tool_use_id': call.claudeId,
+        'parent_tool_use_id': call.parentToolUseId,
+        'failed': call.acp.failed,
+        'changes': [
+          for (final block in call.acp.diffs)
+            if (!_isBrainArtifactPath(block.path) &&
+                !_isPlanArtifactPath(block.path))
+              {
+                'path': block.path,
+                'oldText': block.oldText,
+                'newText': block.newText,
+              },
+          if (diff == null && targetPath != null) {'path': targetPath},
+        ],
+      });
+    }
     final needPlanText =
         call.edits &&
         !call.acp.failed &&

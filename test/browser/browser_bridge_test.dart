@@ -358,7 +358,7 @@ void main() {
     test(
       'creates a missing folder before writing the lock and port files',
       () async {
-        final nested = p.join(BrowserBridge.socketFolder!, 'nested', 'BaoCode');
+        final nested = p.join(BrowserBridge.socketFolder!, 'nested', 'Open-BaoCode');
         BrowserBridge.socketFolder = nested;
         await bridge.start();
         expect(Directory(nested).existsSync(), isTrue);
@@ -369,7 +369,7 @@ void main() {
       },
     );
 
-    test('default Windows portPath uses LocalAppData\\BaoCode, not TEMP', () {
+    test('default Windows portPath uses LocalAppData\\Open-BaoCode, not TEMP', () {
       final previous = BrowserBridge.socketFolder;
       BrowserBridge.socketFolder = null;
       addTearDown(() => BrowserBridge.socketFolder = previous);
@@ -385,11 +385,13 @@ void main() {
   test('the Windows manifest names the host beside it, for the extension '
       'alone', () {
     final manifest = jsonDecode(
-      File('windows/BrowserBridge/dev.baocode.browser.json').readAsStringSync(),
+      File(
+        'windows/BrowserBridge/io.github.bakaninja9527.openbaocode.browser.json',
+      ).readAsStringSync(),
     ) as Map<String, Object?>;
     expect(manifest, {
       'name': BrowserBridge.hostName,
-      'description': 'BaoCode',
+      'description': 'Open-BaoCode',
       'path': 'baocode-browser-host.exe',
       'type': 'stdio',
       'allowed_origins': [

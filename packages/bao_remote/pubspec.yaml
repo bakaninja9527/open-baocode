@@ -1,6 +1,6 @@
 name: bao_remote
 description: >-
-  BaoCode's remote host: the files, Git, search, Claude Code, terminals and
+  Open-BaoCode's remote host: the files, Git, search, Claude Code, terminals and
   language servers of a project on another machine, served by a headless
   program over one SSH connection. No Flutter in the library, so that the
   server compiles with `dart compile exe`.
@@ -12,6 +12,8 @@ environment:
   sdk: ^3.13.4
 
 dependencies:
+  bao_shared:
+    path: ../bao_shared
   bao_agent:
     path: ../bao_agent
   bao_conpty:

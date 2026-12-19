@@ -92,6 +92,13 @@ void main() {
     return d;
   }
 
+  String breakpointDetails(RealDebug d, DebugSession session, BaseBreakpoint bp) {
+    final stop = d.service.viewModel.focusedThread?.stoppedDetails;
+    return 'Adapter id ${bp.getIdFromAdapter(session.getId())}, '
+        'stop ${stop?.reason}, hits ${stop?.hitBreakpointIds}, '
+        'updates ${d.factory.events('breakpoint').length}, message ${bp.message}';
+  }
+
   Future<DebugSessionEndEvent> runToExit(RealDebug d, DebugSession session) async {
     final ended = Completer<DebugSessionEndEvent>();
     d.service.onDidEndSession((e) {
@@ -119,7 +126,7 @@ void main() {
     expect(session.capabilities.flag('supportsConfigurationDoneRequest'), isTrue);
     expect(frame.source.uri.fsPath(), _source);
     final bp = d.service.model.getBreakpoints().single;
-    expect(bp.verified, isTrue, reason: bp.message);
+    expect(bp.verified, isTrue, reason: breakpointDetails(d, session, bp));
     expect(bp.lineNumber, addLine);
     expect(d.host.breaks, greaterThanOrEqualTo(1));
 
@@ -182,7 +189,8 @@ void main() {
       d.service.viewModel.focusedThread!.stoppedDetails!.reason,
       anyOf('function breakpoint', 'breakpoint'),
     );
-    expect(d.service.model.getFunctionBreakpoints().single.verified, isTrue);
+    final function = d.service.model.getFunctionBreakpoints().single;
+    expect(function.verified, isTrue, reason: breakpointDetails(d, session, function));
     expect((await scopeValues(frame, 'Locals'))['limit'], '5');
 
     // The condition skips i = 0, 1, 2.

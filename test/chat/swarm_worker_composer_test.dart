@@ -234,6 +234,46 @@ Widget _composerHarness({
 void main() {
   group('SwarmWorkerComposer layout & alignment', () {
     testWidgets(
+      'native guidance stays in the editor until an acknowledgement',
+      (tester) async {
+        final controller = TextEditingController(text: 'please check');
+        addTearDown(controller.dispose);
+        final attempts = <Completer<bool>>[];
+        await tester.pumpWidget(
+          _composerHarness(
+            locale: const Locale('en'),
+            child: SwarmWorkerComposer(
+              workerName: 'Worker',
+              canSend: true,
+              controller: controller,
+              onDirect: (text) {
+                expect(text, 'please check');
+                final pending = Completer<bool>();
+                attempts.add(pending);
+                return pending.future;
+              },
+            ),
+          ),
+        );
+        await tester.tap(find.byType(TextField));
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        expect(attempts, hasLength(1));
+        expect(controller.text, 'please check');
+        attempts.single.complete(false);
+        await tester.pump();
+        expect(controller.text, 'please check');
+        expect(find.byIcon(Icons.refresh_rounded), findsOneWidget);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        expect(attempts, hasLength(2));
+        controller.text = 'new message';
+        attempts.last.complete(true);
+        await tester.pump();
+        expect(controller.text, 'new message');
+        expect(find.byIcon(Icons.refresh_rounded), findsNothing);
+      },
+    );
+    testWidgets(
       'prefix, hint, TextField line 1, and send button align on single line (zh & en)',
       (tester) async {
         for (final locale in const [Locale('zh'), Locale('en')]) {

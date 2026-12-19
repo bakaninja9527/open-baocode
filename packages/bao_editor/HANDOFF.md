@@ -2,7 +2,7 @@
 
 ## 目标、边界与当前结论
 
-用户的目标是**在当前 BaoCode Flutter 仓库中完整移植 Monaco Editor**，不是另起项目、嵌入 WebView 或只复刻外观。目录采用上游相对路径 `lib/monaco/vs/`，Flutter 平台适配在 `lib/monaco/flutter/`；应用接入层是 `../../lib/ide/ide_editor.dart`。目标尚未完成，**不能宣称 100% 兼容**。详细的源码映射、偏差及未完成项分别见同目录的 [PORTING.md](PORTING.md) 和 [PARITY.md](PARITY.md)。
+用户的目标是**在当前 Open-BaoCode Flutter 仓库中完整移植 Monaco Editor**，不是另起项目、嵌入 WebView 或只复刻外观。目录采用上游相对路径 `lib/monaco/vs/`，Flutter 平台适配在 `lib/monaco/flutter/`；应用接入层是 `../../lib/ide/ide_editor.dart`。目标尚未完成，**不能宣称 100% 兼容**。详细的源码映射、偏差及未完成项分别见同目录的 [PORTING.md](PORTING.md) 和 [PARITY.md](PARITY.md)。
 
 **2026-09-29 起自绘 Monaco 编辑器是 Fast IDE 默认编辑器**；`--dart-define=BAOCODE_NATIVE_EDITOR=false` 回退到 Flutter `TextField`（`IdeWorkbench`/`IdeEditor` 的 `nativeEditorEnabled` 参数同理）。IME、原生菜单与辅助功能仍缺平台验收，保留回退。用户已看过 macOS 实验效果并表示满意，明确要求后续**不要再观察/操作 GUI**；可以继续静态分析、自动测试及构建，但不需要重新打开预览。
 

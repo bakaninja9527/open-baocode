@@ -1,29 +1,31 @@
-import 'antigravity/antigravity_accounts_io.dart';
 import 'codex/codex_accounts_io.dart';
 import 'codex/codex_service.dart';
 import 'codex/codex_usage.dart';
 import 'model_provider.dart';
 import 'model_providers.dart';
 
-/// The accounts of every provider signed in to with them, as one
-/// [CodexService]: ChatGPT's ([CodexAccounts]) and Antigravity's
-/// ([AntigravityAccounts]), each provider's asked of its own.
+/// Older subscriptions can still be listed. Account operations on them
+/// never reach a network client, even after restoring a saved selection.
+class _RetiredSubscription extends CodexUnavailable {
+  @override
+  Future<CodexLogin> login(String providerId) async =>
+      throw const CodexException(ProviderProtocol.retiredMessage);
+  @override
+  String? error(String providerId, String accountId) =>
+      ProviderProtocol.retiredMessage;
+}
+
 class ProviderAccounts extends CodexService {
-  ProviderAccounts({
-    required this._providers,
-    required this.codex,
-    required this.antigravity,
-  }) {
+  ProviderAccounts({required this._providers, required this.codex}) {
     codex.addListener(notifyListeners);
-    antigravity.addListener(notifyListeners);
   }
 
   final ModelProviders Function() _providers;
   final CodexAccounts codex;
-  final AntigravityAccounts antigravity;
+  final _inactive = _RetiredSubscription();
 
   CodexService _of(ProviderProtocol? protocol) =>
-      protocol == ProviderProtocol.antigravity ? antigravity : codex;
+      protocol == ProviderProtocol.codex ? codex : _inactive;
 
   CodexService _for(ModelProvider provider) => _of(provider.protocol);
 
@@ -115,7 +117,7 @@ class ProviderAccounts extends CodexService {
   @override
   void dispose() {
     codex.removeListener(notifyListeners);
-    antigravity.removeListener(notifyListeners);
+    _inactive.dispose();
     super.dispose();
   }
 }

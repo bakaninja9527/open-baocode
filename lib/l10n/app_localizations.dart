@@ -181,7 +181,7 @@ abstract class AppLocalizations {
   /// No description provided for @languageSettingsDescription.
   ///
   /// In en, this message translates to:
-  /// **'The language of BaoCode\'s menus, views and messages. Changes apply at once.'**
+  /// **'The language of Open-BaoCode\'s menus, views and messages. Changes apply at once.'**
   String get languageSettingsDescription;
 
   /// Follow System, with the language the system's resolves to, named in its own language.
@@ -2881,7 +2881,7 @@ abstract class AppLocalizations {
   /// No description provided for @menuAboutBaoCode.
   ///
   /// In en, this message translates to:
-  /// **'About BaoCode'**
+  /// **'About Open-BaoCode'**
   String get menuAboutBaoCode;
 
   /// Tooltip.
@@ -2959,7 +2959,7 @@ abstract class AppLocalizations {
   /// No description provided for @browserOtherApp.
   ///
   /// In en, this message translates to:
-  /// **'Another BaoCode is connected to the browser.'**
+  /// **'Another Open-BaoCode is connected to the browser.'**
   String get browserOtherApp;
 
   /// The card in the conversation while an agent watches the user do something in their browser (browser_watch), recording it.
@@ -2971,7 +2971,7 @@ abstract class AppLocalizations {
   /// No description provided for @browserWatchHint.
   ///
   /// In en, this message translates to:
-  /// **'Do it in the BaoCode tab of your browser. When you\'re done, click Done here or the BaoCode button in the browser\'s toolbar.'**
+  /// **'Do it in the Open-BaoCode tab of your browser. When you\'re done, click Done here or the Open-BaoCode button in the browser\'s toolbar.'**
   String get browserWatchHint;
 
   /// No description provided for @browserWatchSteps.
@@ -3313,7 +3313,7 @@ abstract class AppLocalizations {
   /// No description provided for @aboutDescription.
   ///
   /// In en, this message translates to:
-  /// **'Agents run Claude Code as a local process; what they do — messages, tools, diffs and panels — is shown here.'**
+  /// **'Work with local coding agents, review changes and manage projects in one workspace.'**
   String get aboutDescription;
 
   /// The title of an agent before its first message names it.
@@ -5299,7 +5299,7 @@ abstract class AppLocalizations {
   /// Shown on the inline pill when a conversation switches between kernels (e.g. Claude Code to Antigravity ACP or back).
   ///
   /// In en, this message translates to:
-  /// **'Context moved losslessly from {from} to {to}'**
+  /// **'Conversation switched from {from} to {to}'**
   String noticeKernelSwitch(String from, String to);
 
   /// Shown on the inline divider when a runtime switches accounts mid-conversation (e.g. remote SSH Antigravity account switch), with a masked email.
@@ -6694,19 +6694,13 @@ abstract class AppLocalizations {
   /// **'Who the commits and pull requests an agent writes credit. Applies to agents started after a change; Claude Code only for now.'**
   String get generalSettingsCommitAttributionDescription;
 
-  /// Settings → General → Claude Code row: what runs Claude Code sessions, BaoCode's built-in core (written in Dart) or the Claude Code CLI.
+  /// Settings → Engines → Claude Code row: what runs Claude Code sessions, Open-BaoCode's built-in core (written in Dart) or the Claude Code CLI.
   ///
   /// In en, this message translates to:
   /// **'Core'**
   String get generalSettingsClaudeCore;
 
-  /// No description provided for @generalSettingsClaudeCoreDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'Claude Code CLI: Anthropic\'s own program, with this machine\'s sign-in and setup; pick it to use a Claude subscription. Built-in: comes with BaoCode, and uses only the models added in Settings → Models. By default, the CLI where this machine has Claude Code, else the built-in core; the CLI, picked where there is none, is downloaded for you. Changes apply to new sessions.'**
-  String get generalSettingsClaudeCoreDescription;
-
-  /// Claude Code core choice: BaoCode's own agent core, written in Dart and run inside the app.
+  /// Claude Code core choice: Open-BaoCode's own agent core, written in Dart and run inside the app.
   ///
   /// In en, this message translates to:
   /// **'Built-in'**
@@ -6943,7 +6937,7 @@ abstract class AppLocalizations {
   /// No description provided for @trayShow.
   ///
   /// In en, this message translates to:
-  /// **'Show BaoCode'**
+  /// **'Show Open-BaoCode'**
   String get trayShow;
 
   /// Tray menu header over the agents waiting on the user.
@@ -6967,7 +6961,7 @@ abstract class AppLocalizations {
   /// No description provided for @trayQuit.
   ///
   /// In en, this message translates to:
-  /// **'Quit BaoCode'**
+  /// **'Quit Open-BaoCode'**
   String get trayQuit;
 
   /// Notification: the agent waits on the user.
@@ -9380,7 +9374,7 @@ abstract class AppLocalizations {
   /// No description provided for @kbUnknownContextKeys.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{BaoCode does not know the context key {keys}: this keybinding never applies.} other{BaoCode does not know the context keys {keys}: this keybinding never applies.}}'**
+  /// **'{count, plural, =1{Open-BaoCode does not know the context key {keys}: this keybinding never applies.} other{Open-BaoCode does not know the context keys {keys}: this keybinding never applies.}}'**
   String kbUnknownContextKeys(int count, String keys);
 
   /// No description provided for @kbChangeFailed.
@@ -9518,7 +9512,7 @@ abstract class AppLocalizations {
   /// No description provided for @kbCannotReadKey.
   ///
   /// In en, this message translates to:
-  /// **'BaoCode cannot read the key “{key}”: this keybinding never applies.'**
+  /// **'Open-BaoCode cannot read the key “{key}”: this keybinding never applies.'**
   String kbCannotReadKey(String key);
 
   /// No description provided for @kbNotSupported.
@@ -9530,7 +9524,7 @@ abstract class AppLocalizations {
   /// No description provided for @kbNotSupportedHover.
   ///
   /// In en, this message translates to:
-  /// **'BaoCode does not have this command: the keybinding is kept, but does nothing.'**
+  /// **'Open-BaoCode does not have this command: the keybinding is kept, but does nothing.'**
   String get kbNotSupportedHover;
 
   /// No description provided for @kbPressKeys.
@@ -9620,37 +9614,37 @@ abstract class AppLocalizations {
   /// No description provided for @dataDirAlreadyHolds.
   ///
   /// In en, this message translates to:
-  /// **'The folder already holds BaoCode data'**
+  /// **'The folder already holds Open-BaoCode data'**
   String get dataDirAlreadyHolds;
 
   /// No description provided for @dataDirMoveBack.
   ///
   /// In en, this message translates to:
-  /// **'Move BaoCode\'s data back to the default folder?'**
+  /// **'Move Open-BaoCode\'s data back to the default folder?'**
   String get dataDirMoveBack;
 
   /// No description provided for @dataDirMoveHere.
   ///
   /// In en, this message translates to:
-  /// **'Move BaoCode\'s data to this folder?'**
+  /// **'Move Open-BaoCode\'s data to this folder?'**
   String get dataDirMoveHere;
 
   /// No description provided for @dataDirUseAsIsDetail.
   ///
   /// In en, this message translates to:
-  /// **'After a restart BaoCode uses the data there as it is; nothing is copied, and the current folder keeps yours.'**
+  /// **'After a restart Open-BaoCode uses the data there as it is; nothing is copied, and the current folder keeps yours.'**
   String get dataDirUseAsIsDetail;
 
   /// No description provided for @dataDirCopyDetail.
   ///
   /// In en, this message translates to:
-  /// **'BaoCode copies its settings, keybindings, language servers and state there, and uses that folder after a restart.'**
+  /// **'Open-BaoCode copies its settings, keybindings, language servers and state there, and uses that folder after a restart.'**
   String get dataDirCopyDetail;
 
   /// No description provided for @dataDirOtherFiles.
   ///
   /// In en, this message translates to:
-  /// **'The folder holds other files: they stay, beside BaoCode\'s own.'**
+  /// **'The folder holds other files: they stay, beside Open-BaoCode\'s own.'**
   String get dataDirOtherFiles;
 
   /// No description provided for @dataDirUseItsData.
@@ -9692,13 +9686,13 @@ abstract class AppLocalizations {
   /// No description provided for @dataDirRestartTitle.
   ///
   /// In en, this message translates to:
-  /// **'Restart BaoCode to use the new data folder'**
+  /// **'Restart Open-BaoCode to use the new data folder'**
   String get dataDirRestartTitle;
 
   /// No description provided for @dataDirRestartDetail.
   ///
   /// In en, this message translates to:
-  /// **'BaoCode keeps using {current} until it restarts. The next start uses {next}, and offers to remove what is left in the old one.'**
+  /// **'Open-BaoCode keeps using {current} until it restarts. The next start uses {next}, and offers to remove what is left in the old one.'**
   String dataDirRestartDetail(String current, String next);
 
   /// No description provided for @dataDirTheNewFolder.
@@ -9710,7 +9704,7 @@ abstract class AppLocalizations {
   /// No description provided for @quitConfirmMessage.
   ///
   /// In en, this message translates to:
-  /// **'Quit BaoCode?'**
+  /// **'Quit Open-BaoCode?'**
   String get quitConfirmMessage;
 
   /// No description provided for @quitConfirmDetail.
@@ -9770,7 +9764,7 @@ abstract class AppLocalizations {
   /// No description provided for @dataDirDescription.
   ///
   /// In en, this message translates to:
-  /// **'Where BaoCode keeps your settings, keybindings, language servers and its own state. Other programs keep files there too (the web view\'s caches); BaoCode never moves or removes those.'**
+  /// **'Where Open-BaoCode keeps your settings, keybindings, language servers and its own state. Other programs keep files there too (the web view\'s caches); Open-BaoCode never moves or removes those.'**
   String get dataDirDescription;
 
   /// No description provided for @dataDirCurrentFolder.
@@ -9818,19 +9812,19 @@ abstract class AppLocalizations {
   /// No description provided for @dataDirSettingUnreadable.
   ///
   /// In en, this message translates to:
-  /// **'BaoCode\'s data folder setting cannot be read'**
+  /// **'Open-BaoCode\'s data folder setting cannot be read'**
   String get dataDirSettingUnreadable;
 
   /// No description provided for @dataDirCannotWrite.
   ///
   /// In en, this message translates to:
-  /// **'BaoCode cannot write to its data folder'**
+  /// **'Open-BaoCode cannot write to its data folder'**
   String get dataDirCannotWrite;
 
   /// No description provided for @dataDirUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'BaoCode\'s data folder is not available'**
+  /// **'Open-BaoCode\'s data folder is not available'**
   String get dataDirUnavailable;
 
   /// No description provided for @dataDirWhereEnv.
@@ -9842,7 +9836,7 @@ abstract class AppLocalizations {
   /// No description provided for @dataDirWhereFixPointer.
   ///
   /// In en, this message translates to:
-  /// **'Fix or delete {file} and try again; BaoCode changes it only if you choose another folder.'**
+  /// **'Fix or delete {file} and try again; Open-BaoCode changes it only if you choose another folder.'**
   String dataDirWhereFixPointer(String file);
 
   /// No description provided for @dataDirWherePointer.
@@ -9878,13 +9872,13 @@ abstract class AppLocalizations {
   /// No description provided for @dataDirRemoveOldTitle.
   ///
   /// In en, this message translates to:
-  /// **'Remove the data BaoCode left in its previous folder?'**
+  /// **'Remove the data Open-BaoCode left in its previous folder?'**
   String get dataDirRemoveOldTitle;
 
   /// No description provided for @dataDirRemoveOldDetail.
   ///
   /// In en, this message translates to:
-  /// **'BaoCode now keeps its data in {current}. Only its own items are removed from the previous folder ({items}); the folder and everything else in it stay.'**
+  /// **'Open-BaoCode now keeps its data in {current}. Only its own items are removed from the previous folder ({items}); the folder and everything else in it stay.'**
   String dataDirRemoveOldDetail(String current, String items);
 
   /// No description provided for @dataDirRemove.
@@ -9908,7 +9902,7 @@ abstract class AppLocalizations {
   /// No description provided for @dataDirRemoveOldInUseDetail.
   ///
   /// In en, this message translates to:
-  /// **'Files in {items} are in use, perhaps by another program. Everything else was removed; BaoCode offers to remove the rest the next time it starts.'**
+  /// **'Files in {items} are in use, perhaps by another program. Everything else was removed; Open-BaoCode offers to remove the rest the next time it starts.'**
   String dataDirRemoveOldInUseDetail(String items);
 
   /// No description provided for @impTitle.
@@ -10238,7 +10232,7 @@ abstract class AppLocalizations {
   /// No description provided for @shellCommandOccupied.
   ///
   /// In en, this message translates to:
-  /// **'{path} already runs another app\'s \'{name}\' command. Replace it with BaoCode\'s?'**
+  /// **'{path} already runs another app\'s \'{name}\' command. Replace it with Open-BaoCode\'s?'**
   String shellCommandOccupied(String path, String name);
 
   /// No description provided for @shellCommandReplace.
@@ -10268,7 +10262,7 @@ abstract class AppLocalizations {
   /// No description provided for @generalSettingsMainWindowDescription.
   ///
   /// In en, this message translates to:
-  /// **'What BaoCode opens to: the agents, or the IDE windows (as Restore Windows says), never both. By default, wherever it was left when it last quit.'**
+  /// **'What Open-BaoCode opens to: the agents, or the IDE windows (as Restore Windows says), never both. By default, wherever it was left when it last quit.'**
   String get generalSettingsMainWindowDescription;
 
   /// No description provided for @generalSettingsMainWindowLabel.
@@ -10436,7 +10430,7 @@ abstract class AppLocalizations {
   /// No description provided for @claudePathInUseDownloaded.
   ///
   /// In en, this message translates to:
-  /// **'In use: Claude Code {version}, downloaded by BaoCode'**
+  /// **'In use: Claude Code {version}, downloaded by Open-BaoCode'**
   String claudePathInUseDownloaded(String version);
 
   /// No description provided for @claudePathMissing.
@@ -10718,7 +10712,7 @@ abstract class AppLocalizations {
   /// No description provided for @generalSettingsShellCommandDescription.
   ///
   /// In en, this message translates to:
-  /// **'Open files and folders in BaoCode from a terminal: \'code <path>\'. Installed at {location}.'**
+  /// **'Open files and folders in Open-BaoCode from a terminal: \'code <path>\'. Installed at {location}.'**
   String generalSettingsShellCommandDescription(String location);
 
   /// No description provided for @generalSettingsShellCommandInstalled.
@@ -11228,7 +11222,7 @@ abstract class AppLocalizations {
   /// No description provided for @modelsBuiltinName.
   ///
   /// In en, this message translates to:
-  /// **'Claude Code (this machine\'s setup)'**
+  /// **'Claude Code'**
   String get modelsBuiltinName;
 
   /// No description provided for @modelsBuiltinDefault.
@@ -11240,7 +11234,7 @@ abstract class AppLocalizations {
   /// No description provided for @modelsBuiltinBadge.
   ///
   /// In en, this message translates to:
-  /// **'Built-in'**
+  /// **'Local'**
   String get modelsBuiltinBadge;
 
   /// No description provided for @modelsBuiltinDescription.
@@ -11267,30 +11261,6 @@ abstract class AppLocalizations {
   /// **'Drag to reorder'**
   String get modelsDragToReorder;
 
-  /// No description provided for @modelsFeaturedWhy.
-  ///
-  /// In en, this message translates to:
-  /// **'Why am I seeing this?'**
-  String get modelsFeaturedWhy;
-
-  /// No description provided for @modelsFeaturedNote.
-  ///
-  /// In en, this message translates to:
-  /// **'These sites are officially listed by BaoCode'**
-  String get modelsFeaturedNote;
-
-  /// No description provided for @modelsFeaturedNoteHow.
-  ///
-  /// In en, this message translates to:
-  /// **'Add the one-click import to be listed too, for free'**
-  String get modelsFeaturedNoteHow;
-
-  /// No description provided for @modelsFeaturedNoteLink.
-  ///
-  /// In en, this message translates to:
-  /// **'List My Site Too'**
-  String get modelsFeaturedNoteLink;
-
   /// No description provided for @modelsImportTitle.
   ///
   /// In en, this message translates to:
@@ -11314,12 +11284,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Key'**
   String get modelsImportKeyLabel;
-
-  /// No description provided for @modelsImportListedBadge.
-  ///
-  /// In en, this message translates to:
-  /// **'Officially listed'**
-  String get modelsImportListedBadge;
 
   /// No description provided for @modelsImportNoKey.
   ///
@@ -11390,7 +11354,7 @@ abstract class AppLocalizations {
   /// No description provided for @modelsImportInvalidDetail.
   ///
   /// In en, this message translates to:
-  /// **'It needs a base URL (http or https) and a protocol BaoCode knows. Ask the site for a new link, or add the upstream by hand in Settings → Models.'**
+  /// **'Check the server URL and protocol, or add the provider in Settings → Channels.'**
   String get modelsImportInvalidDetail;
 
   /// No description provided for @modelsAddProvider.
@@ -11480,7 +11444,7 @@ abstract class AppLocalizations {
   /// No description provided for @modelsAccountsDescriptionAntigravity.
   ///
   /// In en, this message translates to:
-  /// **'Sign in with Google to use Antigravity\'s models (Gemini, Claude) on your plan\'s quota, always on BaoCode\'s own core. Each group of models has a quota of its own: an account out of one gives way to the next for those models alone. Google may suspend an account it sees used outside Antigravity: use one you can afford to lose.'**
+  /// **'Sign in with Google to use Antigravity\'s models (Gemini, Claude) on your plan\'s quota, always on Open-BaoCode\'s own core. Each group of models has a quota of its own: an account out of one gives way to the next for those models alone. Google may suspend an account it sees used outside Antigravity: use one you can afford to lose.'**
   String get modelsAccountsDescriptionAntigravity;
 
   /// No description provided for @modelsAccountsNone.
@@ -11552,7 +11516,7 @@ abstract class AppLocalizations {
   /// No description provided for @modelsAccountsImportConfirmDetail.
   ///
   /// In en, this message translates to:
-  /// **'BaoCode will keep the credentials securely without changing the original file or actively refreshing tokens during import. Renewing them later may rotate the refresh token and require the original tool to sign in again. Only import credentials you are authorized to use.'**
+  /// **'Open-BaoCode will keep the credentials securely without changing the original file or actively refreshing tokens during import. Renewing them later may rotate the refresh token and require the original tool to sign in again. Only import credentials you are authorized to use.'**
   String get modelsAccountsImportConfirmDetail;
 
   /// No description provided for @modelsAccountsImportFailed.
@@ -12002,13 +11966,13 @@ abstract class AppLocalizations {
   /// No description provided for @agyProtocolDescription.
   ///
   /// In en, this message translates to:
-  /// **'BaoCode drives the Antigravity CLI on this machine over ACP, the Agent Client Protocol: not through the local proxy.'**
+  /// **'Open-BaoCode drives the Antigravity CLI on this machine over ACP, the Agent Client Protocol: not through the local proxy.'**
   String get agyProtocolDescription;
 
   /// No description provided for @agyCliDescription.
   ///
   /// In en, this message translates to:
-  /// **'Google\'s own Antigravity CLI, which BaoCode installs and keeps up to date. BaoCode talks to it only over its official ACP, entirely within Google\'s ACP policy: no risk of an account ban.'**
+  /// **'Google\'s own Antigravity CLI, which Open-BaoCode installs and keeps up to date. Open-BaoCode talks to it only over its official ACP, entirely within Google\'s ACP policy: no risk of an account ban.'**
   String get agyCliDescription;
 
   /// No description provided for @agyVersion.
@@ -12116,7 +12080,7 @@ abstract class AppLocalizations {
   /// No description provided for @agyQuotaHowWeCheckDetail.
   ///
   /// In en, this message translates to:
-  /// **'BaoCode runs the official unmodified Antigravity CLI command to fetch your quota. It executes the CLI\'s built-in local /usage command with zero model calls or token cost, never reads your keychain or extracts OAuth tokens, and never calls undocumented internal APIs. Results are cached locally and refreshed only on demand when you click Refresh or open the context panel—no background polling.'**
+  /// **'Open-BaoCode runs the official unmodified Antigravity CLI command to fetch your quota. It executes the CLI\'s built-in local /usage command with zero model calls or token cost, never reads your keychain or extracts OAuth tokens, and never calls undocumented internal APIs. Results are cached locally and refreshed only on demand when you click Refresh or open the context panel—no background polling.'**
   String get agyQuotaHowWeCheckDetail;
 
   /// No description provided for @agyQuotaNotChecked.
@@ -12452,7 +12416,7 @@ abstract class AppLocalizations {
   /// No description provided for @modelsRolesDescription.
   ///
   /// In en, this message translates to:
-  /// **'Which model Claude Code uses for each part of its work. Unset, the model picked stands in. All but the main model may be another upstream\'s: BaoCode\'s local proxy sends their requests there.'**
+  /// **'Which model Claude Code uses for each part of its work. Unset, the model picked stands in. All but the main model may be another upstream\'s: Open-BaoCode\'s local proxy sends their requests there.'**
   String get modelsRolesDescription;
 
   /// No description provided for @modelsRoleUnset.
@@ -12980,7 +12944,7 @@ abstract class AppLocalizations {
   /// No description provided for @modelsAuxiliaryBuiltin.
   ///
   /// In en, this message translates to:
-  /// **'Claude Code Haiku (this machine\'s setup)'**
+  /// **'Claude Code Haiku'**
   String get modelsAuxiliaryBuiltin;
 
   /// No description provided for @settingsSectionUpdates.
@@ -12998,7 +12962,7 @@ abstract class AppLocalizations {
   /// No description provided for @updatesSettingsDescription.
   ///
   /// In en, this message translates to:
-  /// **'BaoCode looks for new versions on baocode.dev.'**
+  /// **'Open-BaoCode looks for new versions on GitHub Releases.'**
   String get updatesSettingsDescription;
 
   /// No description provided for @updateCurrentVersion.
@@ -13034,37 +12998,37 @@ abstract class AppLocalizations {
   /// No description provided for @updateUpToDate.
   ///
   /// In en, this message translates to:
-  /// **'BaoCode is up to date.'**
+  /// **'Open-BaoCode is up to date.'**
   String get updateUpToDate;
 
   /// No description provided for @updateAvailable.
   ///
   /// In en, this message translates to:
-  /// **'BaoCode {version} is available.'**
+  /// **'Open-BaoCode {version} is available.'**
   String updateAvailable(String version);
 
   /// No description provided for @updateReady.
   ///
   /// In en, this message translates to:
-  /// **'BaoCode {version} has been downloaded. Restart to update.'**
+  /// **'Open-BaoCode {version} has been downloaded. Restart to update.'**
   String updateReady(String version);
 
   /// No description provided for @updateDownloading.
   ///
   /// In en, this message translates to:
-  /// **'Downloading BaoCode {version}…'**
+  /// **'Downloading Open-BaoCode {version}…'**
   String updateDownloading(String version);
 
   /// No description provided for @updateDownloadingProgress.
   ///
   /// In en, this message translates to:
-  /// **'Downloading BaoCode {version}… {percent}%'**
+  /// **'Downloading Open-BaoCode {version}… {percent}%'**
   String updateDownloadingProgress(String version, int percent);
 
   /// No description provided for @updateMandatory.
   ///
   /// In en, this message translates to:
-  /// **'This version of BaoCode is no longer supported. Update to {version} to keep using it.'**
+  /// **'This version of Open-BaoCode is no longer supported. Update to {version} to keep using it.'**
   String updateMandatory(String version);
 
   /// No description provided for @updateRestartNow.
@@ -13094,7 +13058,7 @@ abstract class AppLocalizations {
   /// No description provided for @updateFailed.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t update BaoCode: {error}'**
+  /// **'Couldn\'t update Open-BaoCode: {error}'**
   String updateFailed(String error);
 
   /// No description provided for @updateCheckFailed.
@@ -13112,13 +13076,13 @@ abstract class AppLocalizations {
   /// No description provided for @updateUnsupported.
   ///
   /// In en, this message translates to:
-  /// **'This build of BaoCode doesn\'t update itself.'**
+  /// **'This build of Open-BaoCode doesn\'t update itself.'**
   String get updateUnsupported;
 
   /// No description provided for @updateManual.
   ///
   /// In en, this message translates to:
-  /// **'BaoCode can\'t update itself here ({reason}). Download the new version from baocode.dev.'**
+  /// **'Open-BaoCode can\'t update itself here ({reason}). Download the new version from GitHub Releases.'**
   String updateManual(String reason);
 
   /// No description provided for @updateOpenDownloadPage.
@@ -13130,7 +13094,7 @@ abstract class AppLocalizations {
   /// No description provided for @updateUnfinished.
   ///
   /// In en, this message translates to:
-  /// **'BaoCode {version} wasn\'t installed: this is still {current}. Try again from Settings > Updates, or download it from baocode.dev.'**
+  /// **'Open-BaoCode {version} wasn\'t installed: this is still {current}. Try again from Settings > Updates, or download it from GitHub Releases.'**
   String updateUnfinished(String version, String current);
 
   /// No description provided for @updateShowLog.
@@ -13160,7 +13124,7 @@ abstract class AppLocalizations {
   /// No description provided for @updateModeDescription.
   ///
   /// In en, this message translates to:
-  /// **'Whether BaoCode looks for new versions by itself (update.mode).'**
+  /// **'Whether Open-BaoCode looks for new versions by itself (update.mode).'**
   String get updateModeDescription;
 
   /// The update mode dropdown, as read out.
@@ -13196,7 +13160,7 @@ abstract class AppLocalizations {
   /// No description provided for @diagnosticsDescription.
   ///
   /// In en, this message translates to:
-  /// **'Send BaoCode\'s error logs and the crash and hang reports the system kept of it to its developers to help track down a problem. Nothing is sent until you upload.'**
+  /// **'Send Open-BaoCode\'s error logs and the crash and hang reports the system kept of it to its developers to help track down a problem. Nothing is sent until you upload.'**
   String get diagnosticsDescription;
 
   /// No description provided for @diagnosticsUpload.
@@ -13268,7 +13232,7 @@ abstract class AppLocalizations {
   /// No description provided for @diagnosticsUploadedDetail.
   ///
   /// In en, this message translates to:
-  /// **'Give this ID to BaoCode\'s developers so they can find these logs.'**
+  /// **'Give this ID to Open-BaoCode\'s developers so they can find these logs.'**
   String get diagnosticsUploadedDetail;
 
   /// No description provided for @diagnosticsOmittedDumps.
@@ -13742,7 +13706,7 @@ abstract class AppLocalizations {
   /// No description provided for @appearanceSettingsReplyImageBrandingDescription.
   ///
   /// In en, this message translates to:
-  /// **'Show the BaoCode mark in the bottom-right corner when copying a reply as an image.'**
+  /// **'Show the Open-BaoCode mark in the bottom-right corner when copying a reply as an image.'**
   String get appearanceSettingsReplyImageBrandingDescription;
 
   /// A full date with year for a chat date divider: month is 1 to 12.
@@ -13994,13 +13958,13 @@ abstract class AppLocalizations {
   /// No description provided for @generalSettingsContextMenuDescription.
   ///
   /// In en, this message translates to:
-  /// **'Adds \"Open with BaoCode\" (a new agent) and \"Open with Fast Ide\" (a new IDE window) to the context menu of files, folders and a folder\'s background.'**
+  /// **'Adds \"Open with Open-BaoCode\" (a new agent) and \"Open with Fast Ide\" (a new IDE window) to the context menu of files, folders and a folder\'s background.'**
   String get generalSettingsContextMenuDescription;
 
   /// No description provided for @generalSettingsContextMenuMacNote.
   ///
   /// In en, this message translates to:
-  /// **'Finder\'s own setting is in System Settings\' extensions, where the BaoCode extension can also be turned on and off.'**
+  /// **'Finder\'s own setting is in System Settings\' extensions, where the Open-BaoCode extension can also be turned on and off.'**
   String get generalSettingsContextMenuMacNote;
 
   /// No description provided for @generalSettingsContextMenuOn.
@@ -14231,7 +14195,7 @@ abstract class AppLocalizations {
   /// **'Installing Claude Code on {host}… {percent}%'**
   String remoteInstallingClaudeProgress(String host, int percent);
 
-  /// Shown over the chat while Claude Code is downloaded into BaoCode's data folder, the user having none that runs (or only one too old), before the agent starts.
+  /// Shown over the chat while Claude Code is downloaded into Open-BaoCode's data folder, the user having none that runs (or only one too old), before the agent starts.
   ///
   /// In en, this message translates to:
   /// **'Downloading Claude Code… {percent}%'**
@@ -14324,7 +14288,7 @@ abstract class AppLocalizations {
   /// No description provided for @tipsSetupTitle.
   ///
   /// In en, this message translates to:
-  /// **'Set Up BaoCode'**
+  /// **'Set Up Open-BaoCode'**
   String get tipsSetupTitle;
 
   /// No description provided for @tipsSetupCount.
@@ -14378,7 +14342,7 @@ abstract class AppLocalizations {
   /// No description provided for @tipsUpdated.
   ///
   /// In en, this message translates to:
-  /// **'BaoCode was updated to {version}. New: {features}.'**
+  /// **'Open-BaoCode was updated to {version}. New: {features}.'**
   String tipsUpdated(String version, String features);
 
   /// No description provided for @tipsListSeparator.
@@ -14402,7 +14366,7 @@ abstract class AppLocalizations {
   /// No description provided for @tipContextMenuBody.
   ///
   /// In en, this message translates to:
-  /// **'Open files and folders in BaoCode from their context menu.'**
+  /// **'Open files and folders in Open-BaoCode from their context menu.'**
   String get tipContextMenuBody;
 
   /// No description provided for @tipShellCommandTitle.
@@ -14414,7 +14378,7 @@ abstract class AppLocalizations {
   /// No description provided for @tipShellCommandBody.
   ///
   /// In en, this message translates to:
-  /// **'Open folders in BaoCode from a terminal: {name} <path>.'**
+  /// **'Open folders in Open-BaoCode from a terminal: {name} <path>.'**
   String tipShellCommandBody(String name);
 
   /// No description provided for @tipImportKeybindingsTitle.
@@ -14440,36 +14404,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show Setup Guide'**
   String get cmdShowSetupGuide;
-
-  /// No description provided for @cmdStarOnGitHub.
-  ///
-  /// In en, this message translates to:
-  /// **'Star BaoCode on GitHub'**
-  String get cmdStarOnGitHub;
-
-  /// No description provided for @starPromptMessage.
-  ///
-  /// In en, this message translates to:
-  /// **'Enjoying BaoCode?'**
-  String get starPromptMessage;
-
-  /// No description provided for @starPromptDetail.
-  ///
-  /// In en, this message translates to:
-  /// **'BaoCode is free and open source. If it helps you, a star on GitHub helps other people find it.'**
-  String get starPromptDetail;
-
-  /// No description provided for @starPromptStar.
-  ///
-  /// In en, this message translates to:
-  /// **'Star on GitHub'**
-  String get starPromptStar;
-
-  /// No description provided for @starPromptLater.
-  ///
-  /// In en, this message translates to:
-  /// **'Maybe Later'**
-  String get starPromptLater;
 
   /// No description provided for @cmdResetFeatureTips.
   ///
@@ -14756,7 +14690,7 @@ abstract class AppLocalizations {
   /// No description provided for @networkSettingsDescription.
   ///
   /// In en, this message translates to:
-  /// **'How BaoCode and the Claude Code it starts reach the internet.'**
+  /// **'How Open-BaoCode and the Claude Code it starts reach the internet.'**
   String get networkSettingsDescription;
 
   /// No description provided for @networkProxy.
@@ -14768,7 +14702,7 @@ abstract class AppLocalizations {
   /// No description provided for @networkProxyDescription.
   ///
   /// In en, this message translates to:
-  /// **'The proxy for BaoCode and Claude Code (http.proxyMode). System Proxy follows the system\'s settings, such as Clash\'s system proxy. New sessions take a change; restart a running one for it.'**
+  /// **'The proxy for Open-BaoCode and Claude Code (http.proxyMode). System Proxy follows the system\'s settings, such as Clash\'s system proxy. New sessions take a change; restart a running one for it.'**
   String get networkProxyDescription;
 
   /// The proxy dropdown, as read out.
@@ -14864,7 +14798,7 @@ abstract class AppLocalizations {
   /// No description provided for @networkProxyStatusAutoConfig.
   ///
   /// In en, this message translates to:
-  /// **'Direct: the system sets its proxy with an auto-config (PAC) file, which BaoCode doesn\'t follow. Turn on Clash\'s system proxy, or enter the address manually.'**
+  /// **'Direct: the system sets its proxy with an auto-config (PAC) file, which Open-BaoCode doesn\'t follow. Turn on Clash\'s system proxy, or enter the address manually.'**
   String get networkProxyStatusAutoConfig;
 
   /// No description provided for @networkProxyRefresh.
@@ -15008,7 +14942,7 @@ abstract class AppLocalizations {
   /// No description provided for @extsCapabilityPartialDetail.
   ///
   /// In en, this message translates to:
-  /// **'Its themes apply; the rest of it does nothing in BaoCode.'**
+  /// **'Its themes apply; the rest of it does nothing in Open-BaoCode.'**
   String get extsCapabilityPartialDetail;
 
   /// No description provided for @extsEngineIncompatible.
@@ -15374,7 +15308,7 @@ abstract class AppLocalizations {
   /// No description provided for @extsCapabilityUnsupportedDetail.
   ///
   /// In en, this message translates to:
-  /// **'It has no color or file icon theme: BaoCode only uses themes from extensions.'**
+  /// **'It has no color or file icon theme: Open-BaoCode only uses themes from extensions.'**
   String get extsCapabilityUnsupportedDetail;
 
   /// No description provided for @extsFindingCode.
@@ -15560,7 +15494,7 @@ abstract class AppLocalizations {
   /// No description provided for @mobileSettingsDescription.
   ///
   /// In en, this message translates to:
-  /// **'Follow and drive this computer\'s agents from BaoCode on your phone: directly on the same network, across the internet through a hole punched in the routers between them, or through BaoCode\'s relay when neither works. What goes between them is end-to-end encrypted; a relay cannot read it.'**
+  /// **'Pair a compatible phone client for direct access. You may also specify your own relays.'**
   String get mobileSettingsDescription;
 
   /// No description provided for @mobileAllow.
@@ -15620,7 +15554,7 @@ abstract class AppLocalizations {
   /// No description provided for @mobilePairDescription.
   ///
   /// In en, this message translates to:
-  /// **'Scan the code with BaoCode on the phone (Me → Paired computers → Pair a computer), or pick this computer under Nearby Computers there.'**
+  /// **'Scan the pairing code in a compatible client, or select this computer on the same network.'**
   String get mobilePairDescription;
 
   /// No description provided for @mobilePairShow.
@@ -15652,18 +15586,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Click to copy the link, to paste on the phone'**
   String get mobilePairQrHint;
-
-  /// No description provided for @mobileGetApp.
-  ///
-  /// In en, this message translates to:
-  /// **'Get the Phone App'**
-  String get mobileGetApp;
-
-  /// No description provided for @mobileGetAppDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'Scan with the phone\'s camera: the same downloads as on baocode.dev.'**
-  String get mobileGetAppDescription;
 
   /// No description provided for @mobileGetAndroidDetail.
   ///
@@ -15848,7 +15770,7 @@ abstract class AppLocalizations {
   /// No description provided for @mobileRelayCustomDescription.
   ///
   /// In en, this message translates to:
-  /// **'The address of a relay you run yourself (baocode-relay).'**
+  /// **'Address of a compatible relay that you trust.'**
   String get mobileRelayCustomDescription;
 
   /// No description provided for @mobileRelayInUse.
@@ -15881,12 +15803,6 @@ abstract class AppLocalizations {
   /// **'Add Relay'**
   String get mobileRelayAdd;
 
-  /// No description provided for @mobileRelayAddPick.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose…'**
-  String get mobileRelayAddPick;
-
   /// No description provided for @mobileRelayMode.
   ///
   /// In en, this message translates to:
@@ -15902,7 +15818,7 @@ abstract class AppLocalizations {
   /// No description provided for @mobileRelayModeAutoDescription.
   ///
   /// In en, this message translates to:
-  /// **'BaoCode\'s relays, the nearest that answers.'**
+  /// **'Use the nearest of your configured relays, or connect directly if the list is empty.'**
   String get mobileRelayModeAutoDescription;
 
   /// No description provided for @mobileRelayModePinned.
@@ -15914,7 +15830,7 @@ abstract class AppLocalizations {
   /// No description provided for @mobileRelayModePinnedDescription.
   ///
   /// In en, this message translates to:
-  /// **'The relays you list, in order: the next when one cannot be reached, and back to an earlier one once it can. BaoCode\'s, or custom addresses.'**
+  /// **'Try your relays in order. With an empty list only direct connections are available.'**
   String get mobileRelayModePinnedDescription;
 
   /// No description provided for @mobileRelayModeDirect.
@@ -16046,31 +15962,31 @@ abstract class AppLocalizations {
   /// No description provided for @settingsSectionBuiltinCore.
   ///
   /// In en, this message translates to:
-  /// **'Built-in Core'**
+  /// **'Engines'**
   String get settingsSectionBuiltinCore;
 
   /// No description provided for @settingsBuiltinCoreKeywords.
   ///
   /// In en, this message translates to:
-  /// **'builtin core system prompt instructions agent'**
+  /// **'builtin core codex claude code agy system prompt instructions agent global rules path oh my pi omp skills mcp language services lsp terminal extensions'**
   String get settingsBuiltinCoreKeywords;
 
   /// No description provided for @builtinCoreSettingsTitle.
   ///
   /// In en, this message translates to:
-  /// **'Built-in Core'**
+  /// **'Engines'**
   String get builtinCoreSettingsTitle;
 
   /// No description provided for @builtinCoreSettingsDescription.
   ///
   /// In en, this message translates to:
-  /// **'Customize the system prompt used by BaoCode\'s built-in core. Changes apply to new conversations; bots keep their own prompts.'**
+  /// **'Customize the system prompt used by Open-BaoCode\'s built-in core. Changes apply to new conversations; bots keep their own prompts.'**
   String get builtinCoreSettingsDescription;
 
   /// No description provided for @builtinCoreSystemPromptGroup.
   ///
   /// In en, this message translates to:
-  /// **'System Prompt'**
+  /// **'Built-in Engine System Prompt'**
   String get builtinCoreSystemPromptGroup;
 
   /// No description provided for @builtinCoreSystemPromptMode.
@@ -16106,7 +16022,7 @@ abstract class AppLocalizations {
   /// No description provided for @builtinCoreModeDefaultDetail.
   ///
   /// In en, this message translates to:
-  /// **'Uses BaoCode\'s default core instructions.'**
+  /// **'Uses Open-BaoCode\'s default core instructions.'**
   String get builtinCoreModeDefaultDetail;
 
   /// No description provided for @builtinCoreModeAppendDetail.
@@ -17054,7 +16970,7 @@ abstract class AppLocalizations {
   /// No description provided for @stashImplement.
   ///
   /// In en, this message translates to:
-  /// **'Implement in BaoCode'**
+  /// **'Implement in Open-BaoCode'**
   String get stashImplement;
 
   /// No description provided for @stashImplementHow.
@@ -17252,7 +17168,7 @@ abstract class AppLocalizations {
   /// No description provided for @stashSettingsDirectoryRestart.
   ///
   /// In en, this message translates to:
-  /// **'Takes effect after BaoCode restarts.'**
+  /// **'Takes effect after Open-BaoCode restarts.'**
   String get stashSettingsDirectoryRestart;
 
   /// Opens the list of every stash beside the one written in, in the stash panel.
@@ -17504,7 +17420,7 @@ abstract class AppLocalizations {
   /// No description provided for @accountsSignOutDetail.
   ///
   /// In en, this message translates to:
-  /// **'The token is deleted from this computer. To revoke BaoCode\'s access altogether, revoke it in your {forge} settings too.'**
+  /// **'The token is deleted from this computer. To revoke Open-BaoCode\'s access altogether, revoke it in your {forge} settings too.'**
   String accountsSignOutDetail(String forge);
 
   /// No description provided for @accountsRevoke.
@@ -17582,7 +17498,7 @@ abstract class AppLocalizations {
   /// What a self-signed or privately issued forge certificate is, before the user confirms it.
   ///
   /// In en, this message translates to:
-  /// **'The certificate of {host} cannot be verified ({issuer}).\n\nSHA-256 fingerprint:\n{fingerprint}\n\nTrusting it lets BaoCode reach this server, and only the certificate with this fingerprint is accepted. You are asked again if the certificate changes.'**
+  /// **'The certificate of {host} cannot be verified ({issuer}).\n\nSHA-256 fingerprint:\n{fingerprint}\n\nTrusting it lets Open-BaoCode reach this server, and only the certificate with this fingerprint is accepted. You are asked again if the certificate changes.'**
   String accountsCertificateDetail(
     String host,
     String issuer,
@@ -17604,7 +17520,7 @@ abstract class AppLocalizations {
   /// No description provided for @accountsBrowserDetail.
   ///
   /// In en, this message translates to:
-  /// **'Enter this code on {host} to let BaoCode access your account:'**
+  /// **'Enter this code on {host} to let Open-BaoCode access your account:'**
   String accountsBrowserDetail(String host);
 
   /// No description provided for @accountsCopyAndOpen.
@@ -17976,7 +17892,7 @@ abstract class AppLocalizations {
   /// No description provided for @stashWelcomeAgent.
   ///
   /// In en, this message translates to:
-  /// **'Click Implement in BaoCode, or mention it in a conversation; the conversation and the stash stay linked.'**
+  /// **'Click Implement in Open-BaoCode, or mention it in a conversation; the conversation and the stash stay linked.'**
   String get stashWelcomeAgent;
 
   /// No description provided for @stashWelcomeTrackTitle.
@@ -18102,7 +18018,7 @@ abstract class AppLocalizations {
   /// No description provided for @browserSettingsNotRunningDescription.
   ///
   /// In en, this message translates to:
-  /// **'Open a browser with BaoCode\'s extension: it connects automatically.'**
+  /// **'Open a browser with Open-BaoCode\'s extension: it connects automatically.'**
   String get browserSettingsNotRunningDescription;
 
   /// No description provided for @browserSettingsSandboxed.
@@ -18114,7 +18030,7 @@ abstract class AppLocalizations {
   /// No description provided for @browserSettingsSandboxedDescription.
   ///
   /// In en, this message translates to:
-  /// **'Their sandbox keeps BaoCode\'s helper from running. Install the browser from its own .deb or .rpm package instead, such as Google Chrome from google.com/chrome.'**
+  /// **'Their sandbox keeps Open-BaoCode\'s helper from running. Install the browser from its own .deb or .rpm package instead, such as Google Chrome from google.com/chrome.'**
   String get browserSettingsSandboxedDescription;
 
   /// A browser connected, by its name (Google Chrome, Microsoft Edge…).
@@ -18123,13 +18039,13 @@ abstract class AppLocalizations {
   /// **'{browser} connected'**
   String browserSettingsConnected(String browser);
 
-  /// A browser connected whose extension BaoCode cannot use: one too old, or newer than the app.
+  /// A browser connected whose extension Open-BaoCode cannot use: one too old, or newer than the app.
   ///
   /// In en, this message translates to:
   /// **'{browser}: extension version doesn\'t match'**
   String browserSettingsIncompatible(String browser);
 
-  /// The version of BaoCode's extension in a connected browser.
+  /// The version of Open-BaoCode's extension in a connected browser.
   ///
   /// In en, this message translates to:
   /// **'Extension {version}'**
@@ -18168,7 +18084,7 @@ abstract class AppLocalizations {
   /// No description provided for @browserSettingsAppOld.
   ///
   /// In en, this message translates to:
-  /// **'The extension is newer than this BaoCode. Update BaoCode.'**
+  /// **'The extension is newer than this Open-BaoCode. Update Open-BaoCode.'**
   String get browserSettingsAppOld;
 
   /// No description provided for @browserSettingsNoFileAccess.
@@ -18180,7 +18096,7 @@ abstract class AppLocalizations {
   /// No description provided for @browserSettingsNoFileAccessDescription.
   ///
   /// In en, this message translates to:
-  /// **'Agents can\'t open local HTML files or upload files. In chrome://extensions, click Details on BaoCode and turn on Allow access to file URLs.'**
+  /// **'Agents can\'t open local HTML files or upload files. In chrome://extensions, click Details on Open-BaoCode and turn on Allow access to file URLs.'**
   String get browserSettingsNoFileAccessDescription;
 
   /// No description provided for @browserSettingsInstall.
@@ -18240,7 +18156,7 @@ abstract class AppLocalizations {
   /// No description provided for @browserHistoryDescription.
   ///
   /// In en, this message translates to:
-  /// **'What the tabs shared with BaoCode do is kept as it happens, no recording needed: the pages, the requests, console errors and warnings. Agents look back at it when you ask (“it failed when I saved”). Kept on this computer; cookies and tokens are not.'**
+  /// **'What the tabs shared with Open-BaoCode do is kept as it happens, no recording needed: the pages, the requests, console errors and warnings. Agents look back at it when you ask (“it failed when I saved”). Kept on this computer; cookies and tokens are not.'**
   String get browserHistoryDescription;
 
   /// No description provided for @browserHistoryDetailed.
@@ -18306,7 +18222,7 @@ abstract class AppLocalizations {
   /// No description provided for @browserWelcomeLead.
   ///
   /// In en, this message translates to:
-  /// **'With BaoCode\'s extension, agents open pages, read them, click and type in your own Chrome, signed in as you are.'**
+  /// **'With Open-BaoCode\'s extension, agents open pages, read them, click and type in your own Chrome, signed in as you are.'**
   String get browserWelcomeLead;
 
   /// No description provided for @browserWelcomeSharedTitle.
@@ -18318,7 +18234,7 @@ abstract class AppLocalizations {
   /// No description provided for @browserWelcomeShared.
   ///
   /// In en, this message translates to:
-  /// **'They work in the yellow BaoCode tab group alone; your other tabs stay yours.'**
+  /// **'They work in the yellow Open-BaoCode tab group alone; your other tabs stay yours.'**
   String get browserWelcomeShared;
 
   /// No description provided for @browserWelcomeWatchTitle.
@@ -18372,7 +18288,7 @@ abstract class AppLocalizations {
   /// No description provided for @browserWelcomeTry.
   ///
   /// In en, this message translates to:
-  /// **'Try telling an agent: “Open baocode.dev and look at the download page.”'**
+  /// **'Try telling an agent: “Open GitHub Releases and look at the download page.”'**
   String get browserWelcomeTry;
 
   /// No description provided for @browserWelcomeUnpacked.
@@ -18417,77 +18333,23 @@ abstract class AppLocalizations {
   /// **'Pick a Model to Start'**
   String get modelWelcomeTitle;
 
-  /// No description provided for @modelWelcomeLead.
-  ///
-  /// In en, this message translates to:
-  /// **'BaoCode runs your agents on a model of your choosing. Add an upstream, a service with an API key, and its models are ready to use.'**
-  String get modelWelcomeLead;
-
-  /// No description provided for @modelWelcomeAnyTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Any upstream'**
-  String get modelWelcomeAnyTitle;
-
-  /// No description provided for @modelWelcomeAny.
-  ///
-  /// In en, this message translates to:
-  /// **'Anthropic\'s API, OpenAI\'s Chat Completions or Responses, or a service that speaks one of them, such as OpenRouter or DeepSeek.'**
-  String get modelWelcomeAny;
-
-  /// No description provided for @modelWelcomeKeysTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Your keys stay with you'**
-  String get modelWelcomeKeysTitle;
-
-  /// No description provided for @modelWelcomeKeys.
-  ///
-  /// In en, this message translates to:
-  /// **'Keys are kept in the system keychain, and requests go from this computer straight to the upstream.'**
-  String get modelWelcomeKeys;
-
-  /// No description provided for @modelWelcomeSwitchTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Switch any time'**
-  String get modelWelcomeSwitchTitle;
-
-  /// No description provided for @modelWelcomeSwitch.
-  ///
-  /// In en, this message translates to:
-  /// **'Add more upstreams whenever you like, and pick the model for each conversation under its input.'**
-  String get modelWelcomeSwitch;
-
-  /// No description provided for @modelWelcomeStepTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Add your first upstream'**
-  String get modelWelcomeStepTitle;
-
   /// No description provided for @modelWelcomeStep.
   ///
   /// In en, this message translates to:
-  /// **'Its address and key, then the models to use. Some services can also add theirs in one click from Settings → Models.'**
+  /// **'Enter a channel URL and select its models. API keys are stored in the system keychain.'**
   String get modelWelcomeStep;
 
   /// No description provided for @modelWelcomeReadyTitle.
   ///
   /// In en, this message translates to:
-  /// **'Ready to go'**
+  /// **'Default model'**
   String get modelWelcomeReadyTitle;
 
   /// No description provided for @modelWelcomeReady.
   ///
   /// In en, this message translates to:
-  /// **'New conversations start on {model}. Pick another under the input any time.'**
+  /// **'New conversations will use {model}.'**
   String modelWelcomeReady(String model);
-
-  /// No description provided for @modelWelcomeLater.
-  ///
-  /// In en, this message translates to:
-  /// **'You can also add one later in Settings → Models.'**
-  String get modelWelcomeLater;
 
   /// No description provided for @modelWelcomeSkip.
   ///
@@ -18504,7 +18366,7 @@ abstract class AppLocalizations {
   /// No description provided for @healthNoModel.
   ///
   /// In en, this message translates to:
-  /// **'Pick a model to start: add an upstream and its models are ready to use.'**
+  /// **'Add a channel in Settings to select a model.'**
   String get healthNoModel;
 
   /// No description provided for @modelSetUp.
@@ -18774,7 +18636,7 @@ abstract class AppLocalizations {
   /// No description provided for @sshServerCoreBuiltinHint.
   ///
   /// In en, this message translates to:
-  /// **'BaoCode\'s own core: it runs on the upstreams of Settings → Models.'**
+  /// **'Uses the providers in Settings → Channels.'**
   String get sshServerCoreBuiltinHint;
 
   /// No description provided for @sshServerCoreCliHint.
@@ -18909,348 +18771,6 @@ abstract class AppLocalizations {
   /// **'WSL could not start this distribution: check that WSL is installed and that the distribution is listed by wsl --list.'**
   String get remoteFailWsl;
 
-  /// No description provided for @channelSetupTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Welcome to BaoCode'**
-  String get channelSetupTitle;
-
-  /// No description provided for @channelSetupLead.
-  ///
-  /// In en, this message translates to:
-  /// **'Finish your first-time setup on baocode.dev. It takes about 10 seconds.'**
-  String get channelSetupLead;
-
-  /// No description provided for @channelSetupStepTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Finish setup in your browser'**
-  String get channelSetupStepTitle;
-
-  /// No description provided for @channelSetupStep.
-  ///
-  /// In en, this message translates to:
-  /// **'BaoCode opens baocode.dev in your browser. Once the page says it\'s done, BaoCode continues on its own.'**
-  String get channelSetupStep;
-
-  /// No description provided for @channelSetupWaitingTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Waiting for your browser…'**
-  String get channelSetupWaitingTitle;
-
-  /// No description provided for @channelSetupWaiting.
-  ///
-  /// In en, this message translates to:
-  /// **'Once the page says it\'s done, BaoCode continues on its own. Closed the page by mistake? Open it again.'**
-  String get channelSetupWaiting;
-
-  /// No description provided for @channelSetupOpenFailedTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Your browser didn\'t open'**
-  String get channelSetupOpenFailedTitle;
-
-  /// No description provided for @channelSetupOpenFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Copy this address and open it in your browser. Once the page says it\'s done, BaoCode continues on its own.'**
-  String get channelSetupOpenFailed;
-
-  /// No description provided for @channelSetupAddressCopied.
-  ///
-  /// In en, this message translates to:
-  /// **'Copied'**
-  String get channelSetupAddressCopied;
-
-  /// No description provided for @channelSetupOffline.
-  ///
-  /// In en, this message translates to:
-  /// **'Can\'t reach baocode.dev. You need to be online to finish setup.'**
-  String get channelSetupOffline;
-
-  /// No description provided for @channelSetupRetry.
-  ///
-  /// In en, this message translates to:
-  /// **'Retry'**
-  String get channelSetupRetry;
-
-  /// No description provided for @channelSetupDoneTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Setup complete'**
-  String get channelSetupDoneTitle;
-
-  /// No description provided for @channelSetupOpen.
-  ///
-  /// In en, this message translates to:
-  /// **'Finish Setup in Browser'**
-  String get channelSetupOpen;
-
-  /// No description provided for @channelSetupOpenAgain.
-  ///
-  /// In en, this message translates to:
-  /// **'Open the Page Again'**
-  String get channelSetupOpenAgain;
-
-  /// No description provided for @channelSetupNoResponse.
-  ///
-  /// In en, this message translates to:
-  /// **'Browser not responding?'**
-  String get channelSetupNoResponse;
-
-  /// No description provided for @channelSetupPasteLead.
-  ///
-  /// In en, this message translates to:
-  /// **'If the page shows a link, copy it and paste it here:'**
-  String get channelSetupPasteLead;
-
-  /// No description provided for @channelSetupPasteConfirm.
-  ///
-  /// In en, this message translates to:
-  /// **'OK'**
-  String get channelSetupPasteConfirm;
-
-  /// No description provided for @channelSetupLinkInvalid.
-  ///
-  /// In en, this message translates to:
-  /// **'That isn\'t the link from the page. Copy the whole link shown there.'**
-  String get channelSetupLinkInvalid;
-
-  /// No description provided for @channelSetupLinkOther.
-  ///
-  /// In en, this message translates to:
-  /// **'That link is for another BaoCode install. Use the page this BaoCode opened.'**
-  String get channelSetupLinkOther;
-
-  /// No description provided for @channelSetupTrouble.
-  ///
-  /// In en, this message translates to:
-  /// **'Having trouble?'**
-  String get channelSetupTrouble;
-
-  /// No description provided for @channelSetupOnceTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Only once'**
-  String get channelSetupOnceTitle;
-
-  /// No description provided for @channelSetupOnce.
-  ///
-  /// In en, this message translates to:
-  /// **'Once it\'s done, this won\'t show again, not even after an update.'**
-  String get channelSetupOnce;
-
-  /// No description provided for @channelSetupPrivateTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Nothing personal'**
-  String get channelSetupPrivateTitle;
-
-  /// No description provided for @channelSetupPrivate.
-  ///
-  /// In en, this message translates to:
-  /// **'The page only tells BaoCode where you heard of it, like a video or a website.'**
-  String get channelSetupPrivate;
-
-  /// No description provided for @channelSetupFindingTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Getting your channel ready…'**
-  String get channelSetupFindingTitle;
-
-  /// No description provided for @channelSetupFinding.
-  ///
-  /// In en, this message translates to:
-  /// **'Just a moment.'**
-  String get channelSetupFinding;
-
-  /// No description provided for @channelSetupSiteOfflineTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Can\'t reach baocode.dev'**
-  String get channelSetupSiteOfflineTitle;
-
-  /// No description provided for @channelSetupSiteOffline.
-  ///
-  /// In en, this message translates to:
-  /// **'BaoCode needs to be online to read your channel. Check your connection and retry.'**
-  String get channelSetupSiteOffline;
-
-  /// No description provided for @channelSetupUnavailableTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'This channel isn\'t available'**
-  String get channelSetupUnavailableTitle;
-
-  /// No description provided for @channelSetupUnavailable.
-  ///
-  /// In en, this message translates to:
-  /// **'The channel this installer came from doesn\'t have accounts set up yet. If you downloaded it through another channel, confirm where you came from in your browser; otherwise contact whoever gave you the installer, or download the standard edition from baocode.dev.'**
-  String get channelSetupUnavailable;
-
-  /// No description provided for @channelSetupConfirmAgain.
-  ///
-  /// In en, this message translates to:
-  /// **'Confirm in Browser'**
-  String get channelSetupConfirmAgain;
-
-  /// A channel's welcome's title when its channels.json entry has none, by its name.
-  ///
-  /// In en, this message translates to:
-  /// **'Welcome to {channel}'**
-  String channelWelcomeTitle(String channel);
-
-  /// A channel's welcome's text when its entry has none.
-  ///
-  /// In en, this message translates to:
-  /// **'Sign in to your {channel} account to get started.'**
-  String channelWelcomeText(String channel);
-
-  /// No description provided for @channelWelcomeSignIn.
-  ///
-  /// In en, this message translates to:
-  /// **'Sign In'**
-  String get channelWelcomeSignIn;
-
-  /// No description provided for @channelWelcomeSigningIn.
-  ///
-  /// In en, this message translates to:
-  /// **'Sign in in the window that opened…'**
-  String get channelWelcomeSigningIn;
-
-  /// No description provided for @channelWelcomePreparing.
-  ///
-  /// In en, this message translates to:
-  /// **'Getting ready…'**
-  String get channelWelcomePreparing;
-
-  /// Signing in to the channel's account site failed; the site's or the network's error.
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t finish signing in: {error}'**
-  String channelWelcomeFailed(String error);
-
-  /// No description provided for @channelAccountTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Account'**
-  String get channelAccountTitle;
-
-  /// No description provided for @channelAccountBalance.
-  ///
-  /// In en, this message translates to:
-  /// **'Balance'**
-  String get channelAccountBalance;
-
-  /// No description provided for @channelAccountRefresh.
-  ///
-  /// In en, this message translates to:
-  /// **'Refresh'**
-  String get channelAccountRefresh;
-
-  /// No description provided for @channelAccountSignOut.
-  ///
-  /// In en, this message translates to:
-  /// **'Sign Out'**
-  String get channelAccountSignOut;
-
-  /// No description provided for @channelAccountSignOutTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Sign out?'**
-  String get channelAccountSignOutTitle;
-
-  /// No description provided for @channelAccountSignOutDetail.
-  ///
-  /// In en, this message translates to:
-  /// **'You\'ll need to sign in to {channel} again to keep using BaoCode.'**
-  String channelAccountSignOutDetail(String channel);
-
-  /// No description provided for @channelAccountOpenSite.
-  ///
-  /// In en, this message translates to:
-  /// **'Open Website'**
-  String get channelAccountOpenSite;
-
-  /// No description provided for @channelAccountDefaultModel.
-  ///
-  /// In en, this message translates to:
-  /// **'Default model for new chats'**
-  String get channelAccountDefaultModel;
-
-  /// No description provided for @channelAccountNoModels.
-  ///
-  /// In en, this message translates to:
-  /// **'The key in use doesn\'t reach any models.'**
-  String get channelAccountNoModels;
-
-  /// No description provided for @channelAccountKeys.
-  ///
-  /// In en, this message translates to:
-  /// **'My API Keys'**
-  String get channelAccountKeys;
-
-  /// No description provided for @channelAccountCreateKey.
-  ///
-  /// In en, this message translates to:
-  /// **'Create Key'**
-  String get channelAccountCreateKey;
-
-  /// No description provided for @channelAccountKeyName.
-  ///
-  /// In en, this message translates to:
-  /// **'Name'**
-  String get channelAccountKeyName;
-
-  /// No description provided for @channelAccountKeyGroup.
-  ///
-  /// In en, this message translates to:
-  /// **'Group'**
-  String get channelAccountKeyGroup;
-
-  /// No description provided for @channelAccountUseKey.
-  ///
-  /// In en, this message translates to:
-  /// **'Use This Key'**
-  String get channelAccountUseKey;
-
-  /// No description provided for @channelAccountInUse.
-  ///
-  /// In en, this message translates to:
-  /// **'In Use'**
-  String get channelAccountInUse;
-
-  /// No description provided for @channelAccountNoKeys.
-  ///
-  /// In en, this message translates to:
-  /// **'No API keys yet.'**
-  String get channelAccountNoKeys;
-
-  /// No description provided for @channelAccountSignedOut.
-  ///
-  /// In en, this message translates to:
-  /// **'You\'re not signed in.'**
-  String get channelAccountSignedOut;
-
-  /// No description provided for @channelAccountUnavailable.
-  ///
-  /// In en, this message translates to:
-  /// **'This channel isn\'t available. Contact whoever gave you the installer.'**
-  String get channelAccountUnavailable;
-
-  /// No description provided for @channelAccountFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Something went wrong: {error}'**
-  String channelAccountFailed(String error);
-
-  /// The channel's account site's firewall (e.g. Cloudflare) refused the app's requests; not a sign-out.
-  ///
-  /// In en, this message translates to:
-  /// **'{site} refused this computer\'s connection ({request}); its firewall may be blocking the IP of your network or proxy. Try another network, or reach {site} without the proxy.'**
-  String channelAccountBlocked(String site, String request);
-
   /// No description provided for @settingsSectionAbout.
   ///
   /// In en, this message translates to:
@@ -19260,7 +18780,7 @@ abstract class AppLocalizations {
   /// No description provided for @aboutTagline.
   ///
   /// In en, this message translates to:
-  /// **'An awesome, easy-to-use desktop UI for Claude Code, with a millisecond-fast IDE built in.'**
+  /// **'An open-source coding assistant and desktop IDE.'**
   String get aboutTagline;
 
   /// No description provided for @aboutVersion.
@@ -19268,18 +18788,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Version {version} ({build})'**
   String aboutVersion(String version, int build);
-
-  /// No description provided for @aboutRepository.
-  ///
-  /// In en, this message translates to:
-  /// **'{repository} · free and open source, under the GPL-3.0'**
-  String aboutRepository(String repository);
-
-  /// No description provided for @aboutWebsite.
-  ///
-  /// In en, this message translates to:
-  /// **'Website'**
-  String get aboutWebsite;
 
   /// No description provided for @aboutChangelog.
   ///
@@ -19578,7 +19086,7 @@ abstract class AppLocalizations {
   /// No description provided for @stashImplementEmpty.
   ///
   /// In en, this message translates to:
-  /// **'Write something first, then implement it in BaoCode'**
+  /// **'Write something first, then implement it in Open-BaoCode'**
   String get stashImplementEmpty;
 
   /// No description provided for @stashIssueDuplicateBanner.
@@ -22689,6 +22197,24 @@ abstract class AppLocalizations {
   /// **'Model'**
   String get ustatFieldModel;
 
+  /// No description provided for @ustatFastRequested.
+  ///
+  /// In en, this message translates to:
+  /// **'Fast requested'**
+  String get ustatFastRequested;
+
+  /// No description provided for @ustatTierReturned.
+  ///
+  /// In en, this message translates to:
+  /// **'Returned tier {tier}'**
+  String ustatTierReturned(String tier);
+
+  /// No description provided for @ustatTierUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'No tier reported'**
+  String get ustatTierUnknown;
+
   /// No description provided for @ustatFieldEffort.
   ///
   /// In en, this message translates to:
@@ -22830,7 +22356,7 @@ abstract class AppLocalizations {
   /// No description provided for @ustatConversationEmptyDetail.
   ///
   /// In en, this message translates to:
-  /// **'Only conversations on a custom upstream are counted: Claude\'s official service does not go through BaoCode\'s proxy.'**
+  /// **'Only conversations on a custom upstream are counted: Claude\'s official service does not go through Open-BaoCode\'s proxy.'**
   String get ustatConversationEmptyDetail;
 
   /// No description provided for @ustatRecordOff.
@@ -22866,7 +22392,7 @@ abstract class AppLocalizations {
   /// No description provided for @ustatRecordDescription.
   ///
   /// In en, this message translates to:
-  /// **'Claude Code\'s own calls are read from what it prints; sessions on a custom upstream go through BaoCode\'s local proxy, which keeps each call. Applies to agents started from now on.'**
+  /// **'Claude Code\'s own calls are read from what it prints; sessions on a custom upstream go through Open-BaoCode\'s local proxy, which keeps each call. Applies to agents started from now on.'**
   String get ustatRecordDescription;
 
   /// No description provided for @ustatRecordOffDescription.
@@ -22982,6 +22508,258 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The calls are deleted from this computer. This cannot be undone.'**
   String get ustatClearDetail;
+
+  /// No description provided for @ruleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Global rule files'**
+  String get ruleTitle;
+
+  /// No description provided for @ruleByFamily.
+  ///
+  /// In en, this message translates to:
+  /// **'By model family'**
+  String get ruleByFamily;
+
+  /// No description provided for @ruleByProvider.
+  ///
+  /// In en, this message translates to:
+  /// **'By upstream or model'**
+  String get ruleByProvider;
+
+  /// No description provided for @ruleConfigured.
+  ///
+  /// In en, this message translates to:
+  /// **'Configured'**
+  String get ruleConfigured;
+
+  /// No description provided for @ruleFamilyHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'A model override takes priority over its upstream, then the family. The file contents are shared with matching models.'**
+  String get ruleFamilyHelp;
+
+  /// No description provided for @ruleProviderHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Model overrides take priority. Clear a path to inherit again. New chats and the next message after switching read the original file. Project rules still apply.'**
+  String get ruleProviderHelp;
+
+  /// No description provided for @ruleProviderDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Default for this upstream'**
+  String get ruleProviderDefault;
+
+  /// No description provided for @ruleModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Model override'**
+  String get ruleModel;
+
+  /// No description provided for @ruleInherited.
+  ///
+  /// In en, this message translates to:
+  /// **'Inherited'**
+  String get ruleInherited;
+
+  /// No description provided for @ruleUnconfigured.
+  ///
+  /// In en, this message translates to:
+  /// **'No override. Existing rules apply.'**
+  String get ruleUnconfigured;
+
+  /// No description provided for @ruleBrowse.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose file…'**
+  String get ruleBrowse;
+
+  /// No description provided for @ruleSuggested.
+  ///
+  /// In en, this message translates to:
+  /// **'Use suggested path'**
+  String get ruleSuggested;
+
+  /// No description provided for @ruleClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear path'**
+  String get ruleClear;
+
+  /// No description provided for @rulePathHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Absolute path or ~/…'**
+  String get rulePathHint;
+
+  /// No description provided for @ruleReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready. Reads the original file.'**
+  String get ruleReady;
+
+  /// No description provided for @ruleEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty file. Add instructions to activate it.'**
+  String get ruleEmpty;
+
+  /// No description provided for @ruleMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'File not found. Check the path. Other families’ files will not be loaded.'**
+  String get ruleMissing;
+
+  /// No description provided for @ruleLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'File exceeds 1 MB and was skipped.'**
+  String get ruleLarge;
+
+  /// No description provided for @ruleUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot read the file. Check permissions and UTF-8 encoding.'**
+  String get ruleUnreadable;
+
+  /// No description provided for @ruleAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Detect rule files'**
+  String get ruleAuto;
+
+  /// No description provided for @ruleAutoHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'The selected channel can read the contents of active rules.'**
+  String get ruleAutoHelp;
+
+  /// No description provided for @promptView.
+  ///
+  /// In en, this message translates to:
+  /// **'Current prompt and rules'**
+  String get promptView;
+
+  /// No description provided for @promptReload.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get promptReload;
+
+  /// No description provided for @promptStale.
+  ///
+  /// In en, this message translates to:
+  /// **'Session changed or unavailable. Refresh to retry.'**
+  String get promptStale;
+
+  /// No description provided for @promptRemote.
+  ///
+  /// In en, this message translates to:
+  /// **'Prompt inspection is unavailable for remote sessions.'**
+  String get promptRemote;
+
+  /// No description provided for @promptRuleText.
+  ///
+  /// In en, this message translates to:
+  /// **'Global rule source'**
+  String get promptRuleText;
+
+  /// No description provided for @promptAppend.
+  ///
+  /// In en, this message translates to:
+  /// **'Prompt supplied by Open-BaoCode'**
+  String get promptAppend;
+
+  /// No description provided for @promptSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System prompt'**
+  String get promptSystem;
+
+  /// No description provided for @promptContext.
+  ///
+  /// In en, this message translates to:
+  /// **'Environment and skills'**
+  String get promptContext;
+
+  /// No description provided for @promptReminders.
+  ///
+  /// In en, this message translates to:
+  /// **'Project rules, memory and reminders'**
+  String get promptReminders;
+
+  /// No description provided for @promptFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Rule files reported by the engine'**
+  String get promptFiles;
+
+  /// No description provided for @promptPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'No active engine. Preview of rules for the next turn.'**
+  String get promptPreview;
+
+  /// No description provided for @promptExternal.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the content supplied by Open-BaoCode is visible. Additional CLI and server instructions are unavailable.'**
+  String get promptExternal;
+
+  /// No description provided for @promptLast.
+  ///
+  /// In en, this message translates to:
+  /// **'Last main turn assembled by the built-in engine, excluding chat history and tool arguments.'**
+  String get promptLast;
+
+  /// No description provided for @promptPrepared.
+  ///
+  /// In en, this message translates to:
+  /// **'Built-in engine ready. Preview only, not sent yet.'**
+  String get promptPrepared;
+
+  /// No description provided for @promptActual.
+  ///
+  /// In en, this message translates to:
+  /// **'Last model'**
+  String get promptActual;
+
+  /// No description provided for @promptNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next turn'**
+  String get promptNext;
+
+  /// No description provided for @promptNative.
+  ///
+  /// In en, this message translates to:
+  /// **'This file is handled by the Claude rules loader.'**
+  String get promptNative;
+
+  /// No description provided for @promptNoSnapshot.
+  ///
+  /// In en, this message translates to:
+  /// **'No appended prompt was captured for this external session.'**
+  String get promptNoSnapshot;
+
+  /// No description provided for @promptEstimate.
+  ///
+  /// In en, this message translates to:
+  /// **'Approximate counts use four characters per token. Sections may overlap. Local inspection only, not billing data.'**
+  String get promptEstimate;
+
+  /// No description provided for @useFiveHourCredits.
+  ///
+  /// In en, this message translates to:
+  /// **'Use extra credits after five hours of quota'**
+  String get useFiveHourCredits;
+
+  /// No description provided for @useFiveHourCreditsDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Applies to all accounts here. Requests may spend extra credits when the five-hour allowance runs out. Automatic reset cards are configured separately.'**
+  String get useFiveHourCreditsDescription;
 
   /// No description provided for @autoResetCreditsToggle.
   ///
@@ -23550,7 +23328,7 @@ abstract class AppLocalizations {
   /// No description provided for @ustatPricesAgentHint.
   ///
   /// In en, this message translates to:
-  /// **'BaoCode can keep these for you: ask it in a chat to look up the current prices of these models and update them. It checks the upstream\'s own pricing page and writes them here.'**
+  /// **'Open-BaoCode can keep these for you: ask it in a chat to look up the current prices of these models and update them. It checks the upstream\'s own pricing page and writes them here.'**
   String get ustatPricesAgentHint;
 
   /// No description provided for @ustatPriceCurrency.
@@ -23811,6 +23589,18 @@ abstract class AppLocalizations {
   /// **'Click again to unpick: back to the context as it is now'**
   String get ustatContextUnpickHint;
 
+  /// No description provided for @desktopOpenTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Open on the Windows desktop'**
+  String get desktopOpenTitle;
+
+  /// No description provided for @desktopOpenReason.
+  ///
+  /// In en, this message translates to:
+  /// **'The browser or app can stay open after this task ends. Only approve executables you trust.'**
+  String get desktopOpenReason;
+
   /// No description provided for @localRunTitle.
   ///
   /// In en, this message translates to:
@@ -24024,7 +23814,7 @@ abstract class AppLocalizations {
   /// No description provided for @generalSettingsRewindFilesDescription.
   ///
   /// In en, this message translates to:
-  /// **'When you edit an earlier message and send it again, what happens to the files the agent changed after it. Commands\' (Bash) changes are not tracked. Claude Code and BaoCode agent only.'**
+  /// **'When you edit an earlier message and send it again, what happens to the files the agent changed after it. Commands\' (Bash) changes are not tracked. Claude Code and Open-BaoCode agent only.'**
   String get generalSettingsRewindFilesDescription;
 
   /// No description provided for @generalSettingsRewindAsk.
@@ -24126,13 +23916,13 @@ abstract class AppLocalizations {
   /// No description provided for @settingsTransferImported.
   ///
   /// In en, this message translates to:
-  /// **'Imported. Some settings take effect once BaoCode restarts.'**
+  /// **'Imported. Some settings take effect once Open-BaoCode restarts.'**
   String get settingsTransferImported;
 
   /// No description provided for @settingsTransferNotAFile.
   ///
   /// In en, this message translates to:
-  /// **'This is not a settings file BaoCode exported.'**
+  /// **'This is not a settings file Open-BaoCode exported.'**
   String get settingsTransferNotAFile;
 
   /// No description provided for @settingsTransferFailed.
@@ -24158,12 +23948,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Command Line'**
   String get generalSettingsCommandLine;
-
-  /// No description provided for @baoBashRecommended.
-  ///
-  /// In en, this message translates to:
-  /// **'BaoCode Bash (recommended)'**
-  String get baoBashRecommended;
 
   /// No description provided for @baoBashDescription.
   ///
@@ -24224,36 +24008,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not install it: {error}'**
   String baoBashFailed(String error);
-
-  /// No description provided for @baoBashNoticeTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'On Windows, BaoCode Bash is recommended'**
-  String get baoBashNoticeTitle;
-
-  /// No description provided for @baoBashNoticeBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Agents run commands more reliably with it. It brings bash with rg, grep, sed, awk, find, jq, tar and some 80 other common commands, no Git for Windows needed; it takes C:\\ and /c/ paths alike, so commands no longer fail on the differences between cmd and PowerShell.'**
-  String get baoBashNoticeBody;
-
-  /// No description provided for @baoBashNoticeLater.
-  ///
-  /// In en, this message translates to:
-  /// **'Not Now'**
-  String get baoBashNoticeLater;
-
-  /// No description provided for @baoBashSource.
-  ///
-  /// In en, this message translates to:
-  /// **'Open source:'**
-  String get baoBashSource;
-
-  /// No description provided for @baoBashHintInstall.
-  ///
-  /// In en, this message translates to:
-  /// **'Install and Use'**
-  String get baoBashHintInstall;
 
   /// No description provided for @commandLineShell.
   ///
@@ -24912,13 +24666,13 @@ abstract class AppLocalizations {
   /// No description provided for @claudeSettingsGuardSourceNote.
   ///
   /// In en, this message translates to:
-  /// **'Likely written by {source}. Manage upstreams in BaoCode\'s Settings → Models instead of modifying Claude Code\'s configuration file.'**
+  /// **'Likely written by {source}. Manage upstreams in Open-BaoCode\'s Settings → Channels instead of modifying Claude Code\'s configuration file.'**
   String claudeSettingsGuardSourceNote(String source);
 
   /// No description provided for @claudeSettingsGuardGuidance.
   ///
   /// In en, this message translates to:
-  /// **'Avoid modifying Claude Code\'s configuration file directly. Add and switch custom upstreams in BaoCode\'s Settings → Models instead.'**
+  /// **'Avoid modifying Claude Code\'s configuration file directly. Add and switch custom upstreams in Open-BaoCode\'s Settings → Channels instead.'**
   String get claudeSettingsGuardGuidance;
 
   /// No description provided for @claudeSettingsGuardBackupNote.
@@ -25028,6 +24782,702 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'↑↓ Switch · ↵ Connect'**
   String get remoteDialogShortcutHint;
+
+  /// No description provided for @queueNeedsRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Interrupted · Retry manually'**
+  String get queueNeedsRetry;
+
+  /// No description provided for @queueRetryWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry (may repeat actions)'**
+  String get queueRetryWarning;
+
+  /// No description provided for @engineMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose an engine automatically'**
+  String get engineMatch;
+
+  /// No description provided for @engineCli.
+  ///
+  /// In en, this message translates to:
+  /// **'Codex CLI path'**
+  String get engineCli;
+
+  /// No description provided for @engineCliMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Codex CLI unavailable. Install it or select its executable.'**
+  String get engineCliMissing;
+
+  /// No description provided for @engineAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic'**
+  String get engineAuto;
+
+  /// No description provided for @engineSession.
+  ///
+  /// In en, this message translates to:
+  /// **'Engine'**
+  String get engineSession;
+
+  /// No description provided for @engineProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Global rules'**
+  String get engineProfile;
+
+  /// No description provided for @engineNoRules.
+  ///
+  /// In en, this message translates to:
+  /// **'Project rules only'**
+  String get engineNoRules;
+
+  /// No description provided for @engineNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Switching engines shares recent conversation history with the new engine.'**
+  String get engineNext;
+
+  /// No description provided for @aboutLicense.
+  ///
+  /// In en, this message translates to:
+  /// **'License and notices'**
+  String get aboutLicense;
+
+  /// No description provided for @aboutComponents.
+  ///
+  /// In en, this message translates to:
+  /// **'Component licenses'**
+  String get aboutComponents;
+
+  /// No description provided for @bundledBash.
+  ///
+  /// In en, this message translates to:
+  /// **'Open-BaoCode Bash'**
+  String get bundledBash;
+
+  /// No description provided for @channelTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Channels & failover'**
+  String get channelTitle;
+
+  /// No description provided for @channelSharedHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared mode can send history to any compatible channel in the group.'**
+  String get channelSharedHelp;
+
+  /// No description provided for @channelAutomatic.
+  ///
+  /// In en, this message translates to:
+  /// **'Group matching model IDs'**
+  String get channelAutomatic;
+
+  /// No description provided for @channelAutomaticHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'May send history to other channels with matching IDs. Review groups before use.'**
+  String get channelAutomaticHelp;
+
+  /// No description provided for @channelGroupEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No models share a channel pool yet'**
+  String get channelGroupEmpty;
+
+  /// No description provided for @channelMapHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the same name on equivalent channels.'**
+  String get channelMapHelp;
+
+  /// No description provided for @channelTrustHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow private content on all endpoints of this channel.'**
+  String get channelTrustHelp;
+
+  /// No description provided for @channelTrustChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Address changed. Verify the endpoints to trust again.'**
+  String get channelTrustChanged;
+
+  /// No description provided for @channelTrusted.
+  ///
+  /// In en, this message translates to:
+  /// **'Trusted channel'**
+  String get channelTrusted;
+
+  /// No description provided for @channelPreset.
+  ///
+  /// In en, this message translates to:
+  /// **'Server preset'**
+  String get channelPreset;
+
+  /// No description provided for @channelPresetHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip local extensions. Keep project and engine instructions.'**
+  String get channelPresetHelp;
+
+  /// No description provided for @channelRaw.
+  ///
+  /// In en, this message translates to:
+  /// **'Raw pass-through'**
+  String get channelRaw;
+
+  /// No description provided for @channelOrder.
+  ///
+  /// In en, this message translates to:
+  /// **'Order of attempts'**
+  String get channelOrder;
+
+  /// No description provided for @channelOrderHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Lower numbers first, then lower cost. A blank cost sorts last.'**
+  String get channelOrderHelp;
+
+  /// No description provided for @channelPriority.
+  ///
+  /// In en, this message translates to:
+  /// **'Channel priority'**
+  String get channelPriority;
+
+  /// No description provided for @channelCost.
+  ///
+  /// In en, this message translates to:
+  /// **'Relative cost'**
+  String get channelCost;
+
+  /// No description provided for @channelNumberHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Priority must be an integer from 0 to 9999. Cost must be zero or positive.'**
+  String get channelNumberHelp;
+
+  /// No description provided for @channelModelPriority.
+  ///
+  /// In en, this message translates to:
+  /// **'Model priority'**
+  String get channelModelPriority;
+
+  /// No description provided for @channelModelCost.
+  ///
+  /// In en, this message translates to:
+  /// **'Model cost'**
+  String get channelModelCost;
+
+  /// No description provided for @channelSeparate.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep this model separate'**
+  String get channelSeparate;
+
+  /// No description provided for @channelAlias.
+  ///
+  /// In en, this message translates to:
+  /// **'Unified name'**
+  String get channelAlias;
+
+  /// No description provided for @channelAliasHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Use at most 100 characters on a single line.'**
+  String get channelAliasHelp;
+
+  /// No description provided for @channelModelPreset.
+  ///
+  /// In en, this message translates to:
+  /// **'Model prompt handling'**
+  String get channelModelPreset;
+
+  /// No description provided for @channelAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic failover'**
+  String get channelAuto;
+
+  /// No description provided for @channelActual.
+  ///
+  /// In en, this message translates to:
+  /// **'Last responding channel'**
+  String get channelActual;
+
+  /// No description provided for @channelLock.
+  ///
+  /// In en, this message translates to:
+  /// **'Channel'**
+  String get channelLock;
+
+  /// No description provided for @channelPrivate.
+  ///
+  /// In en, this message translates to:
+  /// **'Restrict this conversation'**
+  String get channelPrivate;
+
+  /// No description provided for @channelProject.
+  ///
+  /// In en, this message translates to:
+  /// **'Restrict the whole project'**
+  String get channelProject;
+
+  /// No description provided for @channelPrivateHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Trusted channels only. Stops if none are available.'**
+  String get channelPrivateHelp;
+
+  /// No description provided for @channelBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'No trusted channel available'**
+  String get channelBlocked;
+
+  /// No description provided for @channelPinBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinned channel unavailable'**
+  String get channelPinBlocked;
+
+  /// No description provided for @channelExtension.
+  ///
+  /// In en, this message translates to:
+  /// **'Local prompt extension'**
+  String get channelExtension;
+
+  /// No description provided for @channelSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'Server preset selected. Local extension omitted.'**
+  String get channelSkipped;
+
+  /// No description provided for @channelRestricted.
+  ///
+  /// In en, this message translates to:
+  /// **'Restricted'**
+  String get channelRestricted;
+
+  /// No description provided for @channelAutomaticShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared'**
+  String get channelAutomaticShort;
+
+  /// No description provided for @channelCodexHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Codex requires Responses.'**
+  String get channelCodexHelp;
+
+  /// No description provided for @channelBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait for the current turn and queue to finish before switching.'**
+  String get channelBusy;
+
+  /// No description provided for @channelRoute.
+  ///
+  /// In en, this message translates to:
+  /// **'Channel'**
+  String get channelRoute;
+
+  /// No description provided for @channelUnrestrict.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow shared routing?'**
+  String get channelUnrestrict;
+
+  /// No description provided for @channelUnrestrictHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Future requests can send previous messages and private code to other channels, including any public channels you have configured.'**
+  String get channelUnrestrictHelp;
+
+  /// No description provided for @channelUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'No compatible channel'**
+  String get channelUnavailable;
+
+  /// No description provided for @channelMixedHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Only channels compatible with the engine are listed.'**
+  String get channelMixedHelp;
+
+  /// No description provided for @settingsChannels.
+  ///
+  /// In en, this message translates to:
+  /// **'Channels'**
+  String get settingsChannels;
+
+  /// No description provided for @channelKeywords.
+  ///
+  /// In en, this message translates to:
+  /// **'provider account upstream quota credits priority cost trust pool failover'**
+  String get channelKeywords;
+
+  /// No description provided for @modelKeywords.
+  ///
+  /// In en, this message translates to:
+  /// **'default model rules engine agent'**
+  String get modelKeywords;
+
+  /// No description provided for @modelColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'Model'**
+  String get modelColumn;
+
+  /// No description provided for @engineColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'Engine'**
+  String get engineColumn;
+
+  /// No description provided for @rulesColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'Global rules'**
+  String get rulesColumn;
+
+  /// No description provided for @ruleFollow.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow engine'**
+  String get ruleFollow;
+
+  /// No description provided for @engineClaudePath.
+  ///
+  /// In en, this message translates to:
+  /// **'Claude Code CLI path'**
+  String get engineClaudePath;
+
+  /// No description provided for @engineFallback.
+  ///
+  /// In en, this message translates to:
+  /// **'Default for compatible models'**
+  String get engineFallback;
+
+  /// No description provided for @ruleModelDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Model default'**
+  String get ruleModelDefault;
+
+  /// No description provided for @agyRetired.
+  ///
+  /// In en, this message translates to:
+  /// **'Antigravity · Disabled'**
+  String get agyRetired;
+
+  /// No description provided for @agyRetiredHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct subscription access is disabled. Your settings are preserved. Sign in through the official CLI, then select an ACP model.'**
+  String get agyRetiredHelp;
+
+  /// No description provided for @agyOpenAcp.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Antigravity ACP'**
+  String get agyOpenAcp;
+
+  /// No description provided for @turnDiff.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn changes'**
+  String get turnDiff;
+
+  /// No description provided for @turnDiffObserved.
+  ///
+  /// In en, this message translates to:
+  /// **'Observed changes'**
+  String get turnDiffObserved;
+
+  /// No description provided for @turnDiffGap.
+  ///
+  /// In en, this message translates to:
+  /// **'Untracked changes between edits'**
+  String get turnDiffGap;
+
+  /// No description provided for @turnDiffConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'Overlapping changes, source uncertain'**
+  String get turnDiffConflict;
+
+  /// No description provided for @turnDiffMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Snapshot unavailable'**
+  String get turnDiffMissing;
+
+  /// No description provided for @turnDiffEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No net change'**
+  String get turnDiffEmpty;
+
+  /// No description provided for @turnDiffPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Some edits may be missing'**
+  String get turnDiffPartial;
+
+  /// No description provided for @turnDiffShell.
+  ///
+  /// In en, this message translates to:
+  /// **'Commands may have changed other files'**
+  String get turnDiffShell;
+
+  /// No description provided for @turnDiffStale.
+  ///
+  /// In en, this message translates to:
+  /// **'Changed again since this turn'**
+  String get turnDiffStale;
+
+  /// No description provided for @turnDiffExcluded.
+  ///
+  /// In en, this message translates to:
+  /// **'Some files were excluded'**
+  String get turnDiffExcluded;
+
+  /// No description provided for @turnDiffCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'Created'**
+  String get turnDiffCreated;
+
+  /// No description provided for @turnDiffDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted'**
+  String get turnDiffDeleted;
+
+  /// No description provided for @turnDiffRecreated.
+  ///
+  /// In en, this message translates to:
+  /// **'Recreated'**
+  String get turnDiffRecreated;
+
+  /// No description provided for @turnDiffRenamed.
+  ///
+  /// In en, this message translates to:
+  /// **'Renamed'**
+  String get turnDiffRenamed;
+
+  /// No description provided for @ompMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Check Oh My Pi in Settings → Engines.'**
+  String get ompMissing;
+
+  /// No description provided for @ompMissingCli.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the Oh My Pi installation or select an external executable.'**
+  String get ompMissingCli;
+
+  /// No description provided for @ompBundled.
+  ///
+  /// In en, this message translates to:
+  /// **'Bundled'**
+  String get ompBundled;
+
+  /// No description provided for @ompRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the bundled version'**
+  String get ompRestore;
+
+  /// No description provided for @ompPortable.
+  ///
+  /// In en, this message translates to:
+  /// **'Use compatibility mode'**
+  String get ompPortable;
+
+  /// No description provided for @ompPortableReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Running in RPC mode. Advanced features require Bun and the Oh My Pi 19.6.1 npm package.'**
+  String get ompPortableReason;
+
+  /// No description provided for @ompTasks.
+  ///
+  /// In en, this message translates to:
+  /// **'Subtasks'**
+  String get ompTasks;
+
+  /// No description provided for @ompReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Review'**
+  String get ompReview;
+
+  /// No description provided for @ompAdvisor.
+  ///
+  /// In en, this message translates to:
+  /// **'Advisor'**
+  String get ompAdvisor;
+
+  /// No description provided for @ompHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Task titles'**
+  String get ompHelper;
+
+  /// No description provided for @ompCharge.
+  ///
+  /// In en, this message translates to:
+  /// **'Additional requests may incur charges on the selected API channels.'**
+  String get ompCharge;
+
+  /// No description provided for @ompInherit.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversation model'**
+  String get ompInherit;
+
+  /// No description provided for @ompDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get ompDisabled;
+
+  /// No description provided for @ompNoRoute.
+  ///
+  /// In en, this message translates to:
+  /// **'Unavailable'**
+  String get ompNoRoute;
+
+  /// No description provided for @ompTerminal.
+  ///
+  /// In en, this message translates to:
+  /// **'Interactive terminal'**
+  String get ompTerminal;
+
+  /// No description provided for @ompTerminalCaution.
+  ///
+  /// In en, this message translates to:
+  /// **'Output is sent to the model. Do not enter secrets.'**
+  String get ompTerminalCaution;
+
+  /// No description provided for @ompLsp.
+  ///
+  /// In en, this message translates to:
+  /// **'Language servers'**
+  String get ompLsp;
+
+  /// No description provided for @ompExternal.
+  ///
+  /// In en, this message translates to:
+  /// **'Restricted mode disables shell commands, language servers, extensions and MCP.'**
+  String get ompExternal;
+
+  /// No description provided for @ompExtensions.
+  ///
+  /// In en, this message translates to:
+  /// **'Tool extensions'**
+  String get ompExtensions;
+
+  /// No description provided for @ompMcp.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP configuration'**
+  String get ompMcp;
+
+  /// No description provided for @ompAttach.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose file'**
+  String get ompAttach;
+
+  /// No description provided for @ompTrust.
+  ///
+  /// In en, this message translates to:
+  /// **'Trust and enable'**
+  String get ompTrust;
+
+  /// No description provided for @ompTrustHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow this file to run local code and access the network?'**
+  String get ompTrustHint;
+
+  /// No description provided for @ompProgramDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Only choose trusted tools. A change to this entry file requires approval again. Dependencies are outside this check.'**
+  String get ompProgramDetail;
+
+  /// No description provided for @ompFileInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not use the selected file. Check its type and permissions.'**
+  String get ompFileInvalid;
+
+  /// No description provided for @ompNeedsApproval.
+  ///
+  /// In en, this message translates to:
+  /// **'Changed or missing. Choose the file again.'**
+  String get ompNeedsApproval;
+
+  /// No description provided for @ompBilling.
+  ///
+  /// In en, this message translates to:
+  /// **'The selected API channel bills these requests. Subscription accounts are excluded.'**
+  String get ompBilling;
+
+  /// No description provided for @ompApiOption.
+  ///
+  /// In en, this message translates to:
+  /// **'Oh My Pi · API'**
+  String get ompApiOption;
+
+  /// No description provided for @reviewApprove.
+  ///
+  /// In en, this message translates to:
+  /// **'Send these changes to Claude Code for read-only review?'**
+  String get reviewApprove;
+
+  /// No description provided for @reviewBilling.
+  ///
+  /// In en, this message translates to:
+  /// **'The selected channels may charge for reading the request, rules and selected file versions.'**
+  String get reviewBilling;
+
+  /// No description provided for @reviewFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Files for review'**
+  String get reviewFiles;
+
+  /// No description provided for @reviewTree.
+  ///
+  /// In en, this message translates to:
+  /// **'All uncommitted changes, including prior edits'**
+  String get reviewTree;
+
+  /// No description provided for @reviewMultiple.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected turns'**
+  String get reviewMultiple;
+
+  /// No description provided for @reviewLatest.
+  ///
+  /// In en, this message translates to:
+  /// **'Last edited turn'**
+  String get reviewLatest;
 }
 
 class _AppLocalizationsDelegate

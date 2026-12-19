@@ -258,7 +258,7 @@ void main() {
 
   group('renderMarkdownReplyImage', () {
     testWidgets('renders markdown with conversation background, ink, and toggleable '
-        'BaoCode branding', (tester) async {
+        'Open-BaoCode branding', (tester) async {
       late BuildContext captured;
       await _pump(
         tester,
@@ -525,7 +525,7 @@ flowchart LR
 
         await _pump(
           tester,
-          const Center(child: TurnFooter(answer: '你好 **BaoCode**')),
+          const Center(child: TurnFooter(answer: '你好 **Open-BaoCode**')),
           locale: const Locale('zh'),
         );
         await tester.pump();

@@ -674,6 +674,52 @@ void main() {
       return answers;
     }
 
+    testWidgets('review approval narrows exactly its own frozen selection', (
+      tester,
+    ) async {
+      final files = ReviewSelection(
+        'Last change',
+        'Keep the existing timeout',
+        ['first.dart', 'second.dart', 'first.dart'],
+      );
+      final answers = <InteractionAnswer>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildAppTheme(),
+          home: Scaffold(
+            body: InteractionPanel(
+              request: ApprovalRequest(
+                id: 'review',
+                title: 'Review',
+                toolName: 'session_review',
+                preview: files,
+                reason: 'Private channel',
+              ),
+              onAnswer: answers.add,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('first.dart'), findsOneWidget);
+      expect(files.paths, hasLength(2));
+      await tester.tap(find.text('second.dart'));
+      await tester.pump();
+      expect(files.selected, {'first.dart'});
+      expect(files.text, isNot(contains('second.dart')));
+      expect(files.canToggle('first.dart'), isFalse);
+      files.toggle('../outside');
+      files.toggle('first.dart');
+      expect(files.selected, {'first.dart'});
+      expect(answers, isEmpty);
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit1);
+      await tester.pump();
+      expect(
+        (answers.single as ApprovalAnswer).decision,
+        ApprovalDecision.allowOnce,
+      );
+    });
+
     List<String>? picked(List<InteractionAnswer> answers) =>
         switch (answers.lastOrNull) {
           QuestionAnswer(:final picks, skipped: false) => picks.first,

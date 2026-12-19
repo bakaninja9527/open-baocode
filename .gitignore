@@ -64,9 +64,36 @@ app.*.map.json
 # npm dependencies of the extension host code generators.
 tool/exthost_codegen/node_modules/
 
-# Wrangler (the site's deploys): its cache names the Cloudflare account it
-# last ran as; local secrets for it go in .dev.vars or .env.
-.wrangler/
+# Local development environment.
 .dev.vars*
 .env
 .env.*
+
+# Local profiles, credentials, signing material and release scratch files.
+.claude/
+.codex/
+.gemini/
+.omp/
+.open-baocode/
+.npmrc
+.netrc
+.credentials.json
+auth.json
+credentials.json
+config-dir.json
+state/mobile.json
+User/settings.json
+*.keychain-db
+*.mobileprovision
+*.p12
+*.p8
+*.pfx
+*.jks
+*.key
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+/secrets/
+/Backups/
+/dist/

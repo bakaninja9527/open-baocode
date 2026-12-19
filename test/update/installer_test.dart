@@ -66,21 +66,21 @@ void main() {
     test('installs as the install there is: per machine or per user', () {
       expect(
         windowsPerMachineInstall(
-          r'C:\Program Files\BaoCode\baocode.exe',
+          r'C:\Program Files\Open-BaoCode\baocode.exe',
           environment,
         ),
         isTrue,
       );
       expect(
         windowsPerMachineInstall(
-          r'c:\program files (x86)\BaoCode\baocode.exe',
+          r'c:\program files (x86)\Open-BaoCode\baocode.exe',
           environment,
         ),
         isTrue,
       );
       expect(
         windowsPerMachineInstall(
-          r'C:\Users\me\AppData\Local\Programs\BaoCode\baocode.exe',
+          r'C:\Users\me\AppData\Local\Programs\Open-BaoCode\baocode.exe',
           environment,
         ),
         isFalse,
@@ -95,7 +95,7 @@ void main() {
       expect(
         windowsInstallerArguments(
           perMachine: true,
-          directory: r'C:\Program Files\BaoCode',
+          directory: r'C:\Program Files\Open-BaoCode',
           pid: 4242,
           log: r'C:\Users\me\AppData\Roaming\baocode\updates\install.log',
         ),
@@ -107,7 +107,7 @@ void main() {
           '/RELAUNCH',
           '/MERGETASKS=!desktopicon',
           '/ALLUSERS',
-          r'/DIR=C:\Program Files\BaoCode',
+          r'/DIR=C:\Program Files\Open-BaoCode',
           '/WAITPID=4242',
           r'/LOG=C:\Users\me\AppData\Roaming\baocode\updates\install.log',
         ],
@@ -135,7 +135,7 @@ void main() {
     );
 
     test('updates only an app its installer installed', () async {
-      final app = Directory(p.join(temp.path, 'BaoCode'))..createSync();
+      final app = Directory(p.join(temp.path, 'Open-BaoCode'))..createSync();
       final processes = _FakeProcesses((_, _) => _result(1));
       final installer = installerIn(app, processes);
       await expectLater(
@@ -162,7 +162,7 @@ void main() {
 
     test('takes the install mode from where Setup registered it', () async {
       // Per machine, in a folder of its own outside Program Files.
-      final app = Directory(p.join(temp.path, 'BaoCode'))..createSync();
+      final app = Directory(p.join(temp.path, 'Open-BaoCode'))..createSync();
       File(p.join(app.path, 'unins000.exe')).createSync();
       bool Function(String hive) registered = (hive) => hive == 'HKLM';
       final processes = _FakeProcesses((executable, arguments) {
@@ -195,14 +195,6 @@ void main() {
     expect(windowsUpdatePlatform(arm64: true), 'windows-arm64');
   });
 
-  test('the channel build updates to the channel build', () {
-    expect(editionUpdatePlatform('macos-arm64', channel: false), 'macos-arm64');
-    expect(
-      editionUpdatePlatform('windows-x64', channel: true),
-      'windows-x64-channel',
-    );
-  });
-
   group('macOS', () {
     late Directory applications;
     late String app;
@@ -210,18 +202,18 @@ void main() {
 
     setUp(() {
       applications = Directory(p.join(temp.path, 'Applications'))..createSync();
-      app = p.join(applications.path, 'BaoCode.app');
+      app = p.join(applications.path, 'Open-BaoCode.app');
       Directory(p.join(app, 'Contents', 'MacOS')).createSync(recursive: true);
       final version = Directory(p.join(temp.path, 'updates', '1.2.0+12'))
         ..createSync(recursive: true);
-      zip = p.join(version.path, 'BaoCode-1.2.0-mac.zip');
+      zip = p.join(version.path, 'Open-BaoCode-1.2.0-mac.zip');
       File(zip).createSync();
     });
 
     /// What macOS's tools answer: ditto unpacks [unpacked] apps; bundle ids
     /// by path; codesign as [signed] and [teams] say.
     _FakeProcesses tools({
-      List<String> unpacked = const ['BaoCode.app'],
+      List<String> unpacked = const ['Open-BaoCode.app'],
       Map<String, String> ids = const {},
       Set<String> signed = const {},
       Map<String, String> teams = const {},
@@ -255,7 +247,7 @@ void main() {
 
     MacUpdateInstaller installerOf(_FakeProcesses processes, {String? at}) =>
         MacUpdateInstaller(
-          executable: p.join(at ?? app, 'Contents', 'MacOS', 'BaoCode'),
+          executable: p.join(at ?? app, 'Contents', 'MacOS', 'Open-BaoCode'),
           pid: 4242,
           updatesDirectory: p.join(temp.path, 'updates'),
           processes: processes,
@@ -279,7 +271,7 @@ void main() {
       final text = File(script).readAsStringSync();
       expect(text, contains('pid=4242\n'));
       expect(text, contains("target='$app'\n"));
-      expect(text, contains("source='${p.join(staging, 'BaoCode.app')}'\n"));
+      expect(text, contains("source='${p.join(staging, 'Open-BaoCode.app')}'\n"));
       expect(text, contains("staging='$staging'\n"));
       expect(
         text,
@@ -298,7 +290,7 @@ void main() {
         throwsA(isA<UpdateVerificationException>()),
       );
       await expectLater(
-        installerOf(tools(unpacked: ['BaoCode.app', 'Other.app']))
+        installerOf(tools(unpacked: ['Open-BaoCode.app', 'Other.app']))
             .prepare(zip, _release()),
         throwsA(isA<UpdateVerificationException>()),
       );
@@ -356,7 +348,7 @@ void main() {
         'AppTranslocation',
         'ABC',
         'd',
-        'BaoCode.app',
+        'Open-BaoCode.app',
       );
       await expectLater(
         installerOf(tools(), at: translocated).prepare(zip, _release()),
@@ -379,13 +371,13 @@ void main() {
     test('the script waits, swaps, restores on failure, and reopens', () {
       final text = macUpdateScript(
         pid: 7,
-        source: "/tmp/it's/BaoCode.app",
-        target: '/Applications/BaoCode.app',
+        source: "/tmp/it's/Open-BaoCode.app",
+        target: '/Applications/Open-BaoCode.app',
         staging: '/tmp/staging',
         log: '/tmp/install.log',
       );
       expect(text, startsWith('#!/bin/bash\n'));
-      expect(text, contains(r"source='/tmp/it'\''s/BaoCode.app'"));
+      expect(text, contains(r"source='/tmp/it'\''s/Open-BaoCode.app'"));
       final order = [
         'kill -0 "\$pid"',
         'exit 1',

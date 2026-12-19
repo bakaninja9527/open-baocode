@@ -1,0 +1,76 @@
+name: Prepare reviewed release
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Successful full Community desktop run on the current main commit
+        required: true
+        type: string
+      archive_sha256:
+        description: Reviewed verified-assets ZIP digest without the sha256 prefix
+        required: true
+        type: string
+      tag:
+        description: New version tag matching the reviewed installers
+        required: true
+        type: string
+
+permissions: {}
+concurrency: reviewed-release
+jobs:
+  draft:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      # Never check out or execute the payload in this write-enabled job.
+      - name: Verify the reviewed build and create a draft without rebuilding
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN: ${{ inputs.run_id }}
+          SHA256: ${{ inputs.archive_sha256 }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          [[ "$RUN" =~ ^[0-9]+$ && "$SHA256" =~ ^[0-9a-f]{64}$ && "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          api="repos/$GH_REPO"
+          run="$api/actions/runs/$RUN"
+          gh api "$run" | jq -e '
+            .conclusion == "success" and .status == "completed" and .event == "workflow_dispatch"
+            and .head_sha == env.GITHUB_SHA and .head_branch == "main"
+            and .head_repository.full_name == env.GH_REPO and .path == ".github/workflows/release.yml"' >/dev/null
+          id=$(gh api "$run/artifacts?name=verified-assets" | jq -er '
+            .artifacts | select(length == 1) | .[0] |
+            select(.name == "verified-assets" and .expired == false and .digest == ("sha256:" + env.SHA256)) | .id')
+          gh api "$api/actions/artifacts/$id/zip" > reviewed.zip
+          echo "$SHA256  reviewed.zip" | sha256sum --strict -c -
+          python3 -I - <<'PY'
+          import hashlib, os, pathlib, re, shutil, zipfile
+          root = pathlib.Path("dist")
+          root.mkdir()
+          with zipfile.ZipFile("reviewed.zip") as archive:
+              for info in archive.infolist():
+                  if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.+-]*", info.filename):
+                      raise ValueError("Unexpected artifact path")
+                  with archive.open(info) as data, (root / info.filename).open("xb") as out:
+                      shutil.copyfileobj(data, out)
+          expected = {f.name for f in root.iterdir() if f.name != "SHA256SUMS"}
+          if "Open-BaoCode-" + os.environ["TAG"] + "-source.tar.gz" not in expected:
+              raise ValueError("Tag does not match staged source")
+          for line in (root / "SHA256SUMS").read_text().splitlines():
+              digest, name = line.split("  ", 1)
+              expected.remove(name)
+              with (root / name).open("rb") as f:
+                  if hashlib.file_digest(f, "sha256").hexdigest() != digest:
+                      raise ValueError("Asset checksum mismatch")
+          if expected:
+              raise ValueError("Unchecked release assets")
+          PY
+          test "$(gh api "$api/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+          # The repository token avoids recursively triggering the normal tag build.
+          gh api --method POST "$api/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA" --silent
+          gh release create "$TAG" --verify-tag --draft --title "Open-BaoCode $TAG" \
+            --notes "Draft for the verified build at $GITHUB_SHA." dist/*

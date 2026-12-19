@@ -1699,6 +1699,24 @@ class DebugModel extends ChangeNotifier implements DebugTreeElement {
     _fireBreakpoints(BreakpointsChangeEvent(changed: updated));
   }
 
+  /// Some adapters (including older lldb-dap) can hit a pending breakpoint
+  /// before ever sending breakpoint/changed. Only the explicit hit ids of
+  /// this session prove resolution. A matching source line is not enough.
+  void confirmBreakpointHits(String sessionId, Json capabilities, List<int> ids) {
+    if (ids.isEmpty || !_breakpointsActivated) return;
+    final hits = ids.toSet();
+    final updates = <String, Json>{};
+    for (final bp in <BaseBreakpoint>[..._breakpoints, ..._functionBreakpoints]) {
+      final current = bp._sessionData[sessionId];
+      if (!bp.enabled || current == null || current.verified || !hits.contains(current.id)) continue;
+      updates[bp.getId()] = Map<String, Object?>.of(current.data)
+        ..remove('reason')
+        ..remove('message')
+        ..['verified'] = true;
+    }
+    if (updates.isNotEmpty) setBreakpointSessionData(sessionId, capabilities, updates);
+  }
+
   void setBreakpointSessionData(String sessionId, Json capabilities, Map<String, Json?>? data) {
     void apply(BaseBreakpoint bp) {
       if (data == null) {

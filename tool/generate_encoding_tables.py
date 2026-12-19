@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generates packages/bao_agent/lib/src/encoding/encoding_tables.g.dart.
+"""Generates packages/bao_shared/lib/encoding/encoding_tables.g.dart.
 
 Uses Python 3's standard library codecs (exact Unicode/IANA/Microsoft/WHATWG
 tables) to emit compact pure-Dart lookup tables for all 48 VS Code text
@@ -12,7 +12,7 @@ import codecs
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / "packages/bao_agent/lib/src/encoding/encoding_tables.g.dart"
+OUT = ROOT / "packages/bao_shared/lib/encoding/encoding_tables.g.dart"
 
 # Single-byte encodings (0x80..0xFF -> 128 BMP code units, 0 for unassigned).
 SINGLE_BYTE = [

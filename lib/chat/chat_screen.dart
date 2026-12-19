@@ -18,8 +18,6 @@ import '../kernel/kernel_types.dart';
 import '../keybindings/chat_keybindings.dart';
 import '../l10n/l10n.dart';
 import '../models/model_welcome.dart';
-import '../bash_exe/bao_bash.dart';
-import '../bash_exe/bao_bash_view.dart' show BaoBashHint;
 import '../remote/remote_agy_card.dart' show RemoteAgySetupCard;
 import '../remote/remote_location.dart';
 import '../remote/remote_status.dart' show ClaudeInstallBanner, SshHostBanner;
@@ -54,9 +52,11 @@ import 'composer/composer_embeds.dart';
 import 'composer/composer_mock_data.dart';
 import 'composer/file_mentions.dart';
 import 'panels/activity_strip.dart';
+import 'panels/agent_console_panel.dart';
 import 'panels/health_banner.dart';
 import 'panels/interaction_panel.dart';
 import 'panels/limit_reset_panel.dart';
+import 'panels/current_prompt.dart';
 import 'panels/context_usage_panel.dart';
 import 'panels/mcp_servers_panel.dart';
 import 'panels/goal_panel.dart';
@@ -760,6 +760,8 @@ class _ChatScreenState extends State<ChatScreen>
   Widget _buildTitleBar({required bool title}) {
     final inset = widget.titleBarInset ?? AppMetrics.trafficLightsWidth + 12;
     final buttons = [
+      if (title && !kIsWeb && _session.promptInspector != null)
+        PromptButton(session: _session),
       if (title) ...[?widget.cardLeading, ?widget.cardTrailing],
       ?widget.trailing,
     ];
@@ -825,6 +827,8 @@ class _ChatScreenState extends State<ChatScreen>
       ?widget.cardLeading,
     ];
     final trailing = [
+      if (!kIsWeb && _session.promptInspector != null)
+        PromptButton(session: _session),
       if (!start) ?widget.cardTrailing,
       if (!window) ?widget.trailing,
     ];
@@ -1309,6 +1313,16 @@ class _ChatScreenState extends State<ChatScreen>
     ];
   }
 
+  Widget _workerComposer(String id) {
+    final task = _session.directTask(id)!;
+    return SwarmWorkerComposer(
+      key: ValueKey(('native-composer', id)),
+      workerName: task.name,
+      canSend: true,
+      onDirect: task.send,
+    );
+  }
+
   /// Routes a direct message composed in a swarm worker's subagent view to the
   /// conversation's coordinator prefixed with `@<workerName>`, then returns to
   /// the main conversation where the message is delivered.
@@ -1745,16 +1759,12 @@ class _ChatScreenState extends State<ChatScreen>
                   );
                 },
               ),
-              // Windows: BaoCode Bash recommended to whoever runs commands
-              // in neither it nor Git Bash, for a project on this machine.
-              if (BaoBash.current case final bash?
-                  when !RemoteLocation.isRemote(
-                    _session.kernelContext.cwd ?? '',
-                  ))
-                BaoBashHint(bash: bash),
               // Reset credits of the model's ChatGPT accounts about to
               // expire: a plan to use them.
               ResetCreditsHint(model: _session.models?.selected.id),
+              if (_session.activeConsole case final console?
+                  when _agentShown == null)
+                _PanelSlot(child: AgentConsolePanel(console)),
               _PanelSlot(
                 child: switch (_session.pendingInteraction) {
                   final request? => InteractionPanel(
@@ -1771,8 +1781,8 @@ class _ChatScreenState extends State<ChatScreen>
                   padding: const EdgeInsets.only(bottom: 8),
                   child: start,
                 ),
-              // Regular subagents are read-only; swarm workers can be messaged
-              // directly via the conversation's coordinator (`@<worker>`).
+              // A native worker receives input on its own channel. Only
+              // swarm workers use an @mention via the coordinator.
               _BottomSwitcher(
                 child: switch (_agentShown) {
                   null => _buildDock(),
@@ -1793,6 +1803,9 @@ class _ChatScreenState extends State<ChatScreen>
                         text,
                       ),
                     ),
+                  final layer
+                      when _session.directTask(layer.feed.agent?.id) != null =>
+                    _workerComposer(layer.feed.agent!.id!),
                   _ => const SizedBox.shrink(key: ValueKey('none')),
                 },
               ),
@@ -1931,6 +1944,9 @@ class _ChatScreenState extends State<ChatScreen>
             final usage? when _contextPanelOpen => ContextUsagePanel(
               usage: usage,
               stats: _session.stats,
+              onPrompt: kIsWeb || _session.promptInspector == null
+                  ? null
+                  : () => showCurrentPrompt(context, _session),
               onClose: _toggleContextPanel,
               onCompact: _session.canSend ? _compact : null,
               onRefreshUsage: () =>
@@ -2428,14 +2444,16 @@ class SwarmWorkerComposer extends StatefulWidget {
     super.key,
     required this.workerName,
     required this.canSend,
-    required this.onSend,
+    this.onSend,
+    this.onDirect,
     this.controller,
     this.focusNode,
-  });
+  }) : assert((onSend == null) != (onDirect == null));
 
   final String workerName;
   final bool canSend;
-  final ValueChanged<String> onSend;
+  final ValueChanged<String>? onSend;
+  final Future<bool> Function(String)? onDirect;
   final TextEditingController? controller;
   final FocusNode? focusNode;
 
@@ -2527,12 +2545,35 @@ class _SwarmWorkerComposerState extends State<SwarmWorkerComposer> {
     super.dispose();
   }
 
-  void _submit() {
-    if (!widget.canSend) return;
-    final text = _controller.text.trim();
+  bool _sending = false;
+  bool _retry = false;
+  Future<void> _submit() async {
+    if (!widget.canSend || _sending) return;
+    final original = _controller.text;
+    final text = original.trim();
     if (text.isEmpty) return;
+    if (widget.onDirect case final send?) {
+      setState(() {
+        _sending = true;
+        _retry = false;
+      });
+      var success = false;
+      try {
+        success = await send(text);
+      } on Object {
+        success = false;
+      }
+      if (!mounted) return;
+      // Keep unsent input, and never clear text typed while awaiting the ack.
+      if (success && original == _controller.text) _controller.clear();
+      setState(() {
+        _sending = false;
+        _retry = !success;
+      });
+      return;
+    }
     _controller.clear();
-    widget.onSend(text);
+    widget.onSend!(text);
     if (mounted) setState(() {});
   }
 
@@ -2568,7 +2609,7 @@ class _SwarmWorkerComposerState extends State<SwarmWorkerComposer> {
     final hint = zh
         ? '给 @${widget.workerName} 发消息…'
         : 'Message @${widget.workerName}…';
-    final enabled = widget.canSend && _hasText;
+    final enabled = widget.canSend && _hasText && !_sending;
     final baseStyle = TextStyle(
       color: AppColors.textPrimary,
       fontSize: _fontSize,
@@ -2678,7 +2719,10 @@ class _SwarmWorkerComposerState extends State<SwarmWorkerComposer> {
                     borderRadius: BorderRadius.circular(7),
                   ),
                   child: Icon(
-                    Icons.arrow_upward_rounded,
+                    _retry ? Icons.refresh_rounded : Icons.arrow_upward_rounded,
+                    semanticLabel: _retry
+                        ? context.l10n.langClickToRetry
+                        : null,
                     size: 16,
                     color: enabled ? AppColors.code : AppColors.textFaint,
                   ),

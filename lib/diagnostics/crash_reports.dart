@@ -74,13 +74,13 @@ List<String> platformCrashReportFolders() => crashReportFolders(
 
 /// The names macOS gives the app's reports: its process's name first. Not
 /// `BaoCodeHelper` and the like.
-final macReportName = RegExp(r'^BaoCode[-_.].*\.(?:ips|hang|spin|diag)$');
+final macReportName = RegExp(r'^Open-BaoCode[-_.].*\.(?:ips|hang|spin|diag)$');
 
 /// A report's [name] without the computer's, which spindump's have after
 /// the time: `BaoCode_2026-10-28-141700_anns-MacBook.hang` is
 /// `BaoCode_2026-10-28-141700.hang`.
 String macReportBundleName(String name) => name.replaceFirstMapped(
-  RegExp(r'^(BaoCode_\d{4}-\d\d-\d\d-\d{6})_[^.]+(\..+)$'),
+  RegExp(r'^(Open-BaoCode_\d{4}-\d\d-\d\d-\d{6})_[^.]+(\..+)$'),
   (match) => '${match[1]}${match[2]}',
 );
 
@@ -253,7 +253,7 @@ String? crashReportSince(List<String> folders, DateTime since) {
   final after = since.subtract(const Duration(seconds: 5));
   for (final report in listCrashReports(folders)) {
     if (report.modified.isBefore(after)) return null;
-    if (report.name.startsWith('BaoCode') && !macReportEnds(report.name)) {
+    if (report.name.startsWith('Open-BaoCode') && !macReportEnds(report.name)) {
       continue;
     }
     try {

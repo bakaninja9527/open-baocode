@@ -19,7 +19,7 @@ import '../../theme/codicons.dart';
 import '../../theme/theme_optical_widgets.dart';
 import '../../theme/theme_surface_style.dart';
 import '../../theme/workbench_theme.dart' show themeColors;
-import 'models_page.dart' show ModelsSettingsPage;
+import 'channels_page.dart' show ChannelsSettingsPage;
 import 'settings_dropdown.dart';
 
 /// Asks [provider]'s upstream for its models, with [key].
@@ -712,9 +712,9 @@ class _ModelEditDialogState extends State<ModelEditDialog> {
   /// null.
   String _endpointName(ProviderProtocol? protocol) => protocol == null
       ? context.l10n.modelsEndpointUpstream(
-          ModelsSettingsPage.protocolName(context, widget.provider.protocol),
+          ChannelsSettingsPage.protocolName(context, widget.provider.protocol),
         )
-      : ModelsSettingsPage.protocolName(context, protocol);
+      : ChannelsSettingsPage.protocolName(context, protocol);
 
   /// [options], or null when they are [defaults]: the model then follows
   /// the defaults as they change.

@@ -43,6 +43,7 @@ import 'composer/composer_draft.dart';
 import 'composer/composer_embeds.dart';
 import 'message_times.dart';
 import 'reply_scroll.dart';
+import 'review/turn_diff_dialog.dart';
 import 'rewind_files_prompt.dart';
 import 'side_panel/file_link_menu.dart';
 import 'side_panel/file_open.dart';
@@ -168,7 +169,7 @@ class _ChatHistoryViewState extends State<ChatHistoryView>
   final _BottomAnchoredScrollController _scrollController =
       _BottomAnchoredScrollController();
   final FocusNode _selectionFocusNode = FocusNode(
-    debugLabel: 'BaoCode chat selection',
+    debugLabel: 'Open-BaoCode chat selection',
   );
 
   /// Steps the user opened (true) or closed (false). Others follow
@@ -312,8 +313,8 @@ class _ChatHistoryViewState extends State<ChatHistoryView>
   /// What row [index] shows. Of a run under way the user has not opened
   /// or closed: its step under way once it has run a moment, and a step
   /// that showed kept a moment before it folds away (see [_steady]).
-  StepRow _rowAt(int index) {
-    final item = _shownAt(index);
+  StepRow _rowAt(int index, [ChatItem? shownItem]) {
+    final item = shownItem ?? _shownAt(index);
     final row = _folds.rowAt(index, item, _isFoldOpen);
     if (!_isLive(index) || !isQuickStep(item) || row.work != null) return row;
     final steps = _folds.stepsAt(index);
@@ -484,6 +485,14 @@ class _ChatHistoryViewState extends State<ChatHistoryView>
     }
     return TurnFooter(
       answer: words.isEmpty ? null : words.join('\n\n'),
+      onDiff: switch (_feed) {
+        final ChatSession session
+            when message.fromAgent == null &&
+                message.fromSession == null &&
+                session.hasTurnEvidence(prompt) =>
+          () => showTurnDiff(context, session, session.itemIdAt(prompt)!),
+        _ => null,
+      },
       onRetry: _canRetry(prompt, index)
           ? () => unawaited(_retryTurn(prompt))
           : null,
@@ -654,10 +663,10 @@ class _ChatHistoryViewState extends State<ChatHistoryView>
   /// embeds (images, code refs, pastes, stashes, tokens), for copying unbuilt
   /// rows without losing their rich tags; null for plain rows.
   String? _richTextOf(int index) {
-    final row = _rowAt(index);
-    if (!row.item) return null;
     final item = _shownAt(index);
     if (item is! UserMessageItem) return null;
+    final row = _rowAt(index, item);
+    if (!row.item) return null;
     final byNumber = {for (final image in item.images) ?image.number: image};
     var content = composerContentFromText(
       item.text,
@@ -717,7 +726,8 @@ class _ChatHistoryViewState extends State<ChatHistoryView>
   /// and its item unless folded away.
   String _plainTextOf(int index) {
     final item = _shownAt(index);
-    final row = _rowAt(index);
+    final row = _rowAt(index, item);
+    if (!row.item && row.work == null && row.steps == null) return '';
     final l10n = context.l10n;
     return [
       if (row.work case StepFold(:final worked?) && final fold)
@@ -3053,10 +3063,14 @@ class _ChatHistoryViewState extends State<ChatHistoryView>
     if (!position.hasContentDimensions) return;
     final below = position.pixels < position.bottomPixels - 0.5;
     final above = position.pixels > position.minScrollExtent + 0.5;
+    // Once shown, the minimap permanently narrows the text column. The
+    // transient height of an inline editor must not cause that reflow.
     final long =
         _long ||
-        position.maxScrollExtent - position.minScrollExtent >=
-            position.viewportDimension * ChatMinimap.longAfter;
+        (_editingIndex == null &&
+            _closingIndex == null &&
+            position.maxScrollExtent - position.minScrollExtent >=
+                position.viewportDimension * ChatMinimap.longAfter);
     if (long) _longFeeds[_feed] = true;
     if (below != _contentBelow || above != _contentAbove || long != _long) {
       setState(() {
@@ -4812,7 +4826,17 @@ class _ChatHistoryViewState extends State<ChatHistoryView>
                   top: 0,
                   left: _gutter,
                   right: _gutter,
-                  child: _inset > 0 ? _OverRail(child: _findBar()) : _findBar(),
+                  // Do not attach a full-window OverlayPortal for a hidden
+                  // search field. Its deferred semantics can disappear and
+                  // reappear as the virtual list scrolls underneath it.
+                  child: _inset == 0
+                      ? _findBar()
+                      : ListenableBuilder(
+                          listenable: _find,
+                          builder: (context, _) => _find.visible
+                              ? _OverRail(child: _findBar())
+                              : const SizedBox.shrink(),
+                        ),
                 ),
               ],
             ),

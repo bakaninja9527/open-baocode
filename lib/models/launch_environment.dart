@@ -6,6 +6,21 @@ import 'upstream.dart';
 /// asks for.
 typedef ProxyEndpoint = ({String baseUrl, String token});
 
+/// One local Codex app-server connection. It can reach only this
+/// provider/model, and never carries the provider's actual credentials.
+typedef NativeCodexTarget = ({
+  String providerId,
+  String modelId,
+  String? effort,
+  bool fast,
+});
+
+typedef NativeCodexEndpoint = ({
+  String baseUrl,
+  String token,
+  void Function() close,
+});
+
 /// The base URL on which BaoCode routes provider-qualified model names.
 Uri modelProxyUrl(int port, String providerId) => Uri(
   scheme: 'http',
@@ -39,13 +54,14 @@ Map<String, String> launchEnvironment({
   ProxyEndpoint? proxy,
   String? noProxy,
   bool recordUsage = false,
+  bool managed = false,
 }) {
   final String baseUrl;
   final String token;
   var apiKey = '';
   // Its calls kept: through the proxy, which keeps them, whatever it
   // speaks.
-  final proxied = provider.throughProxy || recordUsage;
+  final proxied = managed || provider.throughProxy || recordUsage;
   if (proxied) {
     if (proxy == null) {
       throw StateError('${provider.name} needs the model proxy');
@@ -100,7 +116,7 @@ Map<String, String> launchEnvironment({
       ClaudeModelVariables.nonessentialTraffic: '1',
     // What each request is for (a subagent's, a compaction), for the
     // calls kept: the proxy does not pass it on.
-    if (recordUsage) UsageHeaders.gatewayHintsVariable: '1',
+    if (recordUsage || managed) UsageHeaders.gatewayHintsVariable: '1',
     if (proxied) ...{'NO_PROXY': localNoProxy, 'no_proxy': localNoProxy},
     // A provider spoken to directly carries its own headers in Claude
     // Code's variable (a proxied one goes through the proxy, which sets
@@ -111,7 +127,14 @@ Map<String, String> launchEnvironment({
       if (customHeadersEnvironment(provider.headers) case final custom
           when custom.isNotEmpty)
         ClaudeModelVariables.customHeadersVariable: custom,
-    ...provider.env,
+    // A pooled session uses a local, scoped endpoint, even for Messages.
+    // Never let a provider's process environment reroute a protected call.
+    if (!managed)
+      ...provider.env
+    else
+      for (final entry in provider.env.entries)
+        if (ClaudeModelVariables.allowManaged(entry.key))
+          entry.key: entry.value,
   };
 }
 
@@ -196,6 +219,27 @@ abstract final class ClaudeModelVariables {
 
   /// Those that hold a secret: a settings file, not a command line.
   static const secrets = {authToken, apiKey};
+
+  /// A provider may tune the CLI, but cannot redirect a scoped connection,
+  /// change the user's home or select another model behind the router.
+  static bool allowManaged(String name) {
+    final key = name.toUpperCase();
+    return !inherited.contains(key) &&
+        !key.endsWith('_PROXY') &&
+        !key.startsWith('CLAUDE_CODE_USE_') &&
+        !key.startsWith('ANTHROPIC_DEFAULT_') &&
+        !const {
+          'HOME',
+          'USERPROFILE',
+          'CLAUDE_CONFIG_DIR',
+          'BAOCODE_CLAUDE_DATA_PATH',
+          'CLAUDE_CODE_OAUTH_TOKEN',
+          'CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR',
+          'CLAUDE_CODE_API_KEY_HELPER_TTL_MS',
+          'CLAUDE_CODE_API_KEY_FILE_DESCRIPTOR',
+          UsageHeaders.gatewayHintsVariable,
+        }.contains(key);
+  }
 
   /// Set empty for a provider's session, over the user's own: other
   /// backends, and older names of the models.

@@ -521,7 +521,7 @@ class BrowserRecords {
     }
     dialog
       ..answer = accept ? 'accepted' : 'dismissed'
-      ..by = asked == null ? 'BaoCode' : 'browser_dialog';
+      ..by = asked == null ? 'Open-BaoCode' : 'browser_dialog';
     unawaited(
       tab.browser
           .cdp(tab.tabId, 'Page.handleJavaScriptDialog', {

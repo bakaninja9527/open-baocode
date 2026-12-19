@@ -39,7 +39,7 @@ Future<ProcessResult> _runProcess(
 
 /// The line a script of ours carries, by which it is told from another
 /// app's `code`.
-const shellCommandMarker = 'BaoCode shell command';
+const shellCommandMarker = 'Open-BaoCode shell command';
 
 /// Whether the file at [path] is a script of ours: the marker in its first
 /// lines (another app's may be a large binary, so only those are read).
@@ -85,7 +85,7 @@ bool _exists(String path) =>
 class MacShellCommand implements ShellCommandInstaller {
   MacShellCommand({
     this.target = '/usr/local/bin/code',
-    this.bundleId = 'dev.baocode.desktop',
+    this.bundleId = 'io.github.bakaninja9527.openbaocode',
     ShellCommandRunner? run,
     Future<String?> Function()? searchPath,
     this.temporaryDirectory,
@@ -123,12 +123,12 @@ class MacShellCommand implements ShellCommandInstaller {
       '''
 #!/usr/bin/env bash
 # $shellCommandMarker
-# Opens files and folders in BaoCode (installed by BaoCode's "Install '${ShellCommand.name}' command in PATH").
+# Opens files and folders in Open-BaoCode (installed by Open-BaoCode's "Install '${ShellCommand.name}' command in PATH").
 for arg in "\$@"; do
   case "\${arg%%=*}" in
     --) break ;;
     ${CodeArgs.queryOptions.join('|')})
-      echo "${ShellCommand.name}: \$arg is not supported: BaoCode's ${ShellCommand.name} command only opens files and folders." >&2
+      echo "${ShellCommand.name}: \$arg is not supported: Open-BaoCode's ${ShellCommand.name} command only opens files and folders." >&2
       exit 1 ;;
   esac
 done
@@ -300,7 +300,7 @@ class WindowsShellCommand implements ShellCommandInstaller {
 
   static String _defaultBinDirectory(Map<String, String> environment) {
     final local = environment['LOCALAPPDATA'] ?? '';
-    return local.isEmpty ? '' : p.join(local, 'BaoCode', 'bin');
+    return local.isEmpty ? '' : p.join(local, 'Open-BaoCode', 'bin');
   }
 
   /// The folder the command goes in; empty when there is no
@@ -333,7 +333,7 @@ class WindowsShellCommand implements ShellCommandInstaller {
     'start "" "${executable.replaceAll('%', '%%')}" ${CodeArgs.windowsRequestFlag} "%CD%\\." %*',
     'exit /b 0',
     ':query',
-    'echo ${ShellCommand.name}: %~1 is not supported: BaoCode\'s ${ShellCommand.name} command only opens files and folders. 1>&2',
+    'echo ${ShellCommand.name}: %~1 is not supported: Open-BaoCode\'s ${ShellCommand.name} command only opens files and folders. 1>&2',
     'exit /b 1',
     '',
   ].join('\r\n');
@@ -506,9 +506,9 @@ if ($value) {
   $key.DeleteValue('Path', $false)
 }
 $key.Close()
-Add-Type -Namespace BaoCode -Name Native -MemberDefinition '[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, UIntPtr wParam, string lParam, uint fuFlags, uint uTimeout, out UIntPtr lpdwResult);'
+Add-Type -Namespace OpenBaoCode -Name Native -MemberDefinition '[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, UIntPtr wParam, string lParam, uint fuFlags, uint uTimeout, out UIntPtr lpdwResult);'
 $answer = [UIntPtr]::Zero
-[void][BaoCode.Native]::SendMessageTimeout([IntPtr]0xffff, 0x1A, [UIntPtr]::Zero, 'Environment', 2, 5000, [ref]$answer)
+[void][OpenBaoCode.Native]::SendMessageTimeout([IntPtr]0xffff, 0x1A, [UIntPtr]::Zero, 'Environment', 2, 5000, [ref]$answer)
 ''',
       environment: {'BAOCODE_USER_PATH': value},
     );

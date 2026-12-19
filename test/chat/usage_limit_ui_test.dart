@@ -70,6 +70,10 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final cli = FakeCli();
+    final providers = ModelProviders.memory(providers: [_gateway]);
+    // Never resolve the user's real home inside the fake widget clock.
+    await providers.setAutoRules(false);
+    addTearDown(providers.dispose);
     late final KernelDescriptor descriptor;
     descriptor = KernelDescriptor(
       id: 'claude-code',
@@ -80,7 +84,7 @@ void main() {
         descriptor,
         context,
         start: (_) async => cli,
-        providers: ModelProviders.memory(providers: [_gateway]),
+        providers: providers,
         providerEnvironment: (provider, model) async => {
           'ANTHROPIC_BASE_URL': 'http://proxy/${provider.id}',
         },

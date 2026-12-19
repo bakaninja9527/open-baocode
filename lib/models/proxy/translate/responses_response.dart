@@ -855,11 +855,13 @@ Object? _stopSequence(JsonValue response) {
         .get('input_tokens_details.cache_creation_tokens')
         .integer;
   }
-  // One at a time, so that two huge counts cannot overflow.
-  for (final deduct in [cached, cacheWrite]) {
-    if (deduct > 0) input = input >= deduct ? input - deduct : 0;
-  }
-  return (input < 0 ? 0 : input, output, cached, cacheWrite);
+  // Responses counts cache reads/writes inside input_tokens. A relay may
+  // return stale details after compaction. Never inflate the total when
+  // translating to the three disjoint Anthropic buckets.
+  if (input < 0) input = 0;
+  final read = cached.clamp(0, input);
+  final write = cacheWrite.clamp(0, input - read);
+  return (input - read - write, output, read, write);
 }
 
 /// The reasoning tokens, as `output_tokens_details.thinking_tokens`, at

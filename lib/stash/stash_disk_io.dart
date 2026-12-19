@@ -20,7 +20,7 @@ class FileStashDisk implements StashDisk {
   final Stream<FileSystemEvent> Function(Directory folder) _watchFolder;
 
   static String get defaultRoot =>
-      p.join(AppPaths.home(Platform.environment), 'BaoCode', 'Stash');
+      p.join(AppPaths.home(Platform.environment), 'Open-BaoCode', 'Stash');
 
   @override
   final String root;

@@ -368,21 +368,26 @@ class _Window extends StatelessWidget {
                       const SizedBox(width: 4),
                     ],
                     const SizedBox(width: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 1,
-                      ),
-                      decoration: BoxDecoration(
-                        color: yellow,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: const Text(
-                        'BaoCode',
-                        style: TextStyle(
-                          color: Color(0xFF1B1A17),
-                          fontSize: 8.5,
-                          fontWeight: FontWeight.w600,
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 1,
+                        ),
+                        decoration: BoxDecoration(
+                          color: yellow,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: const FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            'Open-BaoCode',
+                            style: TextStyle(
+                              color: Color(0xFF1B1A17),
+                              fontSize: 8.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                         ),
                       ),
                     ),

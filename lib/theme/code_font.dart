@@ -56,6 +56,8 @@ abstract final class CodeFont {
 
   /// The slider's sizes, smallest first.
   static const sizeSteps = <double>[
+    minSize,
+    9,
     10,
     11,
     12,
@@ -71,12 +73,20 @@ abstract final class CodeFont {
     22,
     23,
     24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31,
+    maxSize,
   ];
 
   /// The window's text scales, as percentages, every one from the smallest
   /// to the largest the slider offers; 100 is the system's.
-  static const minUiScale = 90;
-  static const maxUiScale = 150;
+  static const minUiScale = 75;
+  static const maxUiScale = 300;
   static const defaultUiScale = 100;
 
   /// What Zoom In and Zoom Out (⌘= and ⌘-) move the window's scale by.

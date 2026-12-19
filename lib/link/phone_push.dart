@@ -9,9 +9,22 @@ import '../chat/chat_session.dart';
 import '../workspace/workspace.dart';
 import 'workspace_bridge.dart';
 
-/// Where pushes go: baocode.dev's, which holds Apple's key and passes them
-/// on to APNs, keeping nothing of them.
-final pushEndpoint = Uri.parse('https://push.baocode.dev/v1/push');
+/// Optional HTTPS service for deployments that operate a push gateway.
+/// The desktop build ships without one, so no phone tokens leave the host.
+Uri? phonePushEndpoint([
+  String address = const String.fromEnvironment('OPEN_BAOCODE_PUSH_URL'),
+]) {
+  final url = Uri.tryParse(address);
+  if (url == null ||
+      url.scheme != 'https' ||
+      url.host.isEmpty ||
+      url.userInfo.isNotEmpty ||
+      url.hasFragment ||
+      url.hasQuery) {
+    return null;
+  }
+  return url;
+}
 
 /// What a phone asked to be pushed ([LinkMethods.push]): its token, and
 /// what it says of each kind in its own words, `{device}` and `{title}` in
@@ -235,7 +248,7 @@ class PushWatcher {
       events.add(
         _AgentEvent(
           '$desktop/$id',
-          title.isEmpty ? 'BaoCode' : title,
+          title.isEmpty ? 'Open-BaoCode' : title,
           asking: asking,
         ),
       );

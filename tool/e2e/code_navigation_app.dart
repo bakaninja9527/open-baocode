@@ -28,7 +28,7 @@ import '../perf/perf_input.dart';
 
 const _main =
     "import 'greeter.dart';\n\nvoid main() {\n"
-    "  final message = greet('BaoCode');\n  print(message);\n}\n";
+    "  final message = greet('Open-BaoCode');\n  print(message);\n}\n";
 const _greeter = "String greet(String name) {\n  return 'Hello, \$name!';\n}\n";
 
 Future<void> main() async {

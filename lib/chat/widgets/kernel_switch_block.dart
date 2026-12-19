@@ -76,9 +76,16 @@ class KernelSwitchEndpoint {
     assetPath: 'assets/provider_logos/antigravity.png',
   );
 
+  static final KernelSwitchEndpoint codex = KernelSwitchEndpoint.brand(
+    id: 'codex-app-server',
+    name: 'Codex',
+    brand: 'openai',
+  );
+
   /// Built-in endpoints indexed by [id].
   static final Map<String, KernelSwitchEndpoint> known = {
     claudeCode.id: claudeCode,
+    codex.id: codex,
     antigravity.id: antigravity,
   };
 
@@ -95,7 +102,7 @@ class KernelSwitchEndpoint {
 }
 
 /// A compact pill shown when a conversation switches between two kernels
-/// (e.g. `上下文已从 [icon] Claude Code 无损转到 [icon] Antigravity ACP`)
+/// (e.g. `对话已从 [icon] Claude Code 切换至 [icon] Antigravity ACP`)
 /// or between accounts on the same kernel. All icons are rendered monochrome
 /// to sit quietly inside the text stream.
 class KernelSwitchBlock extends StatelessWidget {

@@ -30,10 +30,11 @@ void main() {
     expect(ChatWidth.setting(double.infinity), 'full');
     // A width set by hand shows at the step nearest it.
     expect(ChatWidth.stepOf(ChatWidth.narrowest), 0);
-    expect(ChatWidth.stepOf(ChatWidth.fallback), 2);
-    expect(ChatWidth.stepOf(1000), 2);
-    expect(ChatWidth.stepOf(1600), 3);
-    expect(ChatWidth.stepOf(double.infinity), 4);
+    expect(ChatWidth.stepOf(ChatWidth.fallback), ChatWidth.steps.length ~/ 2);
+    expect(ChatWidth.steps[ChatWidth.stepOf(1005)], 1000);
+    expect(ChatWidth.steps[ChatWidth.stepOf(1599)], 1600);
+    expect(ChatWidth.steps[ChatWidth.stepOf(2560)], 2560);
+    expect(ChatWidth.stepOf(double.infinity), ChatWidth.steps.length - 1);
   });
 
   testWidgets('the composer grows with the setting', (tester) async {

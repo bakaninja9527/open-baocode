@@ -7,6 +7,7 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 
+import '../../model_provider.dart' show isAstraModel;
 import 'json_value.dart';
 import 'common.dart';
 import 'signature.dart';
@@ -571,4 +572,27 @@ bool schemaMissesRequired(JsonValue schema) {
     if (child.exists && schemaMissesRequired(child)) return true;
   }
   return false;
+}
+
+/// https://developers.openai.com/api/docs/guides/persistent-reasoning
+void applyResponsesEffort(
+  Map<String, Object?> request,
+  String model,
+  String effort,
+) {
+  if (effort != 'persistent' || !isAstraModel(model)) {
+    request['reasoning'] = {'effort': effort, 'summary': reasoningSummary};
+    return;
+  }
+  request['reasoning'] = {
+    'experimental': {
+      'persistent': {'deadline': '24h'},
+    },
+  };
+  final tools = (request['tools'] as List?) ?? const [];
+  request['tools'] = [
+    ...tools,
+    if (!tools.any((tool) => tool is Map && tool['type'] == 'clock'))
+      {'type': 'clock'},
+  ];
 }

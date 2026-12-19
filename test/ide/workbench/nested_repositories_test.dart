@@ -111,7 +111,7 @@ void main() {
     final own = FakeGit(testRoot)..status = '## main\x00 M README.md\x00';
     final app = FakeGit(inRoot('app'))
       ..status = '## dev\x00 M main.dart\x00?? new.dart\x00';
-    await pumpWorkbench(
+    final workspace = await pumpWorkbench(
       tester,
       const {'README.md': '', 'app/main.dart': '', 'app/new.dart': ''},
       git: own.repository(),
@@ -124,9 +124,15 @@ void main() {
 
     await chord(tester, LogicalKeyboardKey.keyG, control: true, shift: true);
     await tester.pumpAndSettle();
-    // Every repository under its header in the local changes (#76): its
-    // branch after its name, and its changes.
+    // All repositories are detected. Only the selected one is listed.
+    expect(workspace.repositories, hasLength(2));
     expect(find.text('Repositories'), findsNothing);
+    expect(find.text('README.md'), findsWidgets);
+    expect(find.text('new.dart'), findsNothing);
+    expect(_statusBar('dev'), findsNothing);
+    workspace.selectRepository(workspace.repositories.last.$2);
+    await tester.pumpAndSettle();
+    expect(find.byKey(ValueKey('r:$testRoot')), findsNothing);
     final appHeader = find.byKey(ValueKey('r:${inRoot('app')}')).first;
     expect(
       find.descendant(
@@ -138,13 +144,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('README.md'), findsWidgets);
     expect(find.text('new.dart'), findsOneWidget);
-
-    // The one clicked is the one shown (the status bar's branch).
-    expect(_statusBar('dev'), findsNothing);
-    await tester.tap(appHeader);
-    await tester.pumpAndSettle();
     expect(_statusBar('dev'), findsOneWidget);
   });
 }

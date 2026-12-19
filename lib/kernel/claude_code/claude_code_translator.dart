@@ -5,6 +5,7 @@ import '../../chat/chat_models.dart';
 import '../../chat/compaction_text.dart';
 import '../../l10n/l10n.dart';
 import '../../swarm/swarm_model.dart';
+import '../change_origin.dart';
 import '../kernel_event.dart';
 import '../kernel_types.dart';
 import '../output_meter.dart';
@@ -27,10 +28,14 @@ class ClaudeTranslator {
     required this.nextSeq,
     this.goalSaid,
     this.ownModel,
+    this.coordinator,
   });
 
   final void Function(KernelEvent event) emit;
   final int Function() nextSeq;
+
+  /// Local-only origin of a desktop handoff, absent from SDK message echoes.
+  final String? Function(String id)? coordinator;
 
   /// A subagent's model, as its upstream answered it (a bare id), as the
   /// session's upstream's [modelRef] where that upstream has it: another
@@ -55,6 +60,8 @@ class ClaudeTranslator {
 
   /// Stable kernel endpoint id for Antigravity ACP (`agy acp`).
   static const antigravityKernelId = 'antigravity-acp';
+  static const ompKernelId = 'omp-rpc';
+  static const codexKernelId = 'codex-app-server';
 
   /// Stable item id for the [KernelSwitchItem] shown right before [promptId].
   static String kernelSwitchItemId(String promptId) =>
@@ -93,6 +100,7 @@ class ClaudeTranslator {
 
   /// The turn changes belong to (the user message uuid that began it).
   String? turnId;
+  ChangeOrigin? Function(String tool)? changeOrigin;
 
   String _ownModel(String model) => ownModel?.call(model) ?? model;
 
@@ -1541,7 +1549,7 @@ class ClaudeTranslator {
         text: text,
         sentAt: _sentAt(message),
         fromAgent: _agents[_agentCalls[from]]?.item.description ?? from,
-        fromSession: session,
+        fromSession: coordinator?.call(id) ?? session,
       );
       if (replaying) _emitReplayedSwitchBefore(id);
       _put(id, item);
@@ -2334,7 +2342,8 @@ class ClaudeTranslator {
             FileEdited(
               nextSeq(),
               change,
-              turnId: turnId,
+              turnId: changeOrigin?.call(id)?.turn ?? turnId,
+              origin: changeOrigin?.call(id),
               original: _originalOf(tool),
             ),
           );
@@ -2567,7 +2576,8 @@ class ClaudeTranslator {
         FileEdited(
           nextSeq(),
           FileChange(path: path, added: added, removed: removed),
-          turnId: turnId,
+          turnId: changeOrigin?.call(id)?.turn ?? turnId,
+          origin: changeOrigin?.call(id),
           original: _original(result),
         ),
       );

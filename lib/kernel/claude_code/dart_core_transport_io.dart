@@ -15,7 +15,12 @@ import 'core_ripgrep_io.dart';
 /// A session on BaoCode's own core: package:bao_agent's engine in an
 /// isolate of its own, speaking what the CLI speaks on its stdin and
 /// stdout, started as [ClaudeLaunch] would start the CLI.
-class DartCoreTransport implements ClaudeCodeTransport {
+class DartCoreTransport implements ClaudeCodeTransport, LocalPromptTransport {
+  @override
+  String get promptEngine => 'Open-BaoCode';
+  @override
+  String? get submittedPrompt => null;
+
   DartCoreTransport._(this._agent) {
     _agent.messages.listen(
       _messages.add,
@@ -71,7 +76,7 @@ class DartCoreTransport implements ClaudeCodeTransport {
     final customPrompt = launch.ownPrompt ? null : CoreSystemPrompt.current();
     final appendedParts = [
       ClaudeLaunch.appendedSystemPrompt,
-      ?customPrompt?.appended,
+      if (launch.channelScope == null) ?customPrompt?.appended,
       if (instructions != null && instructions.isNotEmpty) instructions,
     ];
     return EngineOptions(
@@ -84,7 +89,11 @@ class DartCoreTransport implements ClaudeCodeTransport {
       autocompact: launch.autocompact,
       persist: launch.persist,
       directories: launch.directories,
-      flagSettings: launch.settings,
+      flagSettings: {
+        ...launch.settings,
+        'baoLocalPrompt': true,
+        if (launch.ruleExcludes.isNotEmpty) 'baoSkipUserRules': true,
+      },
       sdkServers: launch.sdkServers,
       // The app's servers' tools offered as well.
       tools: switch (launch.tools) {
@@ -97,7 +106,15 @@ class DartCoreTransport implements ClaudeCodeTransport {
       // Only the app's servers then, as the CLI's --strict-mcp-config.
       strictMcpConfig: launch.tools != null && !launch.userServers,
       systemPrompt: launch.ownPrompt ? instructions ?? '' : null,
-      coreSystemPrompt: customPrompt?.coreOverride,
+      coreSystemPrompt: switch (launch.channelScope) {
+        final scope? when customPrompt?.coreOverride != null =>
+          scope.prepareCore(
+            defaultCoreSystemPrompt(),
+            customPrompt?.coreOverride,
+          ),
+        null => customPrompt?.coreOverride,
+        _ => null,
+      },
       appendSystemPrompt: launch.ownPrompt ? null : appendedParts.join('\n\n'),
       environment: environment,
       // The machine's own certificates, as the app's requests trust them:

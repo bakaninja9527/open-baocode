@@ -61,6 +61,7 @@ class TurnFooter extends StatelessWidget {
     super.key,
     this.answer,
     this.onRetry,
+    this.onDiff,
     this.onFork,
     this.at,
     this.worked,
@@ -76,6 +77,7 @@ class TurnFooter extends StatelessWidget {
   /// Runs the turn again from its message, as sent (#1251): the last turn,
   /// stopped or failed, perhaps on another model now; no button when null.
   final VoidCallback? onRetry;
+  final VoidCallback? onDiff;
 
   /// Copies the conversation up to the end of this turn into a new one;
   /// no button when null.
@@ -117,7 +119,10 @@ class TurnFooter extends StatelessWidget {
       final at = this.at;
       Widget buildFinished(bool showTime) {
         final items = [
-          if (answer != null || onRetry != null || onFork != null)
+          if (answer != null ||
+              onRetry != null ||
+              onFork != null ||
+              onDiff != null)
             Row(
               mainAxisSize: MainAxisSize.min,
               spacing: 2,
@@ -129,7 +134,18 @@ class TurnFooter extends StatelessWidget {
                     onCopyAsImage: (buttonContext) =>
                         copyMarkdownReplyAsImage(buttonContext, answer),
                   ),
-                if (onRetry != null) _RetryButton(onTap: onRetry),
+                if (onDiff case final open?)
+                  _TurnButton(
+                    onTap: open,
+                    label: l10n.turnDiff,
+                    icon: Codicons.diff,
+                  ),
+                if (onRetry != null)
+                  _TurnButton(
+                    onTap: onRetry,
+                    label: l10n.turnRetry,
+                    icon: Codicons.refresh,
+                  ),
                 if (onFork != null) _ForkButton(onTap: onFork),
               ],
             ),
@@ -352,16 +368,21 @@ class _ForkButton extends StatelessWidget {
   }
 }
 
-/// A faint icon beside the copy button, as the fork's: runs the turn again.
-class _RetryButton extends StatelessWidget {
-  const _RetryButton({required this.onTap});
+class _TurnButton extends StatelessWidget {
+  const _TurnButton({
+    required this.onTap,
+    required this.label,
+    required this.icon,
+  });
+  final String label;
+  final IconData icon;
 
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     return IdeHover(
-      message: context.l10n.turnRetry,
+      message: label,
       child: HoverBuilder(
         cursor: SystemMouseCursors.click,
         builder: (context, hovered) => GestureDetector(
@@ -377,7 +398,7 @@ class _RetryButton extends StatelessWidget {
               borderRadius: BorderRadius.circular(4),
             ),
             child: Icon(
-              Codicons.refresh,
+              icon,
               size: 13,
               color: hovered
                   ? (ThemeSurfaceStyle.current != null

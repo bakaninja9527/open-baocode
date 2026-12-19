@@ -4,20 +4,20 @@ import 'dart:io';
 import 'package:bao_remote/acp.dart'
     show
         AcpProcessTransport,
+        AgyAccountUpdates,
         AgyRelease,
+        AgySpare,
         ManagedAgy,
         adoptLegacyAgyRoot,
         runAgyModels,
         runAgyQuota;
 import 'package:bao_remote/local.dart' show AppPaths, ClaudeEnvironment;
-import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:path/path.dart' as p;
 
 import '../../network/network_proxy_io.dart';
 import '../../platform/child_process_registry.dart';
 import '../../platform/data_dir.dart';
 import '../acp/acp_connection.dart';
-import 'agy_local_credentials_io.dart';
 import 'agy_runtime.dart';
 
 AgyRuntime localAgyRuntime() => LocalAgyRuntime();
@@ -45,7 +45,6 @@ class LocalAgyRuntime implements AgyRuntime, AgyCredentialSync {
       Duration timeout,
     })?
     runQuota,
-    @visibleForTesting this.probeCredential,
   }) : _rootOverride = root,
        _environment = environment ?? ClaudeEnvironment.of,
        _runModelsOverride = runModels,
@@ -65,17 +64,9 @@ class LocalAgyRuntime implements AgyRuntime, AgyCredentialSync {
     Duration timeout,
   })?
   _runQuotaOverride;
-  @visibleForTesting
-  final Future<LocalAgyCredential?> Function({
-    required Map<String, String> environment,
-    required String geminiDir,
-  })?
-  probeCredential;
-
-  String? _lastCredentialFingerprint;
-  String? _lastCredentialAccount;
-  String? _effectiveFingerprint;
-  Future<AgyCredentialSyncResult>? _syncInFlight;
+  // Only the official runtime handles authentication. Observe explicit
+  // sign-in events and account identifiers returned by its own commands.
+  final _updates = AgyAccountUpdates();
 
   static String? _adoptedForTarget;
 
@@ -113,9 +104,14 @@ class LocalAgyRuntime implements AgyRuntime, AgyCredentialSync {
   static final Set<Process> _live = {};
 
   @override
-  Future<String?> version() => _managed.version();
+  Future<String?> version() async =>
+      await _managed.version() ??
+      await _managed.resolvedVersion(await _runEnvironment());
 
-  Future<String> _executable() => _managed.executable();
+  Future<String> _executable() async {
+    if (await _managed.version() != null) return _managed.executable();
+    return _managed.resolveExecutable(await _runEnvironment());
+  }
 
   Future<Map<String, String>> _runEnvironment() async => {
     ...await _environment(),
@@ -136,102 +132,28 @@ class LocalAgyRuntime implements AgyRuntime, AgyCredentialSync {
   ];
 
   @override
-  Future<AgyCredentialSyncResult> syncCredentials() => _syncInFlight ??=
-      _syncCredentials().whenComplete(() => _syncInFlight = null);
-
-  Future<AgyCredentialSyncResult> _syncCredentials() async {
-    final env = await _runEnvironment();
-    final probed = await (probeCredential ?? probeLocalAgyCredential)(
-      environment: env,
-      geminiDir: home,
+  Future<AgyCredentialSyncResult> syncCredentials() async {
+    _ensureCacheLoaded();
+    return AgyCredentialSyncResult(
+      changed: false,
+      account: _cache?.account,
+      fingerprint: 'agy:${_updates.revision}',
     );
-    if (probed == null) return AgyCredentialSyncResult.unchanged;
+  }
 
-    final prevProbe = _lastCredentialFingerprint;
-    final prevAccount = _lastCredentialAccount ?? signedInAccount;
-    _lastCredentialFingerprint = probed.fingerprint;
-
-    if (prevProbe == null) {
-      final account = probed.email ?? prevAccount;
-      if (account != null) _lastCredentialAccount = account;
-      _effectiveFingerprint ??= probed.email != null
-          ? probed.fingerprint
-          : (account != null ? 'account:$account' : probed.fingerprint);
-      // If disk caches were written for a different account before this app
-      // started (e.g. switched externally while BaoCode was closed), clear the
-      // stale caches so models/quota/settings reflect the current account.
-      final staleCache =
-          probed.email != null &&
-          prevAccount != null &&
-          probed.email != prevAccount;
-      if (staleCache) {
-        dropSpare();
-        _cacheRoot = root;
-        _cache = null;
-        _quotaCache = null;
-        await AgyAccountCache(root).clear();
-        await AgyQuotaCache(root).clear();
-        _quotaUpdates.add(null);
-      }
-      return AgyCredentialSyncResult(
-        changed: staleCache,
-        switched: false,
-        account: account,
-        fingerprint: _effectiveFingerprint,
-      );
-    }
-
-    if (probed.fingerprint == prevProbe) {
-      return AgyCredentialSyncResult(
-        changed: false,
-        account: probed.email ?? _lastCredentialAccount ?? signedInAccount,
-        fingerprint: _effectiveFingerprint ?? probed.fingerprint,
-      );
-    }
-
-    var account = probed.email;
-    var refreshedModels = false;
-    if (account == null) {
-      // Metadata-only probe (macOS Keychain mdat without -w): refresh models
-      // once to distinguish a true account switch from a same-account access
-      // token refresh.
-      try {
-        await (_modelsInFlight ??= _fetchModels().whenComplete(
-          () => _modelsInFlight = null,
-        ));
-        account = _cache?.account;
-        refreshedModels = true;
-      } on Object {
-        // Best-effort lookup; proceed with switch handling below.
-      }
-      if (prevAccount != null && account != null && account == prevAccount) {
-        return AgyCredentialSyncResult(
-          changed: false,
-          account: account,
-          fingerprint: _effectiveFingerprint,
-        );
-      }
-    }
-
+  Future<void> _loginChanged() async {
+    final revision = _updates.next();
+    _quotaInFlight = null;
+    _modelsInFlight = null;
     dropSpare();
     _cacheRoot = root;
-    if (!refreshedModels) {
-      _cache = null;
-      await AgyAccountCache(root).clear();
-    }
+    _cache = null;
     _quotaCache = null;
-    await AgyQuotaCache(root).clear();
     _quotaUpdates.add(null);
-    _lastCredentialAccount = account;
-    _effectiveFingerprint = probed.email != null
-        ? probed.fingerprint
-        : (account != null ? 'account:$account' : probed.fingerprint);
-    return AgyCredentialSyncResult(
-      changed: true,
-      switched: true,
-      account: account,
-      fingerprint: _effectiveFingerprint,
-    );
+    await _updates.save(revision, () async {
+      await AgyAccountCache(root).clear();
+      await AgyQuotaCache(root).clear();
+    });
   }
 
   @override
@@ -240,7 +162,7 @@ class LocalAgyRuntime implements AgyRuntime, AgyCredentialSync {
       throw AgyUnavailable('The folder $cwd is gone');
     }
     await syncCredentials();
-    if (_takeSpare() case final spare?) {
+    if (_spare.take(home) case final spare?) {
       warm();
       return spare;
     }
@@ -276,61 +198,17 @@ class LocalAgyRuntime implements AgyRuntime, AgyCredentialSync {
   /// on at once: its backend boots on the first session asked of it,
   /// asking Google for the account and its models (seconds). Made as one
   /// is started, and on [warm].
-  static AgyProcessTransport? _spare;
-  static Timer? _spareEnds;
-  static bool _warming = false;
-  static const _spareFor = Duration(minutes: 10);
+  static final _spare = AgySpare<AgyProcessTransport>();
   static const _wait = Duration(seconds: 60);
 
-  static AgyProcessTransport? _takeSpare() {
-    _spareEnds?.cancel();
-    final spare = _spare;
-    _spare = null;
-    return spare == null || spare.ended ? null : spare;
-  }
-
-  static void _keepSpare(AgyProcessTransport transport) {
-    if (_spare case final kept? when !kept.ended) {
-      transport.close();
-      return;
-    }
-    _spare = transport;
-    _spareEnds?.cancel();
-    _spareEnds = Timer(_spareFor, dropSpare);
-  }
-
-  /// Ends the spare: one booted before a sign-in has the account before.
-  static void dropSpare() => _takeSpare()?.close();
+  /// Invalidate a pending warmup as well as the already idle process.
+  static void dropSpare() => _spare.drop();
 
   @override
-  void warm() => unawaited(_warm());
+  void warm() => unawaited(
+    _spare.warm(home, version: version, launch: _launch, timeout: _wait),
+  );
 
-  Future<void> _warm() async {
-    if (_warming || (_spare?.ended == false)) return;
-    _warming = true;
-    try {
-      if (await version() == null) return;
-      await Directory(home).create(recursive: true);
-      final transport = await _launch(home);
-      final connection = _query(transport);
-      try {
-        await connection.request('initialize', agyHello).timeout(_wait);
-        // Its backend boots on the first session asked of it.
-        await connection.request('session/list', {}).timeout(_wait);
-      } on Object {
-        connection.close();
-        return;
-      }
-      connection.detach();
-      _keepSpare(transport);
-    } on Object {
-      // None then: the next starts its own.
-    } finally {
-      _warming = false;
-    }
-  }
-
-  /// A connection that answers nothing agy asks.
   static AcpConnection _query(AcpTransport transport) => AcpConnection(
     transport,
     onRequest: (method, _) async =>
@@ -392,6 +270,12 @@ class LocalAgyRuntime implements AgyRuntime, AgyCredentialSync {
   void _ensureCacheLoaded() {
     final currentRoot = root;
     if (_cacheRoot == currentRoot) return;
+    if (_cacheRoot != null) {
+      _updates.next();
+      _modelsInFlight = null;
+      _quotaInFlight = null;
+      dropSpare();
+    }
     _cacheRoot = currentRoot;
     _cache = AgyAccountCache(currentRoot).readSync();
     _quotaCache = AgyQuotaCache(currentRoot).readSync();
@@ -400,7 +284,7 @@ class LocalAgyRuntime implements AgyRuntime, AgyCredentialSync {
   @override
   String? get signedInAccount {
     _ensureCacheLoaded();
-    return _cache?.account ?? _lastCredentialAccount;
+    return _cache?.account;
   }
 
   @override
@@ -429,12 +313,14 @@ class LocalAgyRuntime implements AgyRuntime, AgyCredentialSync {
         return cached;
       }
     }
-    return _quotaInFlight ??= _fetchQuota().whenComplete(
-      () => _quotaInFlight = null,
-    );
+    final revision = _updates.revision;
+    return _quotaInFlight ??= _fetchQuota().whenComplete(() {
+      if (revision == _updates.revision) _quotaInFlight = null;
+    });
   }
 
   Future<AgyQuota> _fetchQuota() async {
+    final revision = _updates.revision;
     final currentRoot = root;
     final executable = await _executable();
     try {
@@ -451,17 +337,18 @@ class LocalAgyRuntime implements AgyRuntime, AgyCredentialSync {
               geminiDir: home,
               timeout: _wait,
             );
+      _updates.check(revision);
       _cacheRoot = currentRoot;
       _quotaCache = fetched;
-      await AgyQuotaCache(currentRoot).write(fetched);
+      await _updates.save(
+        revision,
+        () => AgyQuotaCache(currentRoot).write(fetched),
+      );
       _quotaUpdates.add(fetched);
       return fetched;
     } on AgyUnavailable catch (error) {
-      if (error.signIn) {
-        _cacheRoot = currentRoot;
-        _quotaCache = null;
-        await AgyQuotaCache(currentRoot).clear();
-        _quotaUpdates.add(null);
+      if (error.signIn && revision == _updates.revision) {
+        await _loginChanged();
       }
       rethrow;
     }
@@ -475,13 +362,15 @@ class LocalAgyRuntime implements AgyRuntime, AgyCredentialSync {
       final cached = _cache?.models;
       if (cached != null && cached.isNotEmpty) return cached;
     }
-    return _modelsInFlight ??= _fetchModels().whenComplete(
-      () => _modelsInFlight = null,
-    );
+    final revision = _updates.revision;
+    return _modelsInFlight ??= _fetchModels().whenComplete(() {
+      if (revision == _updates.revision) _modelsInFlight = null;
+    });
   }
 
   Future<List<AgyModel>> _fetchModels() async {
     final currentRoot = root;
+    var revision = _updates.revision;
     final executable = await _executable();
     try {
       final env = await _runEnvironment();
@@ -497,28 +386,31 @@ class LocalAgyRuntime implements AgyRuntime, AgyCredentialSync {
               geminiDir: home,
               timeout: _wait,
             );
+      _updates.check(revision);
       final updated = AgyModelsCache(
         models: result.models,
         account: result.account,
       );
+      final known = _cache?.account;
+      if (known != null && result.account != null && known != result.account) {
+        await _loginChanged();
+        _updates.check(++revision);
+      }
       _cacheRoot = currentRoot;
       _cache = updated;
-      await AgyAccountCache(currentRoot).write(updated);
+      await _updates.save(
+        revision,
+        () => AgyAccountCache(currentRoot).write(updated),
+      );
       return result.models;
     } on AgyUnavailable catch (error) {
-      if (error.signIn) {
-        _cacheRoot = currentRoot;
-        _cache = null;
-        _quotaCache = null;
-        await AgyAccountCache(currentRoot).clear();
-        await AgyQuotaCache(currentRoot).clear();
-        _quotaUpdates.add(null);
+      if (error.signIn && revision == _updates.revision) {
+        await _loginChanged();
       }
       rethrow;
     }
   }
 
-  /// Runs [use] on an agy of its own, initialized, and ends it.
   Future<T> _session<T>(
     Future<T> Function(AcpConnection connection) use,
   ) async {
@@ -542,6 +434,7 @@ class LocalAgyRuntime implements AgyRuntime, AgyCredentialSync {
       await connection
           .request('authenticate', {'methodId': 'oauth-personal'})
           .timeout(const Duration(minutes: 10));
+      await _loginChanged();
     } on TimeoutException {
       throw const AgyUnavailable('Signing in to Antigravity timed out');
     } on AcpError catch (error) {
@@ -556,15 +449,7 @@ class LocalAgyRuntime implements AgyRuntime, AgyCredentialSync {
   Future<void> signOut() => _session((connection) async {
     try {
       await connection.request('logout', {}).timeout(_wait);
-      _lastCredentialFingerprint = null;
-      _lastCredentialAccount = null;
-      _effectiveFingerprint = null;
-      _cacheRoot = root;
-      _cache = null;
-      _quotaCache = null;
-      await AgyAccountCache(root).clear();
-      await AgyQuotaCache(root).clear();
-      _quotaUpdates.add(null);
+      await _loginChanged();
     } on AcpError catch (error) {
       throw AgyUnavailable(
         'Signing out of Antigravity did not finish',
@@ -579,8 +464,7 @@ class LocalAgyRuntime implements AgyRuntime, AgyCredentialSync {
 
   @override
   Future<void> stopAll() async {
-    _spareEnds?.cancel();
-    _spare = null;
+    dropSpare();
     for (final process in [..._live]) {
       process.kill();
     }

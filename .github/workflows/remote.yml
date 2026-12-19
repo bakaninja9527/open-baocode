@@ -1,26 +1,13 @@
-# Builds the remote server (baocode-server, the app's side on an SSH host)
-# for Linux, macOS and Windows, x64 and arm64 (and Linux riscv64), and runs it
-# on each. docs/ssh-remote.md
-# (9.3) has where the builds go and how the app finds them.
-#
-#   git tag server-foo && git push origin server-foo
-#                                      build, and publish the builds at
-#                                      dl.baocode.dev/releases/remote/
-#                                      <VERSION>/, latest.json there naming
-#                                      them: for apps packaged locally with
-#                                      --remote-release (tool/build_*.dart)
-#   Actions → Remote server → Run workflow
-#                                      build only, to try the build
-#
-# Release (release.yml) calls it too, for the builds both apps name; it
-# publishes them itself, with the release.
-name: Remote server
-
+name: Remote helpers
 on:
-  push:
-    tags: ['server-*']
-  workflow_dispatch:
   workflow_call:
+    inputs:
+      desktop_preview:
+        type: boolean
+        default: false
+      macos_image:
+        type: string
+        default: macos-26
 
 permissions:
   contents: read
@@ -45,6 +32,8 @@ jobs:
             runner: windows-11-arm
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       # Clone Flutter at the release's tag on both Windows architectures:
       # the archive carries an x64 Dart (so Arm needs a clone) and
       # subosito/flutter-action fails when Git for Windows lacks `unzip`.
@@ -56,10 +45,10 @@ jobs:
           & "$env:RUNNER_TEMP\flutter\bin\flutter.bat" --version
           # The engine's packages (sky_engine), for pub.
           & "$env:RUNNER_TEMP\flutter\bin\flutter.bat" precache --windows
-      - id: iroh
-        uses: ./.github/actions/bao-iroh-prebuilt
-      - if: steps.iroh.outputs.hit != 'true'
-        uses: ./.github/actions/setup-rust
+      - uses: ./.github/actions/bao-iroh-prebuilt
+        with:
+          image: ${{ matrix.runner }}
+      - run: flutter pub get
       - name: Build
         run: dart run tool/build_remote_server.dart --out build/remote-windows --only windows-${{ matrix.arch }}
       - name: Run it here
@@ -77,16 +66,20 @@ jobs:
     # cross-compiled, the macOS x64 one by an x64 Dart SDK under Rosetta;
     # the Windows ones are taken from Windows.
     needs: windows
-    runs-on: macos-15
+    # Only a full build can be published.
+    runs-on: ${{ inputs.desktop_preview && 'ubuntu-24.04' || (inputs.macos_image == 'macos-15' && 'macos-15' || 'macos-26') }}
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
           flutter-version: ${{ env.FLUTTER_VERSION }}
       - name: Get the x64 Dart SDK of Flutter's version
+        if: runner.os == 'macOS'
         run: |
           softwareupdate --install-rosetta --agree-to-license > /dev/null 2>&1 || true
           version=$(dart --version 2>&1 | sed -n 's/^Dart SDK version: \([^ ]*\) (\([a-z]*\)).*/\1 \2/p')
@@ -96,17 +89,22 @@ jobs:
             "https://storage.googleapis.com/dart-archive/channels/$channel/release/$dart/sdk/dartsdk-macos-x64-release.zip"
           unzip -q "$RUNNER_TEMP/dart-x64.zip" -d "$RUNNER_TEMP/dart-x64"
           "$RUNNER_TEMP/dart-x64/dart-sdk/bin/dart" --version
-      # `dart run tool/…` runs bao_iroh's build hook, which would build iroh
-      # for this Mac where main's build of it is not in the cache.
       - uses: ./.github/actions/bao-iroh-prebuilt
+        with:
+          image: ${{ inputs.desktop_preview && 'ubuntu-24.04' || (inputs.macos_image == 'macos-15' && 'macos-15' || 'macos-26') }}
+      - run: flutter pub get
       - uses: actions/download-artifact@v7
         with:
           pattern: remote-windows-*
           merge-multiple: true
           path: build/remote-windows
       # Once, for both apps: they carry its servers.json, and download the
-      # build a host needs from dl.baocode.dev (docs/ssh-remote.md, 9.3).
+      # build a host needs from the matching GitHub release (docs/ssh-remote.md, 9.3).
+      - name: Build the SSH helpers available without macOS for preview
+        if: inputs.desktop_preview
+        run: dart run tool/build_remote_server.dart --out build/remote --from build/remote-windows
       - name: Build for Linux and macOS, x64 and arm64, Linux riscv64, with Windows'
+        if: ${{ !inputs.desktop_preview }}
         run: |
           dart run tool/build_remote_server.dart --out build/remote --all \
             --macos-x64-dart "$RUNNER_TEMP/dart-x64/dart-sdk/bin/dart" \
@@ -114,6 +112,7 @@ jobs:
       - id: version
         run: echo "version=$(cat build/remote/VERSION)" >> "$GITHUB_OUTPUT"
       - name: Run the macOS builds here
+        if: runner.os == 'macOS'
         run: tool/test_remote_server_macos.sh build/remote
       - uses: actions/upload-artifact@v6
         with:
@@ -123,86 +122,3 @@ jobs:
             build/remote/VERSION
             build/remote/servers.json
             build/remote/*.gz
-      - uses: actions/upload-artifact@v6
-        with:
-          name: remote-linux
-          if-no-files-found: error
-          path: |
-            build/remote/VERSION
-            build/remote/baocode-server-linux-*
-            !build/remote/*.gz
-
-  linux:
-    name: Run the remote server on Linux
-    needs: build
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/download-artifact@v7
-        with:
-          name: remote-linux
-          path: build/remote
-      - uses: docker/setup-qemu-action@v4
-        with:
-          platforms: arm64,riscv64
-      - name: Run it on Linux distributions, in Docker
-        run: |
-          # Artifacts keep no modes.
-          chmod 755 build/remote/baocode-server-linux-*
-          tool/test_remote_server.sh build/remote
-
-  publish:
-    name: Publish to dl.baocode.dev/releases/remote/
-    needs: [build, linux]
-    # Its own server-* tag only: called by Release, the release publishes.
-    if: github.event_name == 'push' && startsWith(github.ref_name, 'server-')
-    runs-on: ubuntu-latest
-    # The release environment's R2 token (it has to let server-* tags in).
-    environment: release
-    concurrency:
-      group: remote-publish
-      cancel-in-progress: false
-    env:
-      VERSION: ${{ needs.build.outputs.version }}
-      R2_BUCKET: ${{ vars.R2_BUCKET }}
-      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-      AWS_DEFAULT_REGION: auto
-      AWS_ENDPOINT_URL: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
-      # R2 does not take every checksum newer AWS CLIs send by default.
-      AWS_REQUEST_CHECKSUM_CALCULATION: when_required
-      AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
-    steps:
-      - uses: actions/download-artifact@v7
-        with:
-          name: remote
-          path: dist/remote
-      - name: Upload the builds and their servers.json
-        run: |
-          # Named by what was built, so never changed once there.
-          aws s3 cp dist/remote "s3://$R2_BUCKET/releases/remote/$VERSION/" \
-            --recursive --cache-control 'public, max-age=31536000, immutable'
-      - name: Check they are served
-        run: |
-          jq -r '.files[] | "\(.url) \(.size)"' dist/remote/servers.json |
-          while read -r url expected; do
-            served=$(curl -fsSI "$url" | tr -d '\r' | awk 'tolower($1) == "content-length:" { print $2 }')
-            echo "$url: $served bytes (expected $expected)"
-            [ "$served" = "$expected" ] || { echo "::error::$url is not served as uploaded"; exit 1; }
-          done
-      - name: Name them in latest.json, last
-        run: |
-          jq -n --arg version "$VERSION" --arg tag "$GITHUB_REF_NAME" --arg commit "$GITHUB_SHA" \
-            '{version: $version, tag: $tag, commit: $commit}' > latest.json
-          aws s3 cp latest.json "s3://$R2_BUCKET/releases/remote/latest.json" \
-            --cache-control 'public, max-age=60' --content-type application/json
-          {
-            echo "## Remote server \`$VERSION\` (\`$GITHUB_REF_NAME\`, ${GITHUB_SHA::7})"
-            echo
-            echo "Package an app that downloads it:"
-            echo
-            echo '```'
-            echo "dart run tool/build_windows.dart --remote-release $VERSION"
-            echo "dart run tool/build_macos.dart --remote-release $VERSION"
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"

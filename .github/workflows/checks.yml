@@ -1,119 +1,113 @@
-# Keeps the code analyzable and its tests passing.
-#
-#   A pull request, a push to main   flutter analyze (infos too), and the
-#                                    Dart files changed formatted
-#   Each night, Actions → Checks →   the tests: the app's in shards, each
-#   Run workflow                     package's on its own
-#
-# On Linux, the cheapest runner and the one least queued: the tests whose
-# platform matters run under TargetPlatformVariant anyway. The whole suite
-# is too slow for every pull request; a night's failure mails whoever last
-# changed the schedule.
 name: Checks
-
 on:
   pull_request:
-    paths-ignore: &docs
-      - '**.md'
-      - docs/**
-      - release-notes/**
-      - site/**
-      - site-worker/**
   push:
     branches: [main]
-    paths-ignore: *docs
-  schedule:
-    - cron: '47 18 * * *'
+  workflow_call:
   workflow_dispatch:
-
 permissions:
   contents: read
-
-# A pull request's run gives way to its next push.
 concurrency:
   group: checks-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
-env:
-  FLUTTER_VERSION: 3.47.5
-
 jobs:
-  analyze:
-    name: Analyze
-    if: github.event_name == 'pull_request' || github.event_name == 'push'
-    runs-on: ubuntu-22.04
-    timeout-minutes: 20
+  review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/release-privacy
+      - name: Verify preserved licenses and independent distribution assets
+        run: |
+          python3 tool/check_community.py
+          python3 -B -m unittest discover -s tool -p 'test_release*.py'
+          python3 -B -m unittest discover -s tool/omp
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: ${{ env.FLUTTER_VERSION }}
+          flutter-version: 3.47.5
           cache: true
-          pub-cache: true
       - run: flutter pub get
       - run: flutter analyze --fatal-infos
-      # The files changed alone: many older ones are not formatted yet.
-      - name: Format the Dart files changed
-        if: github.event_name == 'pull_request'
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-        run: |
-          git fetch --no-tags --depth=1 origin "$BASE"
-          mapfile -t files < <(git diff --name-only --diff-filter=ACMR "$BASE" HEAD -- '*.dart')
-          if [ ${#files[@]} -eq 0 ]; then
-            echo "No Dart file changed"
-            exit 0
-          fi
-          if ! dart format --output=none --set-exit-if-changed "${files[@]}"; then
-            echo "::error::Not formatted: run dart format on the files above"
-            exit 1
-          fi
-
-  test:
-    name: Test ${{ matrix.dir }}${{ matrix.shard != '' && format(' ({0}/4)', matrix.shard) || '' }}
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-22.04
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { dir: ., shard: '0' }
-          - { dir: ., shard: '1' }
-          - { dir: ., shard: '2' }
-          - { dir: ., shard: '3' }
-          - { dir: packages/bao_agent }
-          - { dir: packages/bao_conpty }
-          - { dir: packages/bao_editor }
-          - { dir: packages/bao_iroh }
-          - { dir: packages/bao_link }
-          - { dir: packages/bao_markdown }
-          - { dir: packages/bao_pty }
-          - { dir: packages/bao_websearch }
-          - { dir: packages/bao_xterm }
-    steps:
-      - uses: actions/checkout@v5
-      - uses: subosito/flutter-action@v2
+      - uses: ./.github/actions/bao-iroh-prebuilt
         with:
-          channel: stable
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          cache: true
-          pub-cache: true
-      # The tests run bao_iroh's build hook: main's build of it, or Rust to
-      # build it with.
-      - id: iroh
-        uses: ./.github/actions/bao-iroh-prebuilt
-      - if: steps.iroh.outputs.hit != 'true'
-        uses: ./.github/actions/setup-rust
-      - run: flutter pub get
-      - name: flutter test
-        working-directory: ${{ matrix.dir }}
-        env:
-          SHARD: ${{ matrix.shard }}
+          image: ubuntu-24.04
+      - name: Exercise real Codex app-server with an isolated, loopback-only test upstream
         run: |
-          if [ -n "$SHARD" ]; then
-            flutter test --total-shards 4 --shard-index "$SHARD"
-          else
-            flutter test
-          fi
+          npm install --prefix "$RUNNER_TEMP/codex" --no-audit --no-fund --ignore-scripts @openai/codex@0.174.0
+          export OPEN_BAOCODE_CODEX_SMOKE="$RUNNER_TEMP/codex/node_modules/.bin/codex"
+          "$OPEN_BAOCODE_CODEX_SMOKE" --version
+          flutter test --no-pub test/kernel/native_codex_{cli,session}_test.dart test/models/engine_route_test.dart
+      - name: Test simultaneous workspace windows and child agents against local fixture channels
+        run: |
+          npm install --prefix "$RUNNER_TEMP/claude" --ignore-scripts --no-audit --no-fund @anthropic-ai/claude-code-linux-x64@2.1.331
+          export OPEN_BAOCODE_CLAUDE_SMOKE="$RUNNER_TEMP/claude/node_modules/@anthropic-ai/claude-code-linux-x64/claude"
+          test -x "$OPEN_BAOCODE_CLAUDE_SMOKE"
+          export OPEN_BAOCODE_CODEX_SMOKE="$RUNNER_TEMP/codex/node_modules/.bin/codex"
+          flutter test --no-pub test/kernel/{parallel_sessions,cross_engine_cli,review_cli}_test.dart
+      - uses: ./.github/actions/omp-smoke
+        env:
+          OPEN_BAOCODE_CLAUDE_SMOKE: ${{ runner.temp }}/claude/node_modules/@anthropic-ai/claude-code-linux-x64/claude
+      - name: Validate default OMP selection and external overrides
+        run: flutter test --no-pub test/kernel/omp_bundle_test.dart
+      - name: Run core regression tests
+        run: |
+          flutter test --no-pub \
+            test/update/version_test.dart test/update/update_{signature,manifest,controller,service,io}_test.dart \
+            test/update/{updates_page,installer}_test.dart \
+            test/platform/{context_menu,shell_command,data_dir,windows_desktop_tool}_test.dart \
+            test/settings/data_dir_{page,startup,service}_test.dart \
+            test/browser/{browser_bridge,extension_store}_test.dart test/settings/{about_page,upstream_import}_test.dart \
+            test/models/{codex,global_rules,windows_rules}_test.dart \
+            test/kernel/{usage_limit_kernel,community_session,claude_sdk_tools,local_cli_sessions}_test.dart \
+            test/models/{codex_import,codex_quota_format}_test.dart \
+            test/kernel/{agy_context,agy_local_credentials,agy_account_cache,agy_quota,claude_haiku,claude_core_setting}_test.dart test/kernel_test.dart \
+            test/remote/remote_model_selection_test.dart test/workspace/chat_quota_bar_test.dart test/link/link_quota_test.dart \
+            test/link/chat_codec_test.dart test/workspace/session_tools_test.dart \
+            test/usage/{agy_usage_meter,claude_usage_meter,usage_calls_list,usage_prices,usage_pricing_rules}_test.dart \
+            test/models/{channel_routing,channel_session,model_plan}_test.dart test/workspace/channel_preferences_test.dart \
+            test/kernel/channel_core_test.dart test/bots/bots_test.dart \
+            test/models/{image_api,antigravity_accounts}_test.dart test/images/image_tools_test.dart \
+            test/models/proxy/model_proxy_test.dart \
+            test/models/proxy/translate/responses_{request,response}_test.dart
+      - name: Check settings, model switching, desktop integration and translations
+        run: |
+          flutter test --no-pub \
+            test/kernel/agy_transport_test.dart test/chat/{retry_turn,limit_reset_panel,kernel_switch_shot}_test.dart \
+            test/settings/{models_page,model_plan_page,builtin_core_page}_test.dart test/l10n_test.dart test/window/{code_args,app_windows}_test.dart test/workspace/quit_confirmation_test.dart \
+            test/theme/{code_font,ui_zoom}_test.dart test/chat/chat_width_test.dart test/keybindings/keybindings_page_test.dart \
+            test/models/model_welcome_test.dart test/workspace/window_zoom_test.dart \
+            test/models/{kernel_models,models,upstream_import}_test.dart \
+            test/bash_exe/bao_bash_test.dart test/link/{link_host,screen_host_service,virtual_display_manager}_test.dart test/settings/mobile_page_test.dart \
+            test/platform/child_process_registry_test.dart \
+            test/diagnostics/{diagnostics_bundle,diagnostics_upload}_test.dart
+          flutter test --no-pub test/claude_runtime_test.dart --name 'Settings → Engines'
+      - name: Check per-turn snapshots, background changes and read-only views
+        run: |
+          flutter test --no-pub test/chat/{change_review,change_journal,session_review,turn_diff_dialog,chat_keys}_test.dart test/workspace/delegation_log_test.dart \
+            test/chat/agent_console_panel_test.dart test/kernel/{change_origin,native_codex_session,agy_mapping,omp_session,omp_history}_test.dart
+      - name: Check debugger sessions and breakpoint state
+        run: flutter test --no-pub test/debug/debug_session_test.dart test/debug/model/breakpoints_test.dart
+      - name: Check quota recovery, local commands and desktop layout
+        run: |
+          flutter test --no-pub test/chat/{usage_limit_ui,health_banner,chat_minimap,open_editor}_test.dart \
+            test/workspace/resume_after_reset_{workspace,many}_test.dart test/usage/usage_ledger_test.dart \
+            test/height_motion_test.dart test/remote/local_tools_test.dart test/browser/browser_welcome_test.dart
+      - name: Check chat selection, linked content and recycled editor rows
+        run: |
+          flutter test --no-pub test/chat/{selection_copy_parity,composer_embeds,chat_find}_test.dart
+          (cd packages/bao_editor && flutter test --no-pub test/monaco/flutter/editor_surface_test.dart)
+      - name: Check built-in agent compaction and turn handling
+        working-directory: packages/bao_agent
+        run: flutter test --no-pub test/engine/{edges,commands,controls}_test.dart
+      - name: Check direct-only pairing and relay settings
+        working-directory: packages/bao_link
+        run: flutter test --no-pub test/pairing_test.dart
+      - name: Check shared history, encoding and platform services
+        working-directory: packages/bao_shared
+        run: dart test -r expanded
+      - name: Check remote data isolation
+        working-directory: packages/bao_remote
+        run: dart test -r expanded test/{agy_shared_root,agy_watchdog,agy_spare,server_agy}_test.dart

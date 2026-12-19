@@ -152,10 +152,10 @@ class AppWindow {
     (_, null) => l10n.windowWelcomeTitle,
   };
 
-  /// The title the system shows: `name — BaoCode` ([label] when [name] is
+  /// The title the system shows: `name — Open-BaoCode` ([label] when [name] is
   /// null).
   String title(AppLocalizations l10n, {String? name}) =>
-      '${name ?? label(l10n)} — BaoCode';
+      '${name ?? label(l10n)} — Open-BaoCode';
 
   /// The folder's name; a remote one's with its host, as VS Code shows
   /// one (`app [SSH: dev]`, `app [WSL: Ubuntu]`).
@@ -819,7 +819,7 @@ class AppWindows extends ChangeNotifier implements WindowHostEvents {
   }) async {
     final args = CodeArgs.parse(arguments, cwd: cwd);
     if (args.opensNothing) {
-      return "BaoCode's code command only opens files and folders.";
+      return "Open-BaoCode's code command only opens files and folders.";
     }
     Future<String?> typeOf(String path) =>
         stat(path).then((type) => type, onError: (Object _) => null);
@@ -1008,7 +1008,7 @@ class AppWindows extends ChangeNotifier implements WindowHostEvents {
   String _label(AppWindow window) =>
       _workspaceName(window) ?? window.label(_l10n());
 
-  /// What the system shows of [window]: `<name> — BaoCode`.
+  /// What the system shows of [window]: `<name> — Open-BaoCode`.
   String _title(AppWindow window) =>
       window.title(_l10n(), name: _workspaceName(window));
 

@@ -11,6 +11,7 @@ import '../chat/chat_models.dart' show ToolKind;
 import '../ide/file_service.dart' show IdeFileExistsException;
 import '../kernel/claude_code/claude_sdk_tools.dart';
 import '../models/image_api.dart';
+import '../models/channel_routing.dart';
 import '../models/model_provider.dart';
 import '../models/model_providers.dart';
 import '../models/model_runtime.dart';
@@ -172,7 +173,21 @@ abstract final class ImageTools {
   ) async {
     final prompt = _string(input['prompt']);
     if (prompt == null) throw const ImageToolError('Give a prompt.');
-    final models = imageModels(ModelProviders.current);
+    final providers = ModelProviders.current;
+    var restricted = call.restricted || providers.projectRestricted(call.cwd);
+    bool eligible(ModelProvider provider) =>
+        !restricted ||
+        providers.channels
+            .rule(ChannelRule.providerKey(provider.id))
+            .trusts(provider);
+    final models = imageModels(providers)
+        .where((item) => eligible(item.provider))
+        .toList();
+    if (models.isEmpty && restricted) {
+      throw const ImageToolError(
+        'No trusted image channel. No request was sent.',
+      );
+    }
     if (models.isEmpty) {
       throw const ImageToolError(
         'No image model is turned on (Settings → Models).',
@@ -183,6 +198,25 @@ abstract final class ImageTools {
       named: _string(input['model']),
       call: call,
     );
+    // Keep the original caller's boundary through a picker, reference
+    // reads, account refresh and subsequent image downloads.
+    bool checkRoute() {
+      restricted = restricted || providers.projectRestricted(call.cwd);
+      final current = providers.provider(provider.id);
+      if (current == null ||
+          !current.enabled ||
+          current.launchFingerprint != provider.launchFingerprint ||
+          !current.connected ||
+          !current.imageModels.any((m) => m.id == model.id) ||
+          !eligible(current)) {
+        throw const ImageToolError(
+          'Image channel is no longer available or trusted.',
+        );
+      }
+      return restricted;
+    }
+
+    checkRoute();
     final host = ImageHost(call.cwd);
     final references = [
       for (final path
@@ -203,6 +237,7 @@ abstract final class ImageTools {
         _ => 1,
       },
       references: references,
+      checkRoute: checkRoute,
     );
     final generating = generateImages(
       provider,
@@ -298,7 +333,11 @@ abstract final class ImageTools {
             '${models.map(refOf).join(', ')}.',
           ));
     }
-    if (find(ModelProviders.current.imageModel) case final model?) {
+    final store = ModelProviders.current;
+    if (store.retiredSelection(store.imageModel)) {
+      throw const ImageToolError(ProviderProtocol.retiredMessage);
+    }
+    if (find(store.imageModel) case final model?) {
       return model;
     }
     // Without its id (an older Claude Code), its step cannot ask; nor is

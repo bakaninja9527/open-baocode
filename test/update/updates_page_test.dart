@@ -70,13 +70,11 @@ void main() {
     await show(tester, UpdatesSettingsPage(settings: settings));
     expect(find.text(l10n.updatesSettingsTitle), findsOneWidget);
     expect(
-      find.text('${currentAppVersion.marketing} · ${l10n.updateUnsupported}'),
+      find.text('Open-BaoCode ${currentAppVersion.marketing}'),
       findsOneWidget,
     );
-    expect(
-      tester.widget<IdeButton>(button(l10n.updateCheckNow)).onPressed,
-      isNull,
-    );
+    expect(button('GitHub Releases'), findsOneWidget);
+    expect(button(l10n.updateCheckNow), findsNothing);
   });
 
   testWidgets('checks, shows what it found and its notes, restarts', (
@@ -178,7 +176,22 @@ void main() {
   testWidgets('update.mode is kept in settings.json, the default unwritten', (
     tester,
   ) async {
-    await show(tester, UpdatesSettingsPage(settings: settings));
+    final mode = FakeModeSetting();
+    void changed() =>
+        mode.mode = UpdateMode.parse(settings[UpdateMode.settingKey]);
+    settings.addListener(changed);
+    addTearDown(() => settings.removeListener(changed));
+    final service = serviceOf(FakeBackend(manifestOf('1.2.0+12')), mode: mode);
+    addTearDown(service.dispose);
+    final controller = UpdateController(
+      service: service,
+      quit: () async {},
+      openUrl: (_) async {},
+    );
+    await show(
+      tester,
+      UpdatesSettingsPage(updates: controller, settings: settings),
+    );
     final dropdown = find.byType(SettingsDropdown);
     expect(
       tester.widget<SettingsDropdown>(dropdown).current,

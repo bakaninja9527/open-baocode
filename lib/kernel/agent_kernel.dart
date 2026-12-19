@@ -58,7 +58,11 @@ class KernelContext {
     this.resume,
     this.settings = const {},
     this.workspace,
+    this.reviewAllowed,
   });
+
+  /// A live, per-assignment grant. Never serialized or recovered at startup.
+  final bool Function(String model)? reviewAllowed;
 
   /// The project directory.
   final String? cwd;
@@ -144,6 +148,10 @@ abstract interface class KernelChoiceSource {
 }
 
 enum KernelChoiceKind { model, mode, permission, effort, context, fast }
+
+abstract interface class InspectsLocalPrompt {
+  Future<Map<String, Object?>> inspectPrompt();
+}
 
 abstract interface class SelectsModel {
   KernelChoiceSource get model;
@@ -285,6 +293,13 @@ abstract interface class RunsBackgroundTasks {
   /// Moves the running command or subagent started by [toolUseId] to the
   /// background, so the turn goes on.
   void moveToBackground(String toolUseId);
+}
+
+/// Native workers addressed through this conversation's live task list.
+/// A failed send stays in the user's editor. Never fall through to the parent.
+abstract interface class SteersBackgroundTasks {
+  bool get canSteerTasks;
+  Future<bool> steerTask(String taskId, String message);
 }
 
 /// Takes messages while busy, and runs them in turn.
@@ -544,4 +559,9 @@ class LocalChoice implements KernelChoiceSource {
 
   /// What the kernel reports in effect, without asking for a change.
   set reported(String? id) => _selected = id;
+}
+
+/// Previously interrupted messages that require an explicit new user action.
+abstract interface class RetriesMessages {
+  bool retryMessage(String id, String newId);
 }

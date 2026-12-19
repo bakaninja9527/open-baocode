@@ -19,7 +19,7 @@ import 'package:baocode/ide/lsp/packs/language_packs.dart';
 import 'package:baocode/kernel/claude_code/claude_core_setting.dart';
 import 'package:baocode/kernel/kernel_registry.dart';
 import 'package:baocode/models/codex/codex_api.dart';
-import 'package:baocode/models/featured_upstreams.dart';
+import 'package:baocode/models/model_providers.dart';
 import 'package:baocode/kernel/mock/mock_kernels.dart';
 import 'package:baocode/platform/context_menu.dart';
 import 'package:baocode/platform/shell_command.dart';
@@ -41,7 +41,7 @@ import 'semantics_tree.dart';
 /// `code` command and the context menu are stand-ins, never installed: none looks at the
 /// machine's own. No MCP server is started to see whether it answers, and
 /// neither the upstreams Settings → Models lists nor the Codex CLI's
-/// version is got from baocode.dev.
+/// version is got from example.test.
 /// Sessions are the CLI's, with Claude Code as set up on the machine to
 /// pick, which the kernel's tests were written for: those of BaoCode's
 /// own core say so. Diffs show as they do by default. The projects in
@@ -49,6 +49,10 @@ import 'semantics_tree.dart';
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   checkDesktopSemantics();
   KernelRegistry.use(MockKernels.all);
+  // Scripted sessions must not read the developer's personal rule files
+  // or wait for real file I/O on the widget test's simulated clock.
+  // Rule tests construct their own store and temporary profiles.
+  await ModelProviders.current.setAutoRules(false);
   textMateWorkerLauncher = () async => TextMateInProcessWorker.create();
   MonacoLanguageAssets.defaultPacks = () => LanguagePackRegistry.instance;
   final defaultTheme = await _defaultColorTheme();
@@ -62,9 +66,6 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
     ShellCommand.debugInstaller = _NoShellCommand();
     ContextMenu.debugInstaller = _NoContextMenu();
     CustomizeView.mcpProber = null;
-    FeaturedUpstream.loader = () async => const [];
-    FeaturedUpstream.keptLoader = () async => const [];
-    FeaturedUpstream.forget();
     codexFeed = (_) async => null;
     codexVersion = codexClientVersion;
     Workspace.inTempFolder = (_) => false;

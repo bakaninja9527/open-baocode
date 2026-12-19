@@ -167,13 +167,13 @@ void main() {
       expect(
         ideCleanCommitMessage(
           'Fix it\n\n- more\n\nCo-Authored-By: Claude <noreply@anthropic.com>\n'
-          '🤖 Generated with [BaoCode](https://baocode.dev)',
+          '🤖 Generated with [Open-BaoCode](https://example.test)',
         ),
         'Fix it\n\n- more',
       );
       expect(
         ideCleanCommitMessage(
-          'Fix it\n\nCo-Authored-By: BaoCode <noreply@baocode.dev>',
+          'Fix it\n\nCo-Authored-By: Open-BaoCode <noreply@users.noreply.github.com>',
         ),
         'Fix it',
       );

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:baocode/models/channel_routing.dart';
 import 'package:baocode/models/codex/codex_accounts_io.dart';
 import 'package:baocode/models/codex/codex_api.dart';
 import 'package:baocode/models/codex/codex_balancer.dart';
@@ -217,6 +218,48 @@ void main() {
   });
 
   group('quota', () {
+    test(
+      'the plan flag cannot make a partial week block the next five-hour reset',
+      () {
+        final short = now.add(const Duration(minutes: 10));
+        final long = now.add(const Duration(days: 2));
+        CodexUsage usage({
+          Object balance = '1.25',
+          num weekly = 42,
+          num seconds = 18000,
+        }) => CodexUsage.fromJson({
+          'rate_limit': {
+            'allowed': false,
+            'limit_reached': true,
+            'primary_window': {
+              'used_percent': 100,
+              'limit_window_seconds': seconds,
+              'reset_after_seconds': 600,
+            },
+            'secondary_window': {
+              'used_percent': weekly,
+              'limit_window_seconds': 604800,
+              'reset_after_seconds': 172800,
+            },
+          },
+          'credits': {'has_credits': true, 'balance': balance},
+        }, now);
+        expect(usage().requestLimit(useFiveHourCredits: false), short);
+        expect(usage().requestLimit(useFiveHourCredits: true), isNull);
+        expect(usage(weekly: 100).requestLimit(useFiveHourCredits: true), long);
+        expect(
+          usage(seconds: 3600).requestLimit(useFiveHourCredits: true),
+          short,
+        );
+        for (final balance in [0, -1, 'NaN', 'Infinity', 'unknown']) {
+          expect(
+            usage(balance: balance).requestLimit(useFiveHourCredits: true),
+            short,
+          );
+        }
+      },
+    );
+
     test('as /wham/usage answers', () {
       final usage = CodexUsage.fromJson({
         'plan_type': 'pro',
@@ -534,7 +577,7 @@ void main() {
       );
     });
 
-    test("baocode.dev's Codex version, none where it has none", () {
+    test("example.test's Codex version, none where it has none", () {
       expect(parseCodexVersion('{"clientVersion": " 0.170.0 "}'), '0.170.0');
       expect(parseCodexVersion('{"clientVersion": ""}'), isNull);
       expect(parseCodexVersion('{"clientVersion": 170}'), isNull);
@@ -851,7 +894,7 @@ void main() {
       expect(asked.headers['chatgpt-account-id'], 'ws-a');
       expect(asked.query['client_version'], codexClientVersion);
 
-      // A version baocode.dev says now: asked as that Codex CLI.
+      // Use the compatibility version selected by the feed.
       codexFeed = (url) async {
         expect(url, codexVersionFeed);
         return '{"clientVersion": "0.170.0"}';
@@ -940,6 +983,102 @@ void main() {
           await Future<void>.delayed(const Duration(milliseconds: 10));
         }
       }
+
+      test('five-hour credits are opt-in and respect server limits', () async {
+        openai.reply = (path, _, _) {
+          if (path != usagePath) {
+            return backend(path) ?? (404, const {}, const []);
+          }
+          return (
+            200,
+            const {},
+            [
+              jsonEncode({
+                'rate_limit': {
+                  'allowed': true,
+                  'primary_window': {
+                    'used_percent': 100,
+                    'limit_window_seconds': 18000,
+                    'reset_after_seconds': 600,
+                  },
+                  'secondary_window': {
+                    'used_percent': 48,
+                    'limit_window_seconds': 604800,
+                    'reset_after_seconds': 86400,
+                  },
+                },
+                'credits': {'has_credits': true, 'balance': '12.50'},
+              }),
+            ],
+          );
+        };
+        await accounts.refreshUsage(provider());
+        expect(accounts.available(provider()), isEmpty);
+        await providers.save(provider().copyWith(useFiveHourCredits: true));
+        expect(
+          ModelProvider.fromJson(provider().toJson())!.useFiveHourCredits,
+          isTrue,
+        );
+        expect(accounts.available(provider()), contains(a));
+        accounts.markLimited(
+          provider(),
+          a,
+          DateTime.now().add(const Duration(minutes: 5)),
+        );
+        expect(accounts.available(provider()), isNot(contains(a)));
+        await accounts.refreshUsage(provider());
+        expect(accounts.available(provider()), isNot(contains(a)));
+        expect(openai.to(consumePath), isEmpty);
+      });
+
+      test(
+        'funded plan exhaustion still respects an actual request cooldown',
+        () async {
+          openai.reply = (path, _, _) {
+            if (path != usagePath) {
+              return backend(path) ?? (404, const {}, const []);
+            }
+            return (
+              200,
+              const {},
+              [
+                jsonEncode({
+                  'rate_limit': {
+                    'allowed': false,
+                    'limit_reached': true,
+                    'primary_window': {
+                      'used_percent': 100,
+                      'limit_window_seconds': 18000,
+                      'reset_after_seconds': 600,
+                    },
+                    'secondary_window': {
+                      'used_percent': 48,
+                      'limit_window_seconds': 604800,
+                      'reset_after_seconds': 86400,
+                    },
+                  },
+                  'credits': {'has_credits': true, 'balance': '1.25'},
+                }),
+              ],
+            );
+          };
+          await accounts.refreshUsage(provider());
+          expect(accounts.available(provider()), isEmpty);
+          await providers.save(provider().copyWith(useFiveHourCredits: true));
+          expect(
+            ModelProvider.fromJson(provider().toJson())!.useFiveHourCredits,
+            isTrue,
+          );
+          expect(accounts.available(provider()), contains(a));
+          accounts.markLimited(
+            provider(),
+            a,
+            DateTime.now().add(const Duration(minutes: 5)),
+          );
+          expect(accounts.available(provider()), isNot(contains(a)));
+          expect(openai.to(consumePath), isEmpty);
+        },
+      );
 
       test('listed as their count is learned; one used by hand', () async {
         await accounts.refreshUsage(provider());
@@ -1729,6 +1868,202 @@ void main() {
           client.close(force: true);
         }
       }
+
+      test('two native windows keep independent accounts and prompts while requests overlap', () async {
+        await providers.save(
+          provider().copyWith(balance: AccountBalance.roundRobin),
+        );
+        const path = '/backend-api/codex/responses';
+        final simultaneous = Completer<void>();
+        openai.delayedReply = (url, headers, body) async {
+          if (url == '/oauth/token') {
+            return tokens('access-${form(body)['refresh_token']}');
+          }
+          if (!simultaneous.isCompleted) {
+            if (openai.to(path).length >= 2) simultaneous.complete();
+            await simultaneous.future.timeout(const Duration(seconds: 5));
+          }
+          return (200, const {'content-type': 'text/event-stream'}, _stream);
+        };
+        final scopes = {
+          for (final name in ['left', 'right'])
+            name: ChannelScope(
+              origin: '@cx/gpt-5',
+              catalog: () => providers.channels,
+              restricted: () => false,
+              template: 'rules-$name',
+            ),
+        };
+        final endpoints = {
+          for (final key in scopes.keys)
+            key: await proxy.openCodexEndpoint(
+              (
+                providerId: 'cx',
+                modelId: 'gpt-5',
+                effort: 'high',
+                fast: key == 'left',
+              ),
+              key,
+              scope: scopes[key],
+            ),
+        };
+        addTearDown(() {
+          for (final scope in scopes.values) {
+            scope.close();
+          }
+        });
+        Future<int> send(String name) async {
+          final client = HttpClient()..findProxy = (_) => 'DIRECT';
+          try {
+            final e = endpoints[name]!;
+            final req = await client.postUrl(
+              Uri.parse('${e.baseUrl}/responses'),
+            );
+            req.headers
+              ..contentType = ContentType.json
+              ..set('authorization', 'Bearer ${e.token}');
+            req.write(
+              jsonEncode({
+                'model': 'gpt-5',
+                'stream': true,
+                'input': 'private-$name',
+                'prompt_cache_key': 'same-client-value',
+                'metadata': {
+                  'user_id': jsonEncode({'session_id': 'same-metadata'}),
+                },
+              }),
+            );
+            final answer = await req.close();
+            await answer.drain<void>();
+            return answer.statusCode;
+          } finally {
+            client.close(force: true);
+          }
+        }
+
+        for (final order in [
+          ['left', 'right'],
+          ['right', 'left'],
+        ]) {
+          expect(await Future.wait(order.map(send)), [200, 200]);
+        }
+        scopes['left']!.close();
+        expect(await send('left'), 401);
+        expect(await send('right'), 200);
+        expect(openai.to(path), hasLength(5));
+        final owners = <String, String>{};
+        for (final call in openai.to(path)) {
+          final body = jsonDecode(call.body) as Map;
+          final name = body['input'] == 'private-left' ? 'left' : 'right';
+          final workspace = call.headers['chatgpt-account-id']!;
+          expect(workspace, owners.putIfAbsent(name, () => workspace));
+          expect(
+            call.headers['authorization'],
+            'Bearer access-refresh-${workspace.split('-').last}',
+          );
+          expect(call.headers['session-id'], promptCacheKeyOf(name));
+          expect(body['prompt_cache_key'], promptCacheKeyOf(name));
+          expect(body['instructions'], 'rules-$name');
+          expect(body['service_tier'], name == 'left' ? 'priority' : null);
+        }
+        expect(owners.values.toSet(), {'ws-a', 'ws-b'});
+        expect(
+          accounts.accountFor(provider(), session: 'right')!.accountId,
+          owners['right'],
+        );
+      });
+
+      test('native Responses honors the opt-in and a real 429 even with a funded plan', () async {
+        const path = '/backend-api/codex/responses';
+        var limited = false;
+        openai.reply = (url, _, _) => switch (url) {
+          '/oauth/token' => tokens('test-access'),
+          '/backend-api/wham/usage' => (
+            200,
+            const {},
+            [
+              jsonEncode({
+                'rate_limit': {
+                  'allowed': false,
+                  'limit_reached': true,
+                  'primary_window': {
+                    'used_percent': 100,
+                    'limit_window_seconds': 18000,
+                    'reset_after_seconds': 3600,
+                  },
+                  'secondary_window': {
+                    'used_percent': 12,
+                    'limit_window_seconds': 604800,
+                    'reset_after_seconds': 86400,
+                  },
+                },
+                'credits': {'has_credits': true, 'balance': '7.50'},
+              }),
+            ],
+          ),
+          path when limited => (
+            429,
+            const {},
+            ['{"error":{"type":"usage_limit_reached","resets_in_seconds":180}}'],
+          ),
+          path => (200, const {'content-type': 'text/event-stream'}, _stream),
+          _ => (404, const {}, const []),
+        };
+        await accounts.refreshUsage(provider());
+        final endpoint = await proxy.openCodexEndpoint((
+          providerId: 'cx',
+          modelId: 'gpt-5',
+          effort: 'high',
+          fast: true,
+        ), 'session-native');
+        addTearDown(endpoint.close);
+        Future<int> request() async {
+          final client = HttpClient();
+          try {
+            final req = await client.postUrl(
+              Uri.parse('${endpoint.baseUrl}/responses'),
+            );
+            req.headers
+              ..contentType = ContentType.json
+              ..set('authorization', 'Bearer ${endpoint.token}');
+            req.write(
+              jsonEncode({
+                'model': 'gpt-5',
+                'stream': true,
+                'input': [
+                  {'role': 'user', 'content': 'test'},
+                ],
+              }),
+            );
+            final response = await req.close();
+            await response.drain<void>();
+            return response.statusCode;
+          } finally {
+            client.close(force: true);
+          }
+        }
+
+        expect(await request(), 429);
+        expect(openai.to(path), isEmpty);
+        await providers.save(provider().copyWith(useFiveHourCredits: true));
+        expect(await request(), 200);
+        final sent = openai.to(path).single;
+        expect(sent.headers['authorization'], 'Bearer test-access');
+        final payload = jsonDecode(sent.body) as Map;
+        expect(payload['service_tier'], 'priority');
+        expect(payload['store'], isFalse);
+        expect((payload['reasoning'] as Map)['effort'], 'high');
+        limited = true;
+        expect(await request(), 429);
+        expect(openai.to(path), hasLength(3));
+        await accounts.refreshUsage(provider());
+        expect(await request(), 429);
+        expect(openai.to(path), hasLength(3));
+        expect(
+          openai.to('/backend-api/wham/rate-limit-reset-credits/consume'),
+          isEmpty,
+        );
+      });
 
       test('goes as the Codex CLI, its quota learned from the reply', () async {
         openai.reply = (path, _, _) => switch (path) {

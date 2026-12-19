@@ -19,6 +19,9 @@ import '../kernel/claude_code/claude_core_setting.dart';
 import '../kernel/claude_code/claude_haiku.dart';
 import '../kernel/claude_code/claude_storage_io.dart';
 import '../kernel/antigravity/agy_transport.dart';
+import '../kernel/codex/native_codex.dart';
+import '../kernel/local_cli_sessions.dart';
+import '../kernel/omp/native_omp.dart';
 import '../kernel/claude_code/dart_core_transport.dart';
 import '../kernel/claude_code/process_transport.dart';
 import '../models/launch_environment.dart';
@@ -40,8 +43,8 @@ const remoteClaudeInstallCommand =
 /// Why a remote session without an upstream model cannot fall back to
 /// BaoCode's own core on [host].
 String remoteClaudeNoModel(String host) =>
-    'No model to run on ${RemoteLocation.hostName(host)}: BaoCode\'s own core '
-    'runs on the upstreams of Settings → Models. Add one there, or switch '
+    'No model to run on ${RemoteLocation.hostName(host)}: Open-BaoCode\'s own core '
+    'runs on the upstreams of Settings → Channels. Add one there, or switch '
     'this server\'s core to the Claude Code CLI in Settings → SSH.';
 
 /// Claude Code where [launch]'s project is: on its host for a remote one.
@@ -51,7 +54,13 @@ String remoteClaudeNoModel(String host) =>
 Future<ClaudeCodeTransport> startClaude(ClaudeLaunch launch) async {
   final host = RemoteLocation.hostOf(launch.cwd);
   if (host == null) {
-    if (launch.agy) return startAgy(launch);
+    final sessions = LocalCliSessions.desktop;
+    if (launch.agy) return sessions.start(() => startAgy(launch));
+    if (launch.codex != null) {
+      return sessions.start(() => startNativeCodex(launch));
+    }
+    if (launch.omp != null) return sessions.start(() => startNativeOmp(launch));
+    if (launch.claudeCli) return startClaudeProcess(launch);
     if (launch.builtinCore && launch.env != null) return startDartCore(launch);
     // On this machine: BaoCode's own core, unless the CLI is picked.
     return switch (ClaudeCore.current()) {
@@ -61,6 +70,9 @@ Future<ClaudeCodeTransport> startClaude(ClaudeLaunch launch) async {
       ClaudeCore.builtin => startDartCore(launch),
       ClaudeCore.cli => startClaudeProcess(launch),
     };
+  }
+  if (launch.omp != null) {
+    throw const ClaudeUnavailable('Oh My Pi requires a local project.');
   }
   return RemoteClaudeTransport.start(SshHosts.instance[host], launch);
 }
@@ -228,8 +240,7 @@ Future<String?> claudeUsageOffByAt(String? cwd) async {
 
 /// Claude Code's sessions: this machine's, and those of a remote project's
 /// host, listed as that project's (their folders as locations).
-class ClaudeCatalog
-    implements SessionCatalog, MovesSessions, DeletesSessionIn {
+class ClaudeCatalog implements SessionCatalog, MovesSessions, DeletesSessionIn {
   const ClaudeCatalog({this.local = const ClaudeStorage()});
 
   final ClaudeStorage local;
@@ -555,7 +566,7 @@ class RemoteClaudeTransport implements ClaudeCodeTransport {
             '${error.detail ?? error.message}\n\nInstall it there, in a '
             'terminal of the project:\n$remoteClaudeInstallCommand\n\n'
             'Or switch this server\'s core to Claude Code CLI in '
-            'Settings → SSH to have BaoCode install it automatically.',
+            'Settings → SSH to have Open-BaoCode install it automatically.',
       );
     } on ClaudeUnavailable catch (error) {
       throw ClaudeUnavailable(

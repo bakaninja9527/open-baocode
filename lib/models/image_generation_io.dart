@@ -5,7 +5,6 @@ import 'dart:typed_data';
 
 import '../network/network_proxy_io.dart';
 import '../network/tls.dart';
-import 'antigravity/antigravity_accounts_io.dart';
 import 'codex/codex_accounts_io.dart';
 import 'image_api.dart';
 import 'model_provider.dart';
@@ -16,14 +15,9 @@ import 'upstream.dart';
 /// a conversation's `modalities`, a ChatGPT account (Codex's), or an
 /// Antigravity Google account.
 class ImageGenerator {
-  ImageGenerator({
-    required this.codex,
-    required this.antigravity,
-    required this.key,
-  });
+  ImageGenerator({required this.codex, required this.key});
 
   final CodexAccounts codex;
-  final AntigravityAccounts antigravity;
 
   /// A provider's key, by its id.
   final Future<String?> Function(String providerId) key;
@@ -42,6 +36,12 @@ class ImageGenerator {
     ImageRequest request, {
     String? session,
   }) async {
+    if (provider.protocol.retired ||
+        provider.protocolOf(model).retired ||
+        provider.protocolOf(model) == ProviderProtocol.agy) {
+      throw const UpstreamException(ProviderProtocol.retiredMessage);
+    }
+    request.checkRoute?.call();
     final route = await NetworkProxy.instance.resolve();
     final client = HttpClient(context: await upstreamSecurityContext())
       ..connectionTimeout = const Duration(seconds: 30)
@@ -50,12 +50,6 @@ class ImageGenerator {
       final speaking = provider.speakingFor(model.id);
       final images = switch ((speaking.protocol, model.kind)) {
         (ProviderProtocol.codex, _) => await _codex(
-          speaking,
-          model,
-          request,
-          session,
-        ),
-        (ProviderProtocol.antigravity, _) => await _antigravity(
           speaking,
           model,
           request,
@@ -75,7 +69,10 @@ class ImageGenerator {
         ),
         _ => await _images(client, speaking, model, request),
       };
-      return [for (final image in images) await _fetched(client, image)];
+      return [
+        for (final image in images)
+          await _fetched(client, image, speaking, model, request),
+      ];
     } on SocketException catch (error) {
       throw UpstreamException('Could not connect: ${error.message}');
     } on HandshakeException catch (error) {
@@ -123,7 +120,15 @@ class ImageGenerator {
         parameters: {'boundary': form.boundary},
       );
     }
-    final text = await _post(client, provider, model, url, body, type);
+    final text = await _post(
+      client,
+      provider,
+      model,
+      url,
+      body,
+      type,
+      request.checkRoute,
+    );
     return parseImagesResponse(_decode(text, url));
   }
 
@@ -146,6 +151,7 @@ class ImageGenerator {
       url,
       utf8.encode(jsonEncode(chatImageBody(model.id, request))),
       ContentType.json,
+      request.checkRoute,
     );
     return parseChatImages(_decode(text, url));
   }
@@ -181,6 +187,7 @@ class ImageGenerator {
       url,
       body,
       contentType: type,
+      beforeSend: request.checkRoute,
       session: session,
       timeout: timeout,
     );
@@ -208,6 +215,7 @@ class ImageGenerator {
       contentType: ContentType.json,
       session: session,
       events: true,
+      beforeSend: request.checkRoute,
       timeout: timeout,
     );
     if (answered >= 400) {
@@ -216,38 +224,6 @@ class ImageGenerator {
       );
     }
     return parseResponsesImages(events);
-  }
-
-  /// As an Antigravity Google account, through Code Assist's
-  /// `streamGenerateContent` with `requestType: image_gen`. Gemini image
-  /// models draw one picture per call, so `count > 1` asks once per needed
-  /// picture.
-  Future<List<GeneratedImage>> _antigravity(
-    ModelProvider provider,
-    ProviderModel model,
-    ImageRequest request,
-    String? session,
-  ) async {
-    final body = antigravityImageRequest(request);
-    final want = request.count < 1 ? 1 : request.count;
-    final out = <GeneratedImage>[];
-    for (var i = 0; i < want && out.length < want; i++) {
-      final (status, events) = await antigravity.postImage(
-        provider,
-        model.id,
-        body,
-        session: session,
-        timeout: timeout,
-      );
-      if (status >= 400) {
-        throw UpstreamException(
-          '${upstreamErrorMessage(status, events)} '
-          '(POST ${antigravity.endpoints.stream})',
-        );
-      }
-      out.addAll(parseAntigravityImages(events));
-    }
-    return out.length > want ? out.sublist(0, want) : out;
   }
 
   /// Through Gemini's `generateContent` endpoint with an API key.
@@ -276,6 +252,7 @@ class ImageGenerator {
         url,
         payload,
         ContentType.json,
+        request.checkRoute,
       );
       out.addAll(parseAntigravityImages(text));
     }
@@ -304,12 +281,19 @@ class ImageGenerator {
     Uri url,
     List<int> body,
     ContentType type,
+    bool Function()? checkRoute,
   ) async {
+    final apiKey = await key(provider.id);
+    checkRoute?.call();
     final request = await client.postUrl(url);
-    upstreamHeaders(
-      provider,
-      await key(provider.id),
-    ).forEach(request.headers.set);
+    request.followRedirects = false;
+    try {
+      checkRoute?.call();
+    } catch (_) {
+      request.abort();
+      rethrow;
+    }
+    upstreamHeaders(provider, apiKey).forEach(request.headers.set);
     customUpstreamHeaders(
       provider,
       model: model.id,
@@ -319,6 +303,10 @@ class ImageGenerator {
       ..set(HttpHeaders.acceptHeader, 'application/json');
     request.add(body);
     final response = await request.close().timeout(timeout);
+    if (response.statusCode >= 300 && response.statusCode < 400) {
+      await response.listen(null).cancel();
+      throw UpstreamException('Image endpoint redirected the request.');
+    }
     final text = await utf8.decodeStream(response).timeout(timeout);
     if (response.statusCode >= 400) {
       throw UpstreamException(
@@ -332,11 +320,51 @@ class ImageGenerator {
   Future<GeneratedImage> _fetched(
     HttpClient client,
     GeneratedImage image,
+    ModelProvider provider,
+    ProviderModel model,
+    ImageRequest source,
   ) async {
     final url = image.url;
     if (image.bytes != null || url == null) return image;
+    // A link in a model response is not a user-approved channel.
+    bool checkDownload() {
+      if (source.checkRoute?.call() != true) return false;
+      final endpoint = switch (provider.protocol) {
+        ProviderProtocol.codex => codex.endpoints.imageGenerations,
+        ProviderProtocol.antigravity || ProviderProtocol.agy => null,
+        ProviderProtocol.gemini => UpstreamUrls.geminiEndpoint(
+          provider,
+          model: model.id,
+          stream: false,
+        ),
+        _ => Uri.tryParse(imagesBase(provider) ?? ''),
+      };
+      if (endpoint == null ||
+          !const {'https', 'http'}.contains(endpoint.scheme) ||
+          url.scheme != endpoint.scheme ||
+          url.host != endpoint.host ||
+          url.port != endpoint.port ||
+          url.userInfo.isNotEmpty) {
+        throw const UpstreamException(
+          'Restricted mode blocked an external image link.',
+        );
+      }
+      return true;
+    }
+
+    checkDownload();
     final request = await client.getUrl(url);
+    try {
+      if (checkDownload()) request.followRedirects = false;
+    } catch (_) {
+      request.abort();
+      rethrow;
+    }
     final response = await request.close().timeout(timeout);
+    if (response.statusCode >= 300 && response.statusCode < 400) {
+      await response.listen(null).cancel();
+      throw const UpstreamException('Image download redirected the request.');
+    }
     if (response.statusCode >= 400) {
       await response.drain<void>();
       throw UpstreamException(

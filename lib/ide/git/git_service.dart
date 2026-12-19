@@ -361,7 +361,12 @@ class IdeGitService {
   /// Gits before 2.16 have no `--ignored=matching`, and their plain
   /// `--ignored` lists each file of an ignored folder (`node_modules`): the
   /// ignored paths are listed apart, folders whole, as `!!` records (#311).
-  Future<IdeGitState?> status() async {
+  Future<IdeGitState?> status() => _status(false);
+
+  /// Read-only snapshot selection may not refresh or write the user's index.
+  Future<IdeGitState?> reviewStatus() => _status(true);
+
+  Future<IdeGitState?> _status(bool snapshot) async {
     final top = await repositoryRoot();
     if (top == null) return null;
     final version = await _gitVersion();
@@ -377,8 +382,9 @@ class IdeGitService {
           '--porcelain',
           '--branch',
           '--untracked-files=all',
-          if (matching) '--ignored=matching',
+          if (matching && !snapshot) '--ignored=matching',
         ],
+        environment: snapshot ? const {'GIT_OPTIONAL_LOCKS': '0'} : null,
         // And the branch's.
         limit: statusLimit + 1,
       ),

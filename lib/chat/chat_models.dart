@@ -13,6 +13,7 @@ class UserMessageItem extends ChatItem {
   const UserMessageItem({
     required this.text,
     this.queued = false,
+    this.retryOnly = false,
     this.images = const [],
     this.worked,
     this.usage,
@@ -46,6 +47,9 @@ class UserMessageItem extends ChatItem {
   /// back until then.
   final bool queued;
 
+  /// Parked locally after an interruption. Won't run until explicitly retried.
+  final bool retryOnly;
+
   /// How long the agent worked on it, once its turn ended: the work before
   /// its answer folds into that.
   final Duration? worked;
@@ -65,6 +69,7 @@ class UserMessageItem extends ChatItem {
   }) => UserMessageItem(
     text: text,
     queued: queued,
+    retryOnly: retryOnly,
     images: images,
     worked: worked ?? this.worked,
     usage: usage ?? this.usage,

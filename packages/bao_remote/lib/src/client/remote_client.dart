@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:bao_agent/encoding.dart';
+import 'package:bao_shared/encoding.dart';
 
 import '../acp/agy_release.dart';
 import '../acp/agy_runtime.dart';
@@ -309,7 +309,7 @@ class RemoteClient {
       final args = _map(params);
       final open = onCode;
       final error = open == null
-          ? 'BaoCode cannot open files from here.'
+          ? 'Open-BaoCode cannot open files from here.'
           : await open(args['cwd'] as String? ?? '', [
               for (final arg in args['args'] as List? ?? const [])
                 if (arg is String) arg,

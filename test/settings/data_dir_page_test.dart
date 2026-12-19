@@ -85,7 +85,7 @@ void main() {
     final (:revealed, quits: _) = await pumpPage(tester, _FakeService());
     expect(find.text('/data/baocode'), findsOneWidget);
     expect(
-      find.text('Set in /home/me/.baocode/config-dir.json.'),
+      find.text('Set in /home/me/.open-baocode/config-dir.json.'),
       findsOneWidget,
     );
     await tester.tap(find.text('Reveal in Finder'));
@@ -98,25 +98,25 @@ void main() {
     final (revealed: _, :quits) = await pumpPage(
       tester,
       service,
-      picks: ['/Volumes/D/BaoCode'],
+      picks: ['/Volumes/D/Open-BaoCode'],
     );
     await tester.tap(find.text('Change…'));
     await tester.pumpAndSettle();
     expect(find.text('New folder'), findsOneWidget);
-    expect(find.text('/Volumes/D/BaoCode'), findsOneWidget);
+    expect(find.text('/Volumes/D/Open-BaoCode'), findsOneWidget);
     expect(find.text('Change…'), findsNothing);
     expect(service.migrated, isEmpty);
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
-    expect(service.migrated, ['/Volumes/D/BaoCode']);
+    expect(service.migrated, ['/Volumes/D/Open-BaoCode']);
     expect(
-      find.text('Restart BaoCode to use the new data folder'),
+      find.text('Restart Open-BaoCode to use the new data folder'),
       findsOneWidget,
     );
     await tester.tap(find.text('Quit Now').last);
     await tester.pumpAndSettle();
     expect(quits, ['quit']);
-    expect(find.text('After a restart: /Volumes/D/BaoCode'), findsOneWidget);
+    expect(find.text('After a restart: /Volumes/D/Open-BaoCode'), findsOneWidget);
   });
 
   testWidgets('on Windows, Quit Now quits as the tray icon\'s Quit does '
@@ -133,7 +133,7 @@ void main() {
       MaterialApp(
         home: Material(
           child: DataDirectoryPage(
-            service: _FakeService()..pending = '/Volumes/D/BaoCode',
+            service: _FakeService()..pending = '/Volumes/D/Open-BaoCode',
           ),
         ),
       ),
@@ -145,7 +145,7 @@ void main() {
     expect(calls.map((call) => call.method), ['quit']);
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
-  testWidgets('a folder with BaoCode data is used as it is; Later keeps '
+  testWidgets('a folder with Open-BaoCode data is used as it is; Later keeps '
       'running', (tester) async {
     final service = _FakeService(
       targets: {
@@ -216,20 +216,23 @@ void main() {
     expect(service.migrated, [service.defaultPath]);
   });
 
-  testWidgets('set by BAOCODE_DATA_DIR: nothing to change here', (
+  testWidgets('set by OPEN_BAOCODE_DATA_DIR: nothing to change here', (
     tester,
   ) async {
     await pumpPage(
       tester,
       _FakeService(
         source: DataDirectorySource.environment,
-        environment: const {'HOME': '/home/me', 'BAOCODE_DATA_DIR': '/env'},
+        environment: const {
+          'HOME': '/home/me',
+          'OPEN_BAOCODE_DATA_DIR': '/env',
+        },
       ),
     );
     expect(button(tester, 'Change…').onPressed, isNull);
     expect(button(tester, 'Reset to Default').onPressed, isNull);
     expect(
-      find.text('Set by the BAOCODE_DATA_DIR environment variable.'),
+      find.text('Set by the OPEN_BAOCODE_DATA_DIR environment variable.'),
       findsOneWidget,
     );
   });

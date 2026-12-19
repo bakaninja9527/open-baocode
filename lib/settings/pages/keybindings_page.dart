@@ -934,10 +934,11 @@ class _KeybindingsSettingsPageState extends State<KeybindingsSettingsPage> {
   );
 
   Widget _header(_Columns columns) {
-    Widget label(String text) => Padding(
+    Widget label(String text, {bool end = false}) => Padding(
       padding: const EdgeInsets.symmetric(horizontal: _Columns.cellPadding),
       child: Text(
         text,
+        textAlign: end ? TextAlign.end : TextAlign.start,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: TextStyle(
@@ -959,10 +960,6 @@ class _KeybindingsSettingsPageState extends State<KeybindingsSettingsPage> {
             flex: _Columns.commandFlex,
             child: label(context.l10n.kbColumnCommand),
           ),
-          SizedBox(
-            width: columns.keybinding,
-            child: label(context.l10n.kbColumnKeybinding),
-          ),
           Expanded(
             flex: _Columns.whenFlex,
             child: label(context.l10n.kbColumnWhen),
@@ -972,6 +969,10 @@ class _KeybindingsSettingsPageState extends State<KeybindingsSettingsPage> {
               width: columns.source,
               child: label(context.l10n.kbColumnSource),
             ),
+          SizedBox(
+            width: columns.keybinding,
+            child: label(context.l10n.kbColumnKeybinding, end: true),
+          ),
         ],
       ),
     );
@@ -1045,7 +1046,6 @@ class _KeybindingsSettingsPageState extends State<KeybindingsSettingsPage> {
               flex: _Columns.commandFlex,
               child: _commandCell(row, foreground),
             ),
-            SizedBox(width: columns.keybinding, child: _keybindingCell(row)),
             Expanded(
               flex: _Columns.whenFlex,
               child: _whenCell(row, foreground),
@@ -1065,15 +1065,21 @@ class _KeybindingsSettingsPageState extends State<KeybindingsSettingsPage> {
                   ),
                 ),
               ),
+            SizedBox(width: columns.keybinding, child: _keybindingCell(row)),
           ],
         );
       },
     );
   }
 
-  static Widget _cell(Widget child) => Padding(
+  static Widget _cell(Widget child, {bool end = false}) => Padding(
     padding: const EdgeInsets.symmetric(horizontal: _Columns.cellPadding),
-    child: Align(alignment: Alignment.centerLeft, child: child),
+    child: Align(
+      alignment: end
+          ? AlignmentDirectional.centerEnd
+          : AlignmentDirectional.centerStart,
+      child: child,
+    ),
   );
 
   Widget _commandCell(_Row row, Color foreground) {
@@ -1135,9 +1141,10 @@ class _KeybindingsSettingsPageState extends State<KeybindingsSettingsPage> {
       return _cell(
         FittedBox(
           fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
+          alignment: Alignment.centerRight,
           child: keycaps,
         ),
+        end: true,
       );
     }
     if (row.keyError case final text?) {
@@ -1216,7 +1223,7 @@ class _KeybindingsSettingsPageState extends State<KeybindingsSettingsPage> {
 /// goes first when it narrows.
 class _Columns {
   _Columns(double width)
-    : keybinding = (width * .24).clamp(110.0, 170.0),
+    : keybinding = (width * .25).clamp(110.0, 260.0),
       source = width >= 560 ? 96 : 0;
 
   /// The row's change button.

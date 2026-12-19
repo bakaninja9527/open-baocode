@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:bao_shared/system.dart' show ProcessOutput, killTree;
 import 'package:bao_remote/local.dart' show ClaudeEnvironment;
 import 'package:path/path.dart' as p;
 
@@ -96,7 +97,7 @@ abstract final class LocalTools {
           'computer ($thisSystem), not on $name. They have turned off '
           'agents on $name acting on their computer: asked to run '
           'something or copy files there, tell them they can turn it on '
-          'in BaoCode\'s Settings → SSH Servers.';
+          'in Open-BaoCode\'s Settings → SSH Servers.';
     }
     return 'You work on $name (${_hostSystem(host)}) over SSH: your files, '
         'commands and tools are all there. The user sits at their own '
@@ -265,53 +266,61 @@ abstract final class LocalTools {
       );
     }
     unawaited(process.stdin.close().catchError((Object _) {}));
-    final stdout = process.stdout
-        .transform(const Utf8Decoder(allowMalformed: true))
-        .join();
-    final stderr = process.stderr
-        .transform(const Utf8Decoder(allowMalformed: true))
-        .join();
-    String? stopped;
-    void stop(String why) {
-      if (stopped != null) return;
-      stopped = why;
-      _killTree(process);
+    final stdout = _OutputTail(), stderr = _OutputTail();
+    final output = ProcessOutput(process, stdout.add, stderr.add);
+    final ended = Completer<String?>();
+    var exited = false;
+    void stop(String? why) {
+      if (!ended.isCompleted) ended.complete(why);
     }
 
+    unawaited(
+      process.exitCode.then((_) {
+        exited = true;
+        stop(null);
+      }),
+    );
     final timer = Timer(
       timeout,
       () => stop('timed out after ${timeout.inSeconds}s'),
     );
     unawaited(cancelled?.then((_) => stop('stopped')));
-    final code = await process.exitCode;
+    final stopped = await ended.future;
     timer.cancel();
-    final out = (await stdout).trimRight();
-    final err = (await stderr).trimRight();
-    final text = [
-      if (stopped != null) 'The command was $stopped.',
-      'Exit code: $code',
+    // A stale cancellation must never act on a PID after a clean exit.
+    if (stopped != null && !exited) {
+      await killTree(process.pid, force: true).timeout(
+        const Duration(seconds: 3),
+        onTimeout: () {
+          if (!exited) process.kill(ProcessSignal.sigkill);
+        },
+      );
+    }
+    final code = await process.exitCode.timeout(
+      const Duration(seconds: 5),
+      onTimeout: () {
+        if (!exited) process.kill(ProcessSignal.sigkill);
+        return -9;
+      },
+    );
+    // An independently started program can outlive its shell and retain
+    // stdio. Stop waiting on its pipes without killing it on normal exit.
+    await output.ended(grace: const Duration(milliseconds: 800));
+    final out = stdout.finish();
+    final err = stderr.finish();
+    final body = [
       if (out.isNotEmpty) out,
       if (err.isNotEmpty) 'stderr:\n$err',
     ].join('\n');
-    return text.length <= maxOutput
-        ? text
-        : '[the first ${text.length - maxOutput} characters left out]\n'
-              '${text.substring(text.length - maxOutput)}';
-  }
-
-  static void _killTree(Process process) {
-    if (Platform.isWindows) {
-      unawaited(
-        Process.run('taskkill', [
-          '/pid',
-          '${process.pid}',
-          '/T',
-          '/F',
-        ]).then((_) {}, onError: (Object _) {}),
-      );
-    } else {
-      process.kill(ProcessSignal.sigkill);
-    }
+    var start = body.length > maxOutput ? body.length - maxOutput : 0;
+    if (start > 0 && (body.codeUnitAt(start) & 0xfc00) == 0xdc00) start++;
+    final omitted = stdout.omitted + stderr.omitted + start;
+    return [
+      if (stopped != null) 'The command was $stopped.',
+      'Exit code: $code',
+      if (omitted > 0) '[$omitted output characters left out]',
+      if (body.isNotEmpty) body.substring(start),
+    ].join('\n');
   }
 
   // --- local_push, local_pull -----------------------------------------------
@@ -566,4 +575,29 @@ class LocalToolException implements Exception {
 
   @override
   String toString() => message;
+}
+
+/// Incremental UTF-8 decoding keeps partial code points across pipe reads.
+/// Bound retained output independently of the command's duration.
+class _OutputTail {
+  final _text = StringBuffer();
+  late final _decoder = const Utf8Decoder(allowMalformed: true)
+      .startChunkedConversion(StringConversionSink.fromStringSink(_text));
+  int omitted = 0;
+  void add(List<int> data) {
+    _decoder.add(data);
+    if (_text.length <= LocalTools.maxOutput * 2) return;
+    final value = _text.toString();
+    var start = value.length - LocalTools.maxOutput;
+    if ((value.codeUnitAt(start) & 0xfc00) == 0xdc00) start++;
+    omitted += start;
+    _text
+      ..clear()
+      ..write(value.substring(start));
+  }
+
+  String finish() {
+    _decoder.close();
+    return _text.toString().trimRight();
+  }
 }

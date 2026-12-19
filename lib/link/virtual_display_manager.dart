@@ -6,7 +6,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
-/// Official signed Virtual-Display-Driver (MIT, SignPath Foundation EV-signed)
+/// Signed Virtual-Display-Driver (MIT)
 /// release metadata used for on-demand Windows headless display installation.
 class VirtualDisplayDriverPackage {
   const VirtualDisplayDriverPackage({
@@ -23,43 +23,41 @@ class VirtualDisplayDriverPackage {
 
   static const String version = '25.7.23';
 
-  static final VirtualDisplayDriverPackage windowsX64 =
-      VirtualDisplayDriverPackage(
-        arch: 'x64',
-        fileName: 'VirtualDisplayDriver-x86.Driver.Only.zip',
-        sha256:
-            'e24210692b442b39af763536330ce78b423f19342b7a7792c26de3944e418b3a',
-        urls: [
-          Uri.parse(
-            'https://dl.baocode.dev/deps/vdd/$version/'
-            'VirtualDisplayDriver-x86.Driver.Only.zip',
-          ),
-          Uri.parse(
-            'https://github.com/VirtualDrivers/Virtual-Display-Driver/'
-            'releases/download/$version/'
-            'VirtualDisplayDriver-x86.Driver.Only.zip',
-          ),
-        ],
-      );
+  static final VirtualDisplayDriverPackage
+  windowsX64 = VirtualDisplayDriverPackage(
+    arch: 'x64',
+    fileName: 'VirtualDisplayDriver-x86.Driver.Only.zip',
+    sha256: 'e24210692b442b39af763536330ce78b423f19342b7a7792c26de3944e418b3a',
+    urls: [
+      Uri.parse(
+        'https://github.com/bakaninja9527/open-baocode/releases/latest/download/vdd-$version-'
+        'VirtualDisplayDriver-x86.Driver.Only.zip',
+      ),
+      Uri.parse(
+        'https://github.com/VirtualDrivers/Virtual-Display-Driver/'
+        'releases/download/$version/'
+        'VirtualDisplayDriver-x86.Driver.Only.zip',
+      ),
+    ],
+  );
 
-  static final VirtualDisplayDriverPackage windowsArm64 =
-      VirtualDisplayDriverPackage(
-        arch: 'arm64',
-        fileName: 'VirtualDisplayDriver-ARM64.Driver.Only.zip',
-        sha256:
-            'dcd487161469c726bab60f174a7e7f70ee02afd437cad0d5c0e6755953de5a25',
-        urls: [
-          Uri.parse(
-            'https://dl.baocode.dev/deps/vdd/$version/'
-            'VirtualDisplayDriver-ARM64.Driver.Only.zip',
-          ),
-          Uri.parse(
-            'https://github.com/VirtualDrivers/Virtual-Display-Driver/'
-            'releases/download/$version/'
-            'VirtualDisplayDriver-ARM64.Driver.Only.zip',
-          ),
-        ],
-      );
+  static final VirtualDisplayDriverPackage
+  windowsArm64 = VirtualDisplayDriverPackage(
+    arch: 'arm64',
+    fileName: 'VirtualDisplayDriver-ARM64.Driver.Only.zip',
+    sha256: 'dcd487161469c726bab60f174a7e7f70ee02afd437cad0d5c0e6755953de5a25',
+    urls: [
+      Uri.parse(
+        'https://github.com/bakaninja9527/open-baocode/releases/latest/download/vdd-$version-'
+        'VirtualDisplayDriver-ARM64.Driver.Only.zip',
+      ),
+      Uri.parse(
+        'https://github.com/VirtualDrivers/Virtual-Display-Driver/'
+        'releases/download/$version/'
+        'VirtualDisplayDriver-ARM64.Driver.Only.zip',
+      ),
+    ],
+  );
 
   static VirtualDisplayDriverPackage? forCurrentPlatform() {
     if (!Platform.isWindows) return null;
@@ -182,7 +180,7 @@ class VirtualDisplayDriverFetcher {
       ..connectionTimeout = const Duration(seconds: 15);
     try {
       final req = await client.getUrl(uri);
-      req.headers.set(HttpHeaders.userAgentHeader, 'BaoCode');
+      req.headers.set(HttpHeaders.userAgentHeader, 'Open-BaoCode');
       final resp = await req.close().timeout(const Duration(seconds: 45));
       if (resp.statusCode != HttpStatus.ok) {
         await resp.drain<void>();

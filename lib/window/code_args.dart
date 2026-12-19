@@ -105,11 +105,7 @@ class CodeArgs {
   /// hands it over as a request ([agentRequestMarker]).
   static const windowsAgentFlag = '--baocode-agent';
 
-  /// The marker of a `baocode://` link, the link next: a site's one-click
-  /// import of an upstream (`baocode://provider/import?…`, see
-  /// UpstreamImport), asked about in the main window, which comes in front
-  /// for it; the channel build's setup (`baocode://activate?…`); a file to
-  /// open in the IDE (`baocode://file/…`, see [FileLink]).
+  /// Provider imports or file links opened via the registered URL scheme.
   static const importRequestMarker = '\u0000import';
 
   /// The flag Windows starts the app with for a `baocode://` link (the URL
@@ -281,7 +277,9 @@ abstract final class FileLink {
   /// link, or names no absolute path.
   static CodeArgs? parse(String link) {
     final uri = Uri.tryParse(link.trim());
-    if (uri == null || uri.scheme != 'baocode' || uri.host != 'file') {
+    if (uri == null ||
+        !const {'baocode', 'open-baocode'}.contains(uri.scheme) ||
+        uri.host != 'file') {
       return null;
     }
     final String path;

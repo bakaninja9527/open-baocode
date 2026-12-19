@@ -257,7 +257,7 @@ void main() {
     });
   });
 
-  test("the skill is written where there is none or it is BaoCode's", () {
+  test("the skill is written where there is none or it is Open-BaoCode's", () {
     final text = UsageSkill.text();
     expect(text, contains('mcp__baocode__usage_report'));
     expect(text, contains('mcp__baocode__model_prices'));

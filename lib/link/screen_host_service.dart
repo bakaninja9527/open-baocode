@@ -6,6 +6,7 @@ import 'package:bao_link/bao_link.dart';
 import 'package:bao_screen/bao_screen.dart';
 import 'package:flutter/foundation.dart';
 
+import '../platform/app_platform.dart';
 import 'virtual_display_manager.dart';
 
 /// Visible desktop status indicator while a paired phone is viewing or
@@ -61,6 +62,9 @@ class RemoteScreenSessionBanner {
 /// screen/input permissions, single active session ownership, demand-driven
 /// backpressure (`maxInFlight = 1`), and dynamic rate/path adaptation.
 class ScreenHostService extends ChangeNotifier {
+  /// Only these desktop targets ship a native screen host.
+  static bool get supported => AppPlatform.isLinux || AppPlatform.isWindows;
+
   ScreenHostService({
     BaoScreenHost? host,
     VirtualDisplayDriverFetcher? driverFetcher,
@@ -137,6 +141,7 @@ class ScreenHostService extends ChangeNotifier {
   BaoScreenHost? _ensureHost() {
     if (_disposed) return null;
     if (_host case final host?) return host;
+    if (!supported) return null;
     try {
       return _host = MethodChannelBaoScreenHost();
     } on FlutterError {

@@ -117,7 +117,7 @@ class KeychainSecretStore implements SecretStore {
 
   final SecretCommand _command;
 
-  static const service = 'BaoCode';
+  static const service = 'Open-BaoCode';
 
   /// `security`'s "not found".
   static const _notFound = 44;
@@ -266,7 +266,12 @@ class SecretServiceStore implements SecretStore {
     'secret-tool',
   ]).then((result) => result.exitCode == 0, onError: (_) => false);
 
-  List<String> _attributes(String id) => ['service', 'baocode', 'account', id];
+  List<String> _attributes(String id) => [
+    'service',
+    'open-baocode',
+    'account',
+    id,
+  ];
 
   @override
   Future<String?> read(String id) async {
@@ -289,7 +294,7 @@ class SecretServiceStore implements SecretStore {
     if (!await _hasTool) return fallback.write(id, value);
     final result = await _command('secret-tool', [
       'store',
-      '--label=BaoCode: $id',
+      '--label=Open-BaoCode: $id',
       ..._attributes(id),
     ], input: value);
     if (result.exitCode != 0) throw _failed('kept', result);

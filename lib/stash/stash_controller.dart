@@ -310,7 +310,7 @@ class StashController extends ChangeNotifier {
     appEvent(
       'stash',
       'shortcut, ${shown ? 'shown' : 'hidden'}, '
-          'from ${capture.inApp ? 'BaoCode' : 'another app'}',
+          'from ${capture.inApp ? 'Open-BaoCode' : 'another app'}',
     );
     if (!shown) {
       unawaited(present(capture));

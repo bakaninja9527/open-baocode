@@ -7,7 +7,6 @@ import 'package:baocode/ide/ide_hover.dart';
 import 'package:baocode/ide/ide_button.dart';
 import 'package:baocode/ide/ide_back_button.dart';
 import 'package:baocode/ide/ide_spinning.dart';
-import 'package:baocode/models/featured_upstreams.dart';
 import 'package:baocode/theme/codicons.dart';
 import 'package:baocode/kernel/claude_code/claude_core_setting.dart';
 import 'package:baocode/kernel/claude_code/claude_haiku.dart';
@@ -21,6 +20,7 @@ import 'package:baocode/models/model_providers.dart';
 import 'package:baocode/models/secret_store.dart';
 import 'package:baocode/models/upstream.dart';
 import 'package:baocode/settings/pages/model_dialogs.dart';
+import 'package:baocode/settings/pages/channels_page.dart';
 import 'package:baocode/settings/pages/models_page.dart';
 import 'package:baocode/settings/pages/settings_widgets.dart';
 import 'package:baocode/workspace/workspace.dart';
@@ -179,10 +179,10 @@ void main() {
 
   Future<void> pump(
     WidgetTester tester, {
+    bool models = false,
     CodexService? codex,
     ModelTester testModel = testModelThroughClaudeCode,
     Workspace? workspace,
-    Future<List<FeaturedUpstream>>? featured,
     MagpieFollow? magpie,
     ClaudeResetsService? claudeResets,
   }) async {
@@ -192,16 +192,17 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: ModelsSettingsPage(
-            providers: providers,
-            listModels: list,
-            testModel: testModel,
-            codex: codex,
-            workspace: workspace,
-            featured: featured,
-            magpie: magpie,
-            claudeResets: claudeResets,
-          ),
+          body: models
+              ? ModelsSettingsPage(providers: providers)
+              : ChannelsSettingsPage(
+                  providers: providers,
+                  listModels: list,
+                  testModel: testModel,
+                  codex: codex,
+                  workspace: workspace,
+                  magpie: magpie,
+                  claudeResets: claudeResets,
+                ),
         ),
       ),
     );
@@ -219,17 +220,47 @@ void main() {
     await tester.pump();
   }
 
+  testWidgets(
+    'an archived subscription is read only and opens native ACP without a refresh',
+    (tester) async {
+      final legacy = const ModelProvider(
+        id: 'legacy',
+        name: 'Archived',
+        protocol: ProviderProtocol.antigravity,
+        accounts: [ProviderAccount(id: 'stub')],
+        models: [ProviderModel(id: 'old-gemini')],
+      );
+      await providers.save(legacy);
+      var refreshes = 0;
+      final service = _FakeCodex(providers)
+        ..onRefresh = (_) async {
+          refreshes++;
+        };
+      await pump(tester, codex: service);
+      await tester.tap(find.text('Archived'));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Direct subscription access is disabled'),
+        findsOneWidget,
+      );
+      expect(find.text('Open Antigravity ACP'), findsOneWidget);
+      expect(refreshes, 0);
+      expect(providers.provider('legacy')!.toJson(), legacy.toJson());
+      expect(service.last, isNull);
+    },
+  );
+
   testWidgets('the built-in provider is listed, hidden but not removed', (
     tester,
   ) async {
     await pump(tester);
-    expect(find.text('Models'), findsWidgets);
-    expect(find.text("Claude Code (this machine's setup)"), findsOneWidget);
-    expect(find.text('Built-in'), findsOneWidget);
+    expect(find.text('Channels'), findsWidgets);
+    expect(find.text("Claude Code"), findsOneWidget);
+    expect(find.text('Local'), findsOneWidget);
     await tester.tap(find.byType(SettingsSwitch));
     await tester.pump();
     expect(providers.builtinHidden, isTrue);
-    await tester.tap(find.text("Claude Code (this machine's setup)"));
+    await tester.tap(find.text("Claude Code"));
     await tester.pump();
     // No page of its own to open, nor delete.
     expect(find.text('Connection'), findsNothing);
@@ -337,15 +368,16 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('on BaoCode\'s own core there is no built-in provider: '
+  testWidgets('on Open-BaoCode\'s own core there is no built-in provider: '
       'neither listed nor offered as the default', (tester) async {
     ClaudeCore.current = () => ClaudeCore.builtin;
     // Picked on the CLI: Claude Code's own default, and its Haiku.
     await providers.setDefaultModel('default');
     await providers.setAuxiliaryModel(builtinProviderId);
     await pump(tester);
-    expect(find.text("Claude Code (this machine's setup)"), findsNothing);
-    expect(find.text('Built-in'), findsNothing);
+    expect(find.text("Claude Code"), findsNothing);
+    expect(find.text('Local'), findsNothing);
+    await pump(tester, models: true);
     // As for none: the last one picked, automatic.
     expect(find.text('Last picked'), findsOneWidget);
     expect(find.text('Automatic'), findsOneWidget);
@@ -356,7 +388,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Automatic'));
     await tester.pumpAndSettle();
-    expect(find.text("Claude Code Haiku (this machine's setup)"), findsNothing);
+    expect(find.text("Claude Code Haiku"), findsNothing);
   });
 
   testWidgets('a long model id shows whole, its context window after it '
@@ -536,7 +568,7 @@ void main() {
         models: [ProviderModel(id: 'flash', label: 'Flash')],
       ),
     );
-    await pump(tester);
+    await pump(tester, models: true);
     expect(find.text('Auxiliary Model'), findsOneWidget);
     await tester.tap(find.text('Automatic'));
     await tester.pumpAndSettle();
@@ -865,6 +897,13 @@ void main() {
     await tester.pumpAndSettle();
 
     // A model removed on its upstream's page: the roles on it unset.
+    // The longer page can have scrolled its header out of the viewport.
+    await tester.scrollUntilVisible(
+      find.byType(IdeBackButton),
+      -300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.byType(IdeBackButton));
     await tester.pumpAndSettle();
     await tester.tap(find.text('DeepSeek').last);
@@ -1977,7 +2016,7 @@ void main() {
       expect(find.text('Connection'), findsOneWidget);
     }, variant: TargetPlatformVariant({TargetPlatform.macOS}));
 
-    testWidgets('user order overrides featured site and magpie placement', (
+    testWidgets('user order applies to local and remote providers', (
       tester,
     ) async {
       await providers.save(Magpie.provider('magpie'));
@@ -1995,14 +2034,6 @@ void main() {
           baseUrl: 'https://plain.example.com',
         ),
       );
-      final featured = [
-        FeaturedUpstream(
-          id: 'beta',
-          name: 'Beta Relay',
-          url: Uri.parse('https://beta.example.com'),
-          hosts: const ['api.beta.example.com'],
-        ),
-      ];
       final magpie = MagpieFollow(
         providers: providers,
         probe: () async =>
@@ -2010,7 +2041,7 @@ void main() {
         list: (_, _) async => const [],
         claudeSettings: () async => null,
       );
-      await pump(tester, featured: Future.value(featured), magpie: magpie);
+      await pump(tester, magpie: magpie);
       await tester.pump();
       expect(top(tester, 'magpie'), lessThan(top(tester, 'Beta')));
       expect(top(tester, 'Beta'), lessThan(top(tester, 'Plain')));

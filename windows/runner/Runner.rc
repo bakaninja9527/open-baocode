@@ -52,7 +52,7 @@ END
 
 // Icon with lowest ID value placed first to ensure application icon
 // remains consistent on all systems. A Debug build's has a DEV badge
-// (tool/make_dev_icons.py), to be told from an installed BaoCode.
+// (tool/make_dev_icons.py), to be told from an installed Open-BaoCode.
 #ifdef BAOCODE_DEV_ICON
 IDI_APP_ICON            ICON                    "resources\\app_icon_dev.ico"
 #else
@@ -94,13 +94,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "BaoCode" "\0"
-            VALUE "FileDescription", "BaoCode" "\0"
+            VALUE "CompanyName", "Open-BaoCode" "\0"
+            VALUE "FileDescription", "Open-BaoCode" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "baocode" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 BaoCode. All rights reserved." "\0"
             VALUE "OriginalFilename", "baocode.exe" "\0"
-            VALUE "ProductName", "BaoCode" "\0"
+            VALUE "ProductName", "Open-BaoCode" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

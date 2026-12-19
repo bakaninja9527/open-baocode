@@ -247,6 +247,7 @@ abstract final class ChatCodec {
       't': 'user',
       'text': item.text,
       if (item.queued) 'queued': true,
+      if (item.retryOnly) 'retryOnly': true,
       if (item.images.isNotEmpty) 'images': _images(item.images),
       'worked': ?item.worked?.inMilliseconds,
       if (item.stopped) 'stopped': true,

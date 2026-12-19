@@ -19,11 +19,6 @@
 //   dart run tool/build_windows.dart --patched-engine
 //                                                  put in tool/engine's
 //                                                  flutter_windows.dll (x64)
-//   dart run tool/build_windows.dart --channel      the channel build
-//                                                  (BAOCODE_CHANNEL;
-//                                                  lib/channel/), its
-//                                                  installer named
-//                                                  -setup-channel.exe
 //   dart run tool/build_windows.dart --arch arm64   say which processor
 //                                                  flutter builds for: this
 //                                                  machine's (flutter builds
@@ -55,7 +50,11 @@
 import 'dart:ffi' show Abi;
 import 'dart:io';
 
+import 'bundle_licenses.dart';
+
 import 'package:crypto/crypto.dart';
+
+import 'bundle_bash.dart';
 
 /// Where the bundle flutter leaves behind goes (for [arch]), and where the
 /// installer is written. Under build/, which the repository already ignores
@@ -74,7 +73,7 @@ const _required = [
   // The browsers' native messaging host and its manifest, which the
   // installer's keys point the browsers to (windows/BrowserBridge).
   'baocode-browser-host.exe',
-  'dev.baocode.browser.json',
+  'io.github.bakaninja9527.openbaocode.browser.json',
   // The headless virtual display helper & service (packages/bao_screen/windows).
   'baocode-vdd-helper.exe',
   // What writes down a fast fail (windows/wer), which the app registers.
@@ -143,7 +142,6 @@ Future<void> main(List<String> arguments) async {
             !arguments[releaseAt + 1].startsWith('--')
       ? arguments[releaseAt + 1]
       : 'latest';
-  final channel = arguments.contains('--channel');
   final archAt = arguments.indexOf('--arch');
   final arch = archAt >= 0 && archAt + 1 < arguments.length
       ? arguments[archAt + 1]
@@ -166,17 +164,16 @@ Future<void> main(List<String> arguments) async {
   final version = _readVersion(File('${root.path}\\pubspec.yaml'));
 
   if (!skipBuild) {
-    _step(
-      'Building the Release bundle for $arch'
-      '${channel ? ' (the channel build)' : ''}',
-    );
+    _step('Building the Release bundle for $arch');
     final symbols = Directory('${root.path}\\$_symbolsRelative')
       ..createSync(recursive: true);
     await _run('flutter', [
       'build',
       'windows',
       '--release',
-      if (channel) '--dart-define=BAOCODE_CHANNEL=true',
+      '--dart-define=OPEN_BAOCODE_BUNDLED_OMP=true',
+      if (Platform.environment['GITHUB_SHA'] case final sha?)
+        '--dart-define=OPEN_BAOCODE_COMMIT=${sha.substring(0, 10)}',
       // Not --split-debug-info, which would also leave the app's stack
       // traces (errors.log) unnamed, as offsets.
       '--extra-gen-snapshot-options=--save-debugging-info='
@@ -247,6 +244,19 @@ Future<void> main(List<String> arguments) async {
   await _putOpenSsh(root, bundle, arch);
   _checkBundle(bundle, [for (final name in _openSshFiles) 'openssh\\$name']);
 
+  if (arguments.contains('--bundled-bash')) {
+    bundleBash(Directory('${root.path}/build/community-bash'), bundle);
+  }
+
+  bundleLicenses(root, bundle);
+  _step('Bundling Oh My Pi and Bun for Windows $arch');
+  await _run('python', [
+    '-B',
+    'tool/omp/runtime.py',
+    'stage',
+    'win32-$arch',
+    bundle.path,
+  ], root.path);
   _step('Compiling the installer');
   final iscc = _findIscc();
   installers.createSync(recursive: true);
@@ -255,7 +265,6 @@ Future<void> main(List<String> arguments) async {
     '/DAppVersion=${version.full}',
     '/DOutDir=${installers.path}',
     '/DArch=$arch',
-    if (channel) '/DEdition=-channel',
     '${root.path}\\tool\\baocode.iss',
   ], root.path);
 
@@ -276,8 +285,8 @@ Future<void> main(List<String> arguments) async {
 
   _step('Done');
   final installer = File(
-    '${installers.path}\\BaoCode-${version.marketing}-setup'
-    '${arch == 'x64' ? '' : '-$arch'}${channel ? '-channel' : ''}.exe',
+    '${installers.path}\\Open-BaoCode-${version.marketing}-setup'
+    '${arch == 'x64' ? '' : '-$arch'}.exe',
   );
   for (final file in [installer, ...servers]) {
     if (!file.existsSync()) continue;
@@ -288,7 +297,7 @@ Future<void> main(List<String> arguments) async {
     stdout
       ..writeln()
       ..writeln('The app downloads the remote server published:')
-      ..writeln('  https://dl.baocode.dev/releases/remote/$remoteVersion/');
+      ..writeln('  https://github.com/bakaninja9527/open-baocode/releases/');
   } else {
     stdout
       ..writeln()
@@ -298,7 +307,7 @@ Future<void> main(List<String> arguments) async {
       ..writeln('and package with --remote-release):')
       ..writeln(
         '  ${downloads.path}\\*  ->  '
-        'https://dl.baocode.dev/releases/remote/$remoteVersion/',
+        'https://github.com/bakaninja9527/open-baocode/releases/',
       );
   }
   stdout.writeln();

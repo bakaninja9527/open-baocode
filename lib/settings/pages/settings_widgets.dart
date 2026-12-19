@@ -324,7 +324,10 @@ class SettingsFolding extends StatelessWidget {
                         color: SettingsColors.textSecondary,
                       ),
                       const SizedBox(width: 4),
-                      Text(title, style: SettingsText.heading),
+                      Flexible(
+                        flex: 2,
+                        child: Text(title, style: SettingsText.heading),
+                      ),
                       if (summary case final summary? when !open) ...[
                         const SizedBox(width: 8),
                         Flexible(

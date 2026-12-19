@@ -267,6 +267,18 @@ class Compaction {
       accumulator.add(event);
     }
     session.addUsage(accumulator.model ?? model, accumulator.usage);
+    // Committing a partial summary would hide the complete transcript from
+    // the next request. Keep the original branch intact on interruption.
+    if (!accumulator.stopped ||
+        const {
+          'max_tokens',
+          'model_context_window_exceeded',
+          'refusal',
+        }.contains(accumulator.stopReason)) {
+      throw const ApiError(
+        'Summary incomplete. Original conversation preserved.',
+      );
+    }
     return [
       for (final block in accumulator.content)
         if (block['type'] == 'text') '${block['text']}',

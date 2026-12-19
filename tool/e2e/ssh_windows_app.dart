@@ -1089,7 +1089,7 @@ class _Run {
         .writeAsStringSync(
           jsonEncode({
             'name': BrowserBridge.hostName,
-            'description': 'BaoCode',
+            'description': 'Open-BaoCode',
             'path': hostBinary,
             'type': 'stdio',
             'allowed_origins': [

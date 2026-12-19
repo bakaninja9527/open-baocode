@@ -97,7 +97,7 @@ void main() {
     test('the crash reports between the logs and the hang reports', () {
       write('errors.log', 'a');
       write('hangs/hang-20261011-090000-2.txt', 't');
-      write('reports/BaoCode-2026-10-28-120616.ips', '{}');
+      write('reports/Open-BaoCode-2026-10-28-120616.ips', '{}');
       final listed = listDiagnosticsLogs(
         logs.path,
         crashFolders: [p.join(logs.path, 'reports')],
@@ -106,7 +106,7 @@ void main() {
         [for (final log in listed) log.name],
         [
           'errors.log',
-          'crashes/BaoCode-2026-10-28-120616.ips',
+          'crashes/Open-BaoCode-2026-10-28-120616.ips',
           'hangs/hang-20261011-090000-2.txt',
         ],
       );
@@ -155,8 +155,8 @@ void main() {
 
     test("in JSON's escaped slashes, as macOS' crash reports have them", () {
       expect(
-        redactHome(r'"procPath" : "\/Users\/ann\/a\/BaoCode"', '/Users/ann'),
-        r'"procPath" : "~\/a\/BaoCode"',
+        redactHome(r'"procPath" : "\/Users\/ann\/a\/Open-BaoCode"', '/Users/ann'),
+        r'"procPath" : "~\/a\/Open-BaoCode"',
       );
     });
 
@@ -244,8 +244,8 @@ void main() {
     test('the crash reports, without the home folder and the key', () {
       write('errors.log', 'boom\n');
       write(
-        'reports/BaoCode-2026-10-28-120616.ips',
-        '{"procPath" : "\\/Users\\/ann\\/BaoCode.app",'
+        'reports/Open-BaoCode-2026-10-28-120616.ips',
+        '{"procPath" : "\\/Users\\/ann\\/Open-BaoCode.app",'
             ' "crashReporterKey" : "742F288F"}',
       );
       final bundle = packDiagnosticsSync(
@@ -257,15 +257,15 @@ void main() {
       final files = untar(gzip.decode(bundle.bytes));
       expect(files.keys, [
         'errors.log',
-        'crashes/BaoCode-2026-10-28-120616.ips',
+        'crashes/Open-BaoCode-2026-10-28-120616.ips',
       ]);
       expect(
-        utf8.decode(files['crashes/BaoCode-2026-10-28-120616.ips']!),
-        '{"procPath" : "~\\/BaoCode.app", "crashReporterKey" : ""}',
+        utf8.decode(files['crashes/Open-BaoCode-2026-10-28-120616.ips']!),
+        '{"procPath" : "~\\/Open-BaoCode.app", "crashReporterKey" : ""}',
       );
       expect(
         bundle.files.last.size,
-        files['crashes/BaoCode-2026-10-28-120616.ips']!.length,
+        files['crashes/Open-BaoCode-2026-10-28-120616.ips']!.length,
       );
     });
 

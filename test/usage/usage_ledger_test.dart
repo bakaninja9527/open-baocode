@@ -46,6 +46,32 @@ UsageCall _call(
 );
 
 void main() {
+  testWidgets(
+    'in-flight tracking retains no notification timer without observers',
+    (tester) async {
+      final ledger = UsageLedger(MemoryUsageStorage());
+      addTearDown(ledger.dispose);
+      final key = Object();
+      var seen = 0;
+      void changed() {
+        seen++;
+      }
+
+      ledger.begin(key, () => _call(DateTime(2026)));
+      ledger.addListener(changed);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(seen, 0);
+      expect(ledger.underway(), hasLength(1));
+      ledger.end(key);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(seen, 1);
+      ledger.begin(key, () => _call(DateTime(2026)));
+      ledger.removeListener(changed);
+      ledger.end(key);
+      expect(ledger.underway(), isEmpty);
+    },
+  );
+
   test('a call reads back as it was kept, in brief without the details', () {
     final call = _call(
       DateTime(2026, 11, 1, 9),

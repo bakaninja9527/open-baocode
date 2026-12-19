@@ -58,7 +58,7 @@ String _mappings(List<List<List<int>>> lines) {
 void main() {
   final chrome = Platform.environment['BAO_BROWSER_LIVE'];
   final host = p.absolute(
-    'build/macos/Build/Products/Debug/BaoCode.app/Contents/MacOS/'
+    'build/macos/Build/Products/Debug/Open-BaoCode.app/Contents/MacOS/'
     'baocode-browser-host',
   );
 
@@ -72,7 +72,7 @@ void main() {
           .writeAsStringSync(
             jsonEncode({
               'name': BrowserBridge.hostName,
-              'description': 'BaoCode',
+              'description': 'Open-BaoCode',
               'path': host,
               'type': 'stdio',
               'allowed_origins': [

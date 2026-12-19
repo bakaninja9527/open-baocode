@@ -20,6 +20,8 @@ import 'package:baocode/models/model_providers.dart' show ModelProviders;
 import 'package:baocode/chat/widgets/tool_call_row.dart';
 import 'package:baocode/chat/chat_session.dart';
 import 'package:baocode/kernel/agent_kernel.dart';
+import 'package:baocode/kernel/antigravity/agy_runtime.dart'
+    show AgyQuota, AgyRuntime;
 import 'package:baocode/kernel/claude_code/claude_code_kernel.dart';
 import 'package:baocode/kernel/claude_code/claude_code_transport.dart';
 import 'package:baocode/kernel/claude_code/claude_code_translator.dart';
@@ -287,60 +289,94 @@ List<String> shown(Transcript transcript) => [
     },
 ].where((line) => line.isNotEmpty).toList();
 
-void main() {
-  test("BaoCode's own core for Antigravity's: the session's model, or one "
-      'its roles pick', () async {
-    Future<bool> builtinCore(Map<String, Object?> roles, String model) async {
-      final providers = ModelProviders.memory(
-        providers: [
-          ModelProvider.fromJson({
-            'id': 'ds',
-            'name': 'DeepSeek',
-            'protocol': 'anthropic',
-            'baseUrl': 'https://example.com',
-            'models': [
-              {'id': 'deepseek-v4'},
-            ],
-            'roles': roles,
-          })!,
-          ModelProvider.fromJson({
-            'id': 'ag',
-            'name': 'Antigravity',
-            'protocol': 'antigravity',
-            'models': [
-              {'id': 'gemini-4-neon'},
-            ],
-          })!,
-        ],
-      );
-      final launches = <ClaudeLaunch>[];
-      final kernel = ClaudeCodeKernel(
-        MockKernels.claudeCode,
-        KernelContext(cwd: '/p', settings: {'model': model}),
-        start: (launch) async {
-          launches.add(launch);
-          return FakeCli();
-        },
-        providers: providers,
-        providerEnvironment: (_, _) async => const {},
-      );
-      kernel.send(const KernelTurn(id: 'u1', text: 'hi'));
-      await pumpEventQueue();
-      kernel.dispose();
-      return launches.single.builtinCore;
-    }
+class _NoQuota extends Fake implements AgyRuntime {
+  @override
+  AgyQuota? get cachedQuota => null;
+  @override
+  String? get signedInAccount => null;
+  @override
+  Future<AgyQuota> quota({bool refresh = false}) async =>
+      AgyQuota(groups: const [], fetchedAt: DateTime.now());
+}
 
-    expect(await builtinCore(const {}, '@ds/deepseek-v4'), isFalse);
-    expect(await builtinCore(const {}, '@ag/gemini-4-neon'), isTrue);
-    expect(
-      await builtinCore({'subagent': '@ag/gemini-4-neon'}, '@ds/deepseek-v4'),
-      isTrue,
-    );
-    expect(
-      await builtinCore({'haiku': '@ag/gemini-4-neon'}, '@ds/deepseek-v4'),
-      isTrue,
-    );
-  });
+void main() {
+  test(
+    'retired subscriptions and role overrides never start another engine',
+    () async {
+      Future<bool> blocked(Map<String, Object?> roles, String model) async {
+        final providers = ModelProviders.memory(
+          providers: [
+            ModelProvider.fromJson({
+              'id': 'ds',
+              'name': 'DeepSeek',
+              'protocol': 'anthropic',
+              'baseUrl': 'https://example.com',
+              'models': [
+                {'id': 'deepseek-v4'},
+              ],
+              'roles': roles,
+            })!,
+            ModelProvider.fromJson({
+              'id': 'ag',
+              'name': 'Antigravity',
+              'protocol': 'antigravity',
+              'models': [
+                {'id': 'gemini-4-neon'},
+              ],
+            })!,
+          ],
+        );
+        // This checks engine selection, independent of the runner's personal
+        // files. Wait for the actual launch rather than a fixed event count.
+        await providers.setAutoRules(false);
+        final launched = Completer<ClaudeLaunch>();
+        final kernel = ClaudeCodeKernel(
+          MockKernels.claudeCode,
+          KernelContext(cwd: '/p', settings: {'model': model}),
+          start: (launch) async {
+            launched.complete(launch);
+            return FakeCli();
+          },
+          providers: providers,
+          providerEnvironment: (_, _) async => const {},
+        );
+        try {
+          kernel.send(const KernelTurn(id: 'u1', text: 'hi'));
+          for (
+            var i = 0;
+            i < 100 && !kernel.health.noModel && !launched.isCompleted;
+            i++
+          ) {
+            await Future<void>.delayed(const Duration(milliseconds: 5));
+          }
+          if (kernel.health.noModel) {
+            expect(kernel.health.message, contains('ACP'));
+            expect(launched.isCompleted, isFalse);
+            return true;
+          }
+          final launch = await launched.future.timeout(
+            const Duration(seconds: 3),
+          );
+          expect(launch.builtinCore, isFalse);
+          return false;
+        } finally {
+          kernel.dispose();
+          providers.dispose();
+        }
+      }
+
+      expect(await blocked(const {}, '@ds/deepseek-v4'), isFalse);
+      expect(await blocked(const {}, '@ag/gemini-4-neon'), isTrue);
+      expect(
+        await blocked({'subagent': '@ag/gemini-4-neon'}, '@ds/deepseek-v4'),
+        isTrue,
+      );
+      expect(
+        await blocked({'haiku': '@ag/gemini-4-neon'}, '@ds/deepseek-v4'),
+        isTrue,
+      );
+    },
+  );
 
   group('Claude Code translator (recorded)', () {
     test('tools, a background command and a subagent', () {
@@ -5149,6 +5185,44 @@ void main() {
       kernel.dispose();
     });
 
+    test('late pre-compact counts cannot overwrite the new context', () async {
+      Map<String, Object?> count(int value) => {
+        'totalTokens': value,
+        'maxTokens': 200000,
+        'categories': [
+          {'name': 'Messages', 'tokens': value},
+        ],
+      };
+      final answers = {'get_context_usage': count(140000)};
+      final cli = _DelayedContextCli(answers: answers);
+      final (:kernel, :transcript, events: _) = claude(cli);
+      addTearDown(kernel.dispose);
+      kernel.send(const KernelTurn(id: 'u', text: 'long work'));
+      await pumpEventQueue();
+      expect(transcript.usage!.used, 140000);
+      cli.delayed = true;
+      cli.push({'type': 'result', 'subtype': 'success'});
+      await pumpEventQueue();
+      expect(cli._pending, isNotEmpty);
+      cli.delayed = false;
+      answers['get_context_usage'] = count(38000);
+      cli.push({
+        'type': 'system',
+        'subtype': 'compact_boundary',
+        'compact_metadata': {
+          'trigger': 'auto',
+          'pre_tokens': 140000,
+          'post_tokens': 37000,
+        },
+      });
+      await pumpEventQueue();
+      expect(transcript.usage!.used, 38000);
+      answers['get_context_usage'] = count(140000);
+      cli.answerContexts();
+      await pumpEventQueue();
+      expect(transcript.usage!.used, 38000);
+    });
+
     Future<void> checkContextSequence({
       required int provisional,
       required Map<String, Object?> finalUsage,
@@ -6272,55 +6346,55 @@ void main() {
         },
       );
 
-      test(
-        'on Antigravity ACP, no quota is fetched and Claude limits are hidden',
-        () async {
-          final cli = FakeCli(answers: {'get_usage': usage});
-          final claudeSession = claude(cli);
-          await claudeSession.kernel.refreshUsage();
-          await pumpEventQueue();
-          expect(claudeSession.kernel.accountLimits, isNotEmpty);
+      test('on Antigravity ACP, an empty quota stays unavailable without Claude limits', () async {
+        final previous = AgyRuntime.local;
+        AgyRuntime.local = _NoQuota();
+        addTearDown(() => AgyRuntime.local = previous);
+        final cli = FakeCli(answers: {'get_usage': usage});
+        final claudeSession = claude(cli);
+        await claudeSession.kernel.refreshUsage();
+        await pumpEventQueue();
+        expect(claudeSession.kernel.accountLimits, isNotEmpty);
 
-          final providers = ModelProviders.memory(
-            providers: [
-              ModelProvider.fromJson({
-                'id': 'agy',
-                'name': 'Antigravity',
-                'protocol': 'antigravity-cli',
-                'models': [
-                  {'id': 'gemini-3-pro'},
-                ],
-              })!,
-            ],
-          );
-          final launches = <ClaudeLaunch>[];
-          final agyKernel = ClaudeCodeKernel(
-            MockKernels.claudeCode,
-            const KernelContext(
-              cwd: '/p',
-              settings: {'model': '@agy/gemini-3-pro'},
-            ),
-            providers: providers,
-            start: (launch) async {
-              launches.add(launch);
-              return FakeCli();
-            },
-          );
-          final transcript = Transcript();
-          agyKernel.events.listen(transcript.apply);
+        final providers = ModelProviders.memory(
+          providers: [
+            ModelProvider.fromJson({
+              'id': 'agy',
+              'name': 'Antigravity',
+              'protocol': 'antigravity-cli',
+              'models': [
+                {'id': 'gemini-3-pro'},
+              ],
+            })!,
+          ],
+        );
+        final launches = <ClaudeLaunch>[];
+        final agyKernel = ClaudeCodeKernel(
+          MockKernels.claudeCode,
+          const KernelContext(
+            cwd: '/p',
+            settings: {'model': '@agy/gemini-3-pro'},
+          ),
+          providers: providers,
+          start: (launch) async {
+            launches.add(launch);
+            return FakeCli();
+          },
+        );
+        final transcript = Transcript();
+        agyKernel.events.listen(transcript.apply);
 
-          expect(agyKernel.accountLimits, isEmpty);
-          await agyKernel.refreshUsage();
-          await pumpEventQueue();
-          expect(launches, isEmpty);
-          expect(agyKernel.accountLimits, isEmpty);
-          expect(transcript.stats!.limits, isEmpty);
-          expect(transcript.stats!.limitsState, LimitsState.idle);
+        expect(agyKernel.accountLimits, isEmpty);
+        await agyKernel.refreshUsage();
+        await pumpEventQueue();
+        expect(launches, isEmpty);
+        expect(agyKernel.accountLimits, isEmpty);
+        expect(transcript.stats!.limits, isEmpty);
+        expect(transcript.stats!.limitsState, LimitsState.unavailable);
 
-          agyKernel.dispose();
-          claudeSession.kernel.dispose();
-        },
-      );
+        agyKernel.dispose();
+        claudeSession.kernel.dispose();
+      });
 
       test('on Antigravity ACP, live context_usage updates during a turn and supersedes stale totals', () async {
         final providers = ModelProviders.memory(
@@ -6344,6 +6418,7 @@ void main() {
             ],
           },
         };
+        await providers.setAutoRules(false);
         final cli = FakeCli(answers: answers);
         final session = SessionRecord(
           id: 's-agy',
@@ -6375,16 +6450,25 @@ void main() {
             },
           ],
         );
+        addTearDown(providers.dispose);
+        addTearDown(agyKernel.dispose);
         final transcript = Transcript();
         agyKernel.events.listen(transcript.apply);
+        // Subscribe before the action. Restoring history and launching the
+        // transport can take any number of event-loop turns on a busy runner.
+        Future<KernelEvent> nextUsage() => agyKernel.events
+            .firstWhere((event) => event is UsageReported)
+            .timeout(const Duration(seconds: 5));
 
+        var reported = nextUsage();
         agyKernel.send(const KernelTurn(id: 'u1', text: 'hi'));
-        await pumpEventQueue();
+        await reported;
         // Launching on Antigravity ACP supersedes the stale Claude total with agy's count.
         expect(transcript.usage!.used, 0);
         expect(transcript.usage!.window, 400000);
 
         // Live context_usage from agy updates immediately mid-turn.
+        reported = nextUsage();
         cli.push({
           'type': 'system',
           'subtype': 'context_usage',
@@ -6398,11 +6482,12 @@ void main() {
             ],
           },
         });
-        await pumpEventQueue();
+        await reported;
         expect(transcript.usage!.used, 9800);
         expect(transcript.usage!.window, 1048576);
 
         // A second mid-turn update refreshes again before result.
+        reported = nextUsage();
         cli.push({
           'type': 'system',
           'subtype': 'context_usage',
@@ -6416,7 +6501,7 @@ void main() {
             ],
           },
         });
-        await pumpEventQueue();
+        await reported;
         expect(transcript.usage!.used, 15200);
 
         // Turn end refreshes final breakdown and still supersedes any stale total.
@@ -6429,12 +6514,11 @@ void main() {
             {'name': 'Free space', 'tokens': 1032576, 'kind': 'free'},
           ],
         };
+        reported = nextUsage();
         cli.push({'type': 'result', 'subtype': 'success'});
-        await pumpEventQueue();
+        await reported;
         expect(transcript.usage!.used, 16000);
         expect(transcript.usage!.window, 1048576);
-
-        agyKernel.dispose();
       });
     });
 
@@ -6480,7 +6564,7 @@ void main() {
       );
       await pumpEventQueue();
       expect(kernel.health.status, KernelHealthStatus.failed);
-      expect(kernel.health.message, contains('older than BaoCode needs'));
+      expect(kernel.health.message, contains('older than Open-BaoCode needs'));
       expect(kernel.health.detail, contains('--prompt-suggestions'));
       expect(
         kernel.health.detail,
@@ -6548,7 +6632,7 @@ void main() {
       await pumpEventQueue();
       expect(starts, 1);
       expect(kernel.health.status, KernelHealthStatus.failed);
-      expect(kernel.health.message, contains('older than BaoCode needs'));
+      expect(kernel.health.message, contains('older than Open-BaoCode needs'));
       expect(kernel.health.detail, contains('/usr/local/bin/claude'));
       kernel.dispose();
     });
@@ -7976,12 +8060,13 @@ void main() {
       return settings.isEmpty ? null : settings;
     }
 
-    test('is the setting\'s, BaoCode when unset or unknown', () {
-      expect(CommitAttribution.parse(null), CommitAttribution.baocode);
+    test('is the setting\'s, no attribution when unset or unknown', () {
+      expect(CommitAttribution.parse(null), CommitAttribution.none);
+      expect(CommitAttribution.parse('baocode'), CommitAttribution.baocode);
       expect(CommitAttribution.parse('none'), CommitAttribution.none);
       expect(CommitAttribution.parse('agent'), CommitAttribution.agent);
-      expect(CommitAttribution.parse('claude'), CommitAttribution.baocode);
-      expect(CommitAttribution.parse(1), CommitAttribution.baocode);
+      expect(CommitAttribution.parse('claude'), CommitAttribution.none);
+      expect(CommitAttribution.parse(1), CommitAttribution.none);
     });
 
     test('is passed as Claude Code\'s attribution setting, but for the '
@@ -7990,8 +8075,9 @@ void main() {
           ClaudeLaunch(cwd: '/p', attribution: attribution);
       expect(flagSettings(launch(CommitAttribution.baocode)), {
         'attribution': {
-          'commit': 'Co-Authored-By: BaoCode <noreply@baocode.dev>',
-          'pr': '🤖 Generated with [BaoCode](https://baocode.dev)',
+          'commit':
+              'Co-Authored-By: Open-BaoCode <noreply@users.noreply.github.com>',
+          'pr': '🤖 Generated with [Open-BaoCode](https://github.com/bakaninja9527/open-baocode)',
         },
       });
       expect(flagSettings(launch(CommitAttribution.none)), {
@@ -8509,7 +8595,7 @@ exec /usr/bin/env "\$@"
           'type': 'text',
           'text':
               '<system-reminder>The user is now writing to you from the '
-              'BaoCode app on their phone.</system-reminder>',
+              'Open-BaoCode app on their phone.</system-reminder>',
         },
         {'type': 'text', 'text': 'why is this red\n[Image #1]'},
       ]);

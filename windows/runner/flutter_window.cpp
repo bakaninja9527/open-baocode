@@ -77,9 +77,6 @@ bool FlutterWindow::OnCreate() {
   // The stash's shortcut (see lib/stash/), a hot key of this window's.
   stash_ = std::make_unique<StashChannel>(messenger, GetHandle());
 
-  // The channel build's login window (see lib/channel/account/).
-  login_window_ = std::make_unique<LoginWindow>(messenger, GetHandle());
-
   HostView(messenger, flutter_controller_->view()->GetNativeWindow(),
            "baocode/window", "baocode/drop");
   SetObserver(app_windows_.get(), 0);
@@ -126,7 +123,6 @@ void FlutterWindow::OnDestroy() {
     attention_->DetachWindows();
   }
   stash_ = nullptr;
-  login_window_ = nullptr;
   app_windows_ = nullptr;
   ReleaseView();
 

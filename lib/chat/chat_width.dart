@@ -17,7 +17,23 @@ abstract final class ChatWidth {
   static const narrowest = 720.0;
 
   /// The slider's, narrowest first; the last as wide as the window.
-  static const steps = [narrowest, 880.0, fallback, 1200.0, double.infinity];
+  static const steps = <double>[
+    narrowest,
+    800,
+    840,
+    880,
+    920,
+    960,
+    1000,
+    fallback,
+    1200,
+    1440,
+    1600,
+    1920,
+    2240,
+    2560,
+    double.infinity,
+  ];
 
   /// [value] as settings.json has it; a width under [narrowest] is
   /// [narrowest].

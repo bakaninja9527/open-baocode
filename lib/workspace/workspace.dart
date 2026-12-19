@@ -16,15 +16,19 @@ import '../icons/emoji_sheet.dart';
 import '../icons/icon_library.dart';
 import '../icons/project_icon.dart';
 import '../kernel/agent_kernel.dart';
+import '../kernel/delegation.dart';
 import '../kernel/kernel_registry.dart';
 import '../kernel/kernel_types.dart';
 import '../l10n/l10n.dart';
+import '../models/channel_routing.dart';
+import '../models/engine_route.dart';
 import '../models/model_providers.dart';
 import '../theme/workbench_theme.dart' show ColorThemeStorage;
 import '../remote/remote_location.dart';
 import '../remote/ssh_host.dart' show SshHostState, SshHosts;
 import 'agent_title.dart';
 import 'chat_grid.dart';
+import 'delegation_log.dart';
 import 'editor_launcher.dart';
 import 'preference_store.dart';
 import 'project_workspace.dart';
@@ -196,6 +200,10 @@ class AgentThread {
   /// The user named it: a title generated meanwhile is dropped.
   bool _named = false;
 
+  /// The fallback title can be a verbatim excerpt of a private message.
+  /// Pass only a deliberately assigned name into another model's context.
+  String? get assignedTitle => _named && titled ? _title : null;
+
   /// The app's auxiliary titler is generating a title for it.
   bool _titling = false;
 
@@ -293,10 +301,20 @@ class AgentThread {
     kernel: kernel.id,
     mode: _session?.selected(KernelChoiceKind.mode),
     permission: _session?.selected(KernelChoiceKind.permission),
-    model: _session?.selected(KernelChoiceKind.model),
+    model:
+        _session?.channels?.storedSelection ??
+        _session?.selected(KernelChoiceKind.model),
     effort: _session?.selected(KernelChoiceKind.effort),
     context: _session?.selected(KernelChoiceKind.context),
     fast: _session?.selected(KernelChoiceKind.fast),
+    route: (
+      _session?.routing?.engineChoice.name,
+      _session?.routing?.rulesChoice,
+      _session?.channels?.sessionRestricted,
+      _session?.channels?.pinnedChannel,
+      _session?.channels?.extensionEnabled,
+      _session?.channels?.logicalModel,
+    ),
   );
 }
 
@@ -313,6 +331,7 @@ typedef _Snapshot = ({
   String? effort,
   String? context,
   String? fast,
+  (String?, String?, bool?, String?, bool?, String?) route,
 });
 
 /// Projects and their agents. Any number of agents may run at once; the
@@ -330,6 +349,7 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
     PreferenceStore? drafts,
     IconLibrary? icons,
     this.titler,
+    this.openReview,
     AppLocalizations Function()? l10n,
     this.workspaceDirectories = const ProjectWorkspaceDirectories(),
     ResumeAfterReset? resumes,
@@ -346,6 +366,8 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
       ..onRemoved = _forgetIconImage
       ..addListener(notifyListeners);
   }
+
+  final ChangeReviewOpener? openReview;
 
   /// The kernels new agents may run on.
   final List<KernelDescriptor> kernels;
@@ -1559,11 +1581,51 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
 
   /// Each agent's choices, by session: those it opens with again.
   final Map<String, Map<String, String>> _agentSettings = {};
+  late final delegations = DelegationLog(_writePreferences);
 
   /// [thread]'s choice of [kind] as kept for when it opens again (the
   /// model it runs on, say); null when none is.
   String? keptChoice(AgentThread thread, KernelChoiceKind kind) =>
       _agentSettings[thread.id]?[kind.name];
+
+  Delegation? delegationOf(AgentThread thread) => Delegation.from(
+    thread.isOpen
+        ? thread.session.kernelContext.settings
+        : _agentSettings[thread.id] ?? const {},
+  );
+
+  bool privateProject(String path) {
+    final providers = ModelProviders.current;
+    return providers.projectRestricted(path) ||
+        (multiRootAt(path)?.added.any(providers.projectRestricted) ?? false);
+  }
+
+  /// Consult saved choices without starting a dormant session.
+  bool isRestricted(AgentThread thread) =>
+      privateProject(thread.project.path) ||
+      (thread.isOpen
+          ? thread.session.channels?.restricted == true
+          : _agentSettings[thread.id]?[SelectsChannels.privateKey] == 'true');
+
+  /// Never age a privacy decision or a channel lock out of the preferences
+  /// cache. Otherwise resuming an old transcript could switch it to shared.
+  void _trimAgentSettings() {
+    if (_agentSettings.length <= _keptAgents) return;
+    final ordinary = _agentSettings.keys
+        .where(
+          (id) => !_agentSettings[id]!.keys.any(
+            (key) =>
+                SelectsChannels.keys.contains(key) ||
+                Delegation.keys.contains(key),
+          ),
+        )
+        .toList();
+    for (final id in ordinary.take(
+      ordinary.length - _keptAgents > 0 ? ordinary.length - _keptAgents : 0,
+    )) {
+      _agentSettings.remove(id);
+    }
+  }
 
   /// Agents' choices kept, the most recent ones.
   static const _keptAgents = 500;
@@ -3212,6 +3274,7 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
     final store = _store;
     if (store == null) return;
     final kept = await store.read();
+    delegations.restore(kept['delegations']);
     Map<String, String> strings(Object? raw) => {
       if (raw is Map)
         for (final MapEntry(:key, :value) in raw.entries)
@@ -3435,6 +3498,7 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
       if (_hostModels.isNotEmpty) 'hostModels': _hostModels,
       'contextPicks': 1,
       'agents': _agentSettings,
+      if (delegations.records.isNotEmpty) 'delegations': delegations.encode(),
       'ignoredRecommendations': [..._ignoredRecommendations],
       if (_welcomed) 'welcomed': true,
       if (_welcomeDemo case (:final folder, :final at))
@@ -3536,6 +3600,11 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
     final id = thread.isOpen ? thread.session.sessionId : thread.record?.id;
     if (id == null) return false;
     final choices = {
+      if (thread.isOpen)
+        for (final e in thread.session.kernelContext.settings.entries)
+          if (Delegation.keys.contains(e.key)) e.key: e.value,
+      if (thread.isOpen) ...?thread.session.routing?.savedChoices,
+      if (thread.isOpen) ...?thread.session.channels?.savedChannels,
       for (final (kind, value) in [
         (KernelChoiceKind.mode, snapshot.mode),
         (KernelChoiceKind.permission, snapshot.permission),
@@ -3547,7 +3616,14 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
         kind.name: ?value,
       for (final entry
           in _agentSettings[id]?.entries ?? <String, String>{}.entries)
-        if (entry.key.startsWith('${KernelChoiceKind.fast.name}@'))
+        if (entry.key.startsWith('${KernelChoiceKind.fast.name}@') ||
+            (!thread.isOpen &&
+                const {
+                  SelectsEngine.engineKey,
+                  SelectsEngine.rulesKey,
+                  ...SelectsChannels.keys,
+                  ...Delegation.keys,
+                }.contains(entry.key)))
           entry.key: entry.value,
       if (snapshot.model case final model? when snapshot.fast != null)
         modelSettingKey(KernelChoiceKind.fast, model): snapshot.fast!,
@@ -3559,9 +3635,7 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
     _agentSettings
       ..remove(id)
       ..[id] = choices;
-    while (_agentSettings.length > _keptAgents) {
-      _agentSettings.remove(_agentSettings.keys.first);
-    }
+    _trimAgentSettings();
     return true;
   }
 
@@ -4108,21 +4182,43 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
   /// A new agent in [project] for something other than the window to send
   /// to (a paired phone): listed, not shown, the window left as it is. An
   /// untouched new agent there that does not show is reused.
-  AgentThread startAgent(Project project) {
+  AgentThread startAgent(
+    Project project, {
+    bool restricted = false,
+    Delegation? delegation,
+    bool Function(String model)? reviewAllowed,
+  }) {
+    // Delegations must never inherit a prepared window, its policy or context.
+    if (delegation != null) {
+      final worker = _newThread(
+        project,
+        restricted: restricted,
+        delegation: delegation,
+        reviewAllowed: reviewAllowed,
+      );
+      notifyListeners();
+      return worker;
+    }
     for (final thread in _threads) {
       if (thread.project == project &&
           _isUntouched(thread) &&
+          restricted == isRestricted(thread) &&
           !_hasPane(thread)) {
         return thread;
       }
     }
-    final thread = _newThread(project);
+    final thread = _newThread(project, restricted: restricted);
     notifyListeners();
     return thread;
   }
 
   /// A new, empty agent in [project], listed here but not shown.
-  AgentThread _newThread(Project project) {
+  AgentThread _newThread(
+    Project project, {
+    bool restricted = false,
+    Delegation? delegation,
+    bool Function(String model)? reviewAllowed,
+  }) {
     final kernel =
         switch (agentSetup?.call(project.path)?.kernel) {
           final id? => kernels.where((k) => k.id == id).firstOrNull,
@@ -4133,6 +4229,8 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
       ..._preferredSettingsFor(project.path),
       // Settings → Models' pick, if any, over the last one.
       KernelChoiceKind.model.name: ?ModelProviders.current.defaultModel,
+      if (restricted) SelectsChannels.privateKey: 'true',
+      ...?delegation?.settings,
     });
     final cwd = project.path;
     final thread = AgentThread._(
@@ -4142,9 +4240,11 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
       open: () => ChatSession(
         kernel: kernel,
         kernels: kernels,
+        openReview: openReview,
         kernelContext: KernelContext(
           cwd: cwd,
           settings: settings,
+          reviewAllowed: reviewAllowed,
           workspace: () => _kernelWorkspace(cwd),
         ),
         historyCount: 0,
@@ -4200,14 +4300,14 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
     final record = await session.fork(title: title, before: before);
     if (record == null || _disposed) return null;
     final settings = {
+      ...?session.routing?.savedChoices,
+      ...?session.channels?.savedChannels,
       for (final kind in KernelChoiceKind.values)
         if (kind != KernelChoiceKind.fast) kind.name: ?session.selected(kind),
     };
     if (settings.isNotEmpty) {
       _agentSettings[record.id] = settings;
-      while (_agentSettings.length > _keptAgents) {
-        _agentSettings.remove(_agentSettings.keys.first);
-      }
+      _trimAgentSettings();
     }
     final kernel = thread.kernel;
     final forked = AgentThread._(
@@ -4610,7 +4710,7 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
       session.rename(title);
       return;
     }
-    if (titler == null || !session.canRename) {
+    if (titler == null || !session.canRename || !_canTitleExternally(thread)) {
       _applyFallbackTitle(thread);
       return;
     }
@@ -4619,12 +4719,14 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
     unawaited(
       _idOf(thread)
           .then(
-            (id) => titler!(
-              text,
-              model: model,
-              location: thread.project.path,
-              session: id,
-            ),
+            (id) => !_canTitleExternally(thread)
+                ? null
+                : titler!(
+                    text,
+                    model: model,
+                    location: thread.project.path,
+                    session: id,
+                  ),
           )
           .then(
             (title) {
@@ -4718,12 +4820,17 @@ class Workspace extends ChangeNotifier implements ColorThemeStorage {
     _retitle(thread, trimmed);
   }
 
+  bool _canTitleExternally(AgentThread thread) =>
+      delegationOf(thread)?.review != true &&
+      !isRestricted(thread) &&
+      (!thread.isOpen || thread.session.channels?.pinnedChannel == null);
+
   /// A new title for [thread] by [titler], from what the user asked in it
   /// (see [askedText]); null without [titler], or when it gives none.
   /// Not given to it: the title is the user's to keep, through [rename].
   Future<String?> summarizeTitle(AgentThread thread) async {
     final titler = this.titler;
-    if (titler == null) return null;
+    if (titler == null || !_canTitleExternally(thread)) return null;
     final session = thread.session;
     final text = askedText(session);
     if (text.isEmpty) return null;

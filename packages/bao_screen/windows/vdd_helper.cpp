@@ -51,9 +51,9 @@
 namespace {
 
 constexpr wchar_t kServiceName[] = L"BaoCodeVdd";
-constexpr wchar_t kServiceDisplayName[] = L"BaoCode Virtual Display Service";
+constexpr wchar_t kServiceDisplayName[] = L"Open-BaoCode Virtual Display Service";
 constexpr wchar_t kServiceDescription[] =
-    L"Automatically enables and disables the BaoCode virtual display when "
+    L"Automatically enables and disables the Open-BaoCode virtual display when "
     L"remote screen sessions connect to a headless Windows PC.";
 constexpr wchar_t kPipeName[] = L"\\\\.\\pipe\\BaoCodeVddControl";
 constexpr wchar_t kVddDir[] = L"C:\\VirtualDisplayDriver";

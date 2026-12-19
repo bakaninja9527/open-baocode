@@ -40,7 +40,7 @@ void main() {
   DataDirectoryResolution missing({
     DataDirectorySource source = DataDirectorySource.pointer,
   }) => DataDirectoryResolution(
-    path: p.join(root.path, 'Volumes', 'D', 'BaoCode'),
+    path: p.join(root.path, 'Volumes', 'D', 'Open-BaoCode'),
     source: source,
     defaultPath: p.join(root.path, 'default'),
     pointerFile: pointerFile,
@@ -69,7 +69,7 @@ void main() {
         ),
       );
       expect(
-        find.text("BaoCode's data folder is not available"),
+        find.text("Open-BaoCode's data folder is not available"),
         findsOneWidget,
       );
       expect(find.text(missing().path), findsOneWidget);
@@ -117,7 +117,7 @@ void main() {
         ..writeAsStringSync(
           jsonEncode({'dataDir': missing().path, 'previousDataDir': '/old'}),
         );
-      final chosen = Directory(p.join(root.path, 'E', 'BaoCode'))
+      final chosen = Directory(p.join(root.path, 'E', 'Open-BaoCode'))
         ..createSync(recursive: true);
       final picks = [p.join(root.path, 'nowhere'), chosen.path];
       final resolved = <DataDirectory>[];
@@ -162,7 +162,7 @@ void main() {
         ),
       );
       expect(
-        find.text("BaoCode's data folder setting cannot be read"),
+        find.text("Open-BaoCode's data folder setting cannot be read"),
         findsOneWidget,
       );
       expect(find.textContaining('Fix or delete'), findsOneWidget);
@@ -173,7 +173,7 @@ void main() {
           onResolved: (_) {},
         ),
       );
-      expect(find.textContaining('BAOCODE_DATA_DIR'), findsOneWidget);
+      expect(find.textContaining('OPEN_BAOCODE_DATA_DIR'), findsOneWidget);
       expect(find.text('Choose Another Folder…'), findsNothing);
     });
   });
@@ -228,7 +228,7 @@ void main() {
       await tester.tap(find.text('start'));
       await tester.pump();
       expect(
-        find.text('Remove the data BaoCode left in its previous folder?'),
+        find.text('Remove the data Open-BaoCode left in its previous folder?'),
         findsOneWidget,
       );
       expect(find.textContaining('User, argv.json, state'), findsOneWidget);

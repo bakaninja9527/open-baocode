@@ -1,20 +1,10 @@
-# Contributing to BaoCode
+# Contributing to Open-BaoCode / 参与贡献
 
-[English](#english) · [简体中文](#简体中文)
+Issues and external pull requests are welcome. 欢迎反馈问题、提交修复和适配新模型。
 
-## English
+1. Check existing issues. Include OS, build, engine, provider protocol, expected behavior and a minimal reproduction. Redact tokens, paths, prompts and conversation contents.
+2. Branch from this repository’s main. Keep changes focused and include regression tests. Preserve license notices and document user-visible changes. Contributions are distributed under the project’s GPL-3.0 terms.
+3. Run `flutter pub get`, `flutter analyze --no-fatal-infos` and the relevant `flutter test` targets. Update localization sources when changing UI. Submit your PR to **bakaninja9527/open-baocode**.
+4. Report sensitive problems privately through GitHub’s private reporting feature where available. Never post real credentials or private logs.
 
-[Issues](https://github.com/baocode-dev/baocode/issues) are welcome—ideas,
-bug reports, usage feedback, and verification results.
-
-With code production efficiency having exploded, what we need most are your
-ideas and verification results. Public pull requests are therefore closed, and
-we no longer accept external code contributions.
-
-## 简体中文
-
-欢迎提交 [Issue](https://github.com/baocode-dev/baocode/issues)，分享你的想法、
-问题反馈以及验证结果。
-
-由于现在代码生产的效率已经爆炸，我们更需要您提出的想法和验证结果，因此公开 PR
-已关闭，不再接受外部代码贡献。
+请附系统、版本、内核、供应商协议和最小复现步骤。清除令牌和私人内容。请将 PR 的目标仓库选为本社区分支，并附相关测试结果。

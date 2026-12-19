@@ -2,7 +2,7 @@
 
 在伪终端里跑进程：macOS/Linux 用 forkpty（`native/bao_pty.c`，由 `hook/build.dart` 通过 Dart 的 build hook 编译成 `bao_pty.framework`／`libbao_pty.so`），Windows 用 ConPTY（`../bao_conpty/lib/src/windows_pty.dart`，直接用 `dart:ffi` 调 kernel32，没有原生库，单独成包是因为远程服务端不能依赖带 build hook 的包）。库里没有 Flutter；网页上 `ptySupported` 为 false，`spawnPty` 抛 `PtyException`。
 
-本文里的路径相对于包根目录；`../../` 开头的是 BaoCode 应用的文件。
+本文里的路径相对于包根目录；`../../` 开头的是 Open-BaoCode 应用的文件。
 
 ## 边界
 

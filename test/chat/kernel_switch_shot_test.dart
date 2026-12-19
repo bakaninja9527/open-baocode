@@ -200,12 +200,12 @@ void main() {
         ),
         l10n: lookupAppLocalizations(const Locale('zh')),
       ),
-      '上下文已从 Claude Code 无损转到 Antigravity ACP',
+      '对话已从 Claude Code 切换至 Antigravity ACP',
     );
     expect(find.text('Claude Code'), findsNWidgets(2));
     expect(find.text('Antigravity ACP'), findsNWidgets(2));
-    expect(find.textContaining('上下文已从', findRichText: true), findsNWidgets(2));
-    expect(find.textContaining('无损转到', findRichText: true), findsNWidgets(2));
+    expect(find.textContaining('对话已从', findRichText: true), findsNWidgets(2));
+    expect(find.textContaining('切换至', findRichText: true), findsNWidgets(2));
     final logos = tester.widgetList<BrandLogo>(find.byType(BrandLogo)).toList();
     expect(logos, hasLength(2));
     expect(logos.every((l) => l.name == 'claude'), isTrue);
@@ -237,7 +237,7 @@ void main() {
       ),
     );
     expect(
-      find.textContaining('Context moved losslessly from', findRichText: true),
+      find.textContaining('Conversation switched from', findRichText: true),
       findsOneWidget,
     );
     expect(
@@ -247,7 +247,7 @@ void main() {
           toKernel: 'antigravity-acp',
         ),
       ),
-      'Context moved losslessly from Claude Code to Antigravity ACP',
+      'Conversation switched from Claude Code to Antigravity ACP',
     );
 
     const accountSwitch = KernelSwitchItem(

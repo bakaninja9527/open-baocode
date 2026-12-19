@@ -14,7 +14,7 @@ import 'package:baocode/models/model_runtime.dart';
 import 'package:baocode/models/secret_store.dart';
 import 'package:baocode/models/secret_store_io.dart';
 import 'package:baocode/models/upstream.dart';
-import 'package:baocode/settings/pages/models_page.dart'
+import 'package:baocode/settings/pages/channels_page.dart'
     show formatEnvironment, formatHeaders, parseEnvironment, parseHeaders;
 import 'package:flutter_test/flutter_test.dart';
 
@@ -646,7 +646,7 @@ void main() {
       expect(providers.auxiliaryModel, isNull);
     });
 
-    test('BaoCode\'s own core has no Claude Code of the machine\'s: its '
+    test('Open-BaoCode\'s own core has no Claude Code of the machine\'s: its '
         'models and Haiku, picked on the CLI, stand for none', () async {
       final providers = ModelProviders.memory(providers: [_gateway]);
       await providers.setDefaultModel('opus');
@@ -1755,7 +1755,7 @@ void main() {
       expect(calls.single.$1, ['-i']);
       expect(
         calls.single.$2,
-        'add-generic-password -U -s BaoCode -a "provider.gw" -X 736b2dc3a9 '
+        'add-generic-password -U -s Open-BaoCode -a "provider.gw" -X 736b2dc3a9 '
         '"$_loginKeychain"\n',
       );
       expect(calls.single.$1.join(' '), isNot(contains('sk-')));
@@ -1765,7 +1765,7 @@ void main() {
       expect(calls.last.$1, [
         'find-generic-password',
         '-s',
-        'BaoCode',
+        'Open-BaoCode',
         '-a',
         'provider.gw',
         '-w',
@@ -1845,7 +1845,7 @@ void main() {
       expect(inputs, hasLength(2));
       expect(
         inputs.last,
-        'add-generic-password -U -s BaoCode -a "provider.gw" -X 736b\n',
+        'add-generic-password -U -s Open-BaoCode -a "provider.gw" -X 736b\n',
       );
     });
 
@@ -2181,7 +2181,7 @@ void main() {
   });
 
   group('ClaudeEntrypoint', () {
-    test('names BaoCode on the user\'s own Claude sign-in', () {
+    test('names Open-BaoCode on the user\'s own Claude sign-in', () {
       expect(ClaudeEntrypoint.of(null), {'CLAUDE_CODE_ENTRYPOINT': 'baocode'});
       expect(
         ClaudeEntrypoint.of(null, {'PATH': '/bin', 'ANTHROPIC_API_KEY': ''}),

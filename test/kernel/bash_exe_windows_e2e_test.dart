@@ -153,7 +153,7 @@ void main() {
   });
 
   for (final core in [ClaudeCore.builtin, ClaudeCore.cli]) {
-    test('${core.name}: an agent\'s commands run with BaoCode Bash', () async {
+    test('${core.name}: an agent\'s commands run with Open-BaoCode Bash', () async {
       if (skip != null) return markTestSkipped(skip);
       ClaudeCore.current = () => core;
       final kernel = KernelRegistry.claudeCode.create(

@@ -140,6 +140,7 @@ class SessionContext {
       readAdditional: _truthy(
         session.environment['CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD'],
       ),
+      skipUserRules: session.options.flagSettings['baoSkipUserRules'] == true,
       autoMemory: switch (session.autoMemoryDir) {
         final dir? => p.join(dir, 'MEMORY.md'),
         null => null,
@@ -181,7 +182,7 @@ class SessionContext {
     final shell = session.environment['SHELL'];
     if (shell != null && shell.isNotEmpty) return p.basename(shell);
     final runs = session.shell;
-    if (runs.baoBash) return 'bash (BaoCode Bash)';
+    if (runs.baoBash) return 'bash (Open-BaoCode Bash)';
     return switch (runs.kind) {
       ShellKind.posix => 'bash',
       ShellKind.cmd => 'cmd.exe',

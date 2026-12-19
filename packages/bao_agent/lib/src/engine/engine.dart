@@ -546,6 +546,9 @@ class AgentEngine {
           'rate_limits_available': false,
           'behaviors': null,
         };
+      case 'baocode_local_prompt':
+        if (options.flagSettings['baoLocalPrompt'] != true) return {};
+        return _promptView();
       case 'get_context_usage':
         return contextUsage();
       case 'reload_plugins' || 'reload_extensions':
@@ -698,6 +701,27 @@ class AgentEngine {
   // --- The context ----------------------------------------------------------------
 
   /// What the main agent is told besides the conversation.
+  AgentPrompt? _lastMainPrompt;
+  String? _lastPromptModel;
+  List<String> _lastFiles = const [];
+
+  Map<String, Object?> _promptView() {
+    final prompt = _lastMainPrompt ?? _mainPrompt(session.toolbox.main());
+    return {
+      'last': _lastMainPrompt != null,
+      'model': _lastPromptModel ?? session.resolvedModel,
+      'system': prompt.system.join('\n\n'),
+      'context': prompt.context,
+      'reminders': prompt.reminders.join('\n\n'),
+      'files': _lastMainPrompt != null ? _lastFiles : _promptFiles(),
+    };
+  }
+
+  List<String> _promptFiles() => [
+    for (final f in session.memory)
+      if (!f.conditional) '${f.type.name} · ${f.path}',
+  ];
+
   AgentPrompt _mainPrompt(ToolSet tools) => session.context.main(
     own: options.systemPrompt,
     core: options.coreSystemPrompt,
@@ -956,12 +980,18 @@ class AgentEngine {
   /// Runs the main agent on the conversation as it stands, and reports.
   Future<LoopResult> _runModel(_Turn turn) async {
     final tools = session.toolbox.main();
+    final prompt = _mainPrompt(tools);
+    if (options.flagSettings['baoLocalPrompt'] == true) {
+      _lastMainPrompt = prompt;
+      _lastPromptModel = session.resolvedModel;
+      _lastFiles = _promptFiles();
+    }
     final loop = AgentLoop(
       session: session,
       run: session.mainRun,
       store: session.store,
       tools: tools,
-      prompt: _mainPrompt(tools),
+      prompt: prompt,
       model: session.resolvedModel,
       maxTurns: options.maxTurns,
       takeQueued: _takeNext,

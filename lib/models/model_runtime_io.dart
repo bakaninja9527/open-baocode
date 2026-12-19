@@ -11,9 +11,9 @@ import '../platform/data_dir.dart';
 import '../network/tls.dart';
 import '../usage/usage_ledger.dart';
 import '../workspace/editor_launcher.dart';
-import 'antigravity/antigravity_accounts_io.dart';
 import 'antigravity/antigravity_signatures_io.dart';
 import 'codex/codex_accounts_io.dart';
+import 'channel_routing.dart';
 import 'codex/codex_service.dart';
 import 'image_api.dart';
 import 'image_generation_io.dart';
@@ -21,6 +21,7 @@ import 'launch_environment.dart';
 import 'model_provider.dart';
 import 'model_providers.dart';
 import 'model_runtime.dart';
+import 'omp_policy.dart';
 import 'provider_accounts_io.dart';
 import 'proxy/model_proxy.dart';
 import 'upstream.dart';
@@ -32,18 +33,10 @@ final CodexAccounts _codex = CodexAccounts(
   openBrowser: openExternal,
 );
 
-/// The app's Antigravity accounts, over [ModelProviders.current].
-final AntigravityAccounts _antigravity = AntigravityAccounts(
-  providers: () => ModelProviders.current,
-  findProxy: (url) => NetworkProxy.instance.findProxy(url),
-  openBrowser: openExternal,
-);
-
 /// Every provider's accounts, each asked of its own.
 final ProviderAccounts _accounts = ProviderAccounts(
   providers: () => ModelProviders.current,
   codex: _codex,
-  antigravity: _antigravity,
 );
 
 CodexService get codexService => _accounts;
@@ -55,7 +48,6 @@ final ModelProxy _proxy = ModelProxy(
   onError: (id, error) => ModelProviders.current.reportError(id, error),
   findProxy: (url) => NetworkProxy.instance.findProxy(url),
   codex: _codex,
-  antigravity: _antigravity,
   signatures: FileSignatureStore(
     () => p.join(DataDirectory.current.path, 'cache', 'gemini-signatures'),
   ),
@@ -67,10 +59,25 @@ final ModelProxy _proxy = ModelProxy(
   usage: () => UsageLedger.current,
 );
 
+Future<ProxyEndpoint> openOmpGrant(String connection, OmpGrant grant) =>
+    _proxy.ompEndpoint(connection, grant);
+
+Future<ProxyEndpoint> openOmpEndpoint(String provider, ChannelScope scope) {
+  if (!scope.mainOnly || scope.candidates(scope.origin).isEmpty) {
+    throw const UpstreamException('Oh My Pi needs an eligible API channel.');
+  }
+  return _proxy.channelEndpoint(provider, scope);
+}
+
+Future<NativeCodexEndpoint> openCodexEndpoint(
+  NativeCodexTarget target,
+  String session, {
+  ChannelScope? scope,
+}) => _proxy.openCodexEndpoint(target, session, scope: scope);
+
 /// The app's image generation, over [ModelProviders.current].
 final ImageGenerator _images = ImageGenerator(
   codex: _codex,
-  antigravity: _antigravity,
   key: (id) => ModelProviders.current.key(id),
 );
 
@@ -88,8 +95,8 @@ Future<List<RemoteModel>> listUpstreamModels(
   if (provider.protocol == ProviderProtocol.codex) {
     return _codex.listModels(provider);
   }
-  if (provider.protocol == ProviderProtocol.antigravity) {
-    return _antigravity.listModels(provider);
+  if (provider.protocol.retired) {
+    throw const UpstreamException(ProviderProtocol.retiredMessage);
   }
   if (provider.protocol == ProviderProtocol.agy) {
     try {
@@ -266,13 +273,23 @@ class _Refused extends UpstreamException {
 
 Future<Map<String, String>> providerLaunchEnvironment(
   ModelProvider provider,
-  String model,
-) async {
-  final key = await ModelProviders.current.key(provider.id);
+  String model, {
+  ChannelScope? scope,
+}) async {
+  if (provider.protocol.retired ||
+      provider.model(model)?.protocol?.retired == true ||
+      ModelProviders.current.hasRetiredRole(provider)) {
+    throw const UpstreamException(ProviderProtocol.retiredMessage);
+  }
+  final key = scope == null
+      ? await ModelProviders.current.key(provider.id)
+      : null;
   // Its calls kept (Settings → Usage): through the proxy, which keeps
   // them, whatever it speaks.
   final recordUsage = UsageLedger.current.enabled;
-  final proxy = provider.throughProxy || recordUsage
+  final proxy = scope != null
+      ? await _proxy.channelEndpoint(provider.id, scope)
+      : provider.throughProxy || recordUsage
       ? await _proxy.endpoint(provider.id)
       : null;
   // What the session's own NO_PROXY keeps out of the user's proxy, beside
@@ -285,6 +302,7 @@ Future<Map<String, String>> providerLaunchEnvironment(
     proxy: proxy,
     noProxy: route.direct ? null : route.noProxy,
     recordUsage: recordUsage,
+    managed: scope != null,
   );
 }
 
@@ -292,6 +310,5 @@ Future<void> stopModelProxy() async {
   // What was kept of the calls but not yet written.
   UsageLedger.current.flush();
   _codex.close();
-  _antigravity.close();
   await _proxy.close();
 }

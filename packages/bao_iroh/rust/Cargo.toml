@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2024"
 publish = false
 license = "MIT"
-description = "BaoCode's link transport: iroh endpoints, connections and framed streams behind a small C interface for Dart."
+description = "Open-BaoCode's link transport: iroh endpoints, connections and framed streams behind a small C interface for Dart."
 
 [lib]
 # Said out loud: native_toolchain_rust reads the crate's name here, and a
@@ -13,7 +13,7 @@ name = "bao_iroh"
 crate-type = ["staticlib", "cdylib"]
 
 [dependencies]
-# The version both apps and the relay (baocode-relay) speak: kept the same.
+# The version both apps and the relay speak: kept the same.
 # No n0 defaults: no fast-apple-datapath (private Apple calls, kept out of
 # the App Store build), no metrics.
 iroh = { version = "=1.4.1", default-features = false, features = ["tls-ring", "portmapper"] }
@@ -28,12 +28,6 @@ tracing-subscriber = { version = "0.3", default-features = false, features = ["s
 # macOS-only, and netdev (iroh -> netwatch) still uses it on iOS. Lift
 # once netdev builds for aarch64-apple-ios with a newer libc.
 libc = "=0.2.189"
-
-# v1.4.1-bao: eliminate the 3s startup delay for single-relay and IPv4-only
-# relays while keeping QAD/P2P hole-punching active in the background.
-[patch.crates-io]
-iroh = { git = "https://github.com/baocode-dev/iroh.git", rev = "6be1cc2dd10f14c1545b2aa8a973fdd7946c6715" }
-iroh-dns = { git = "https://github.com/baocode-dev/iroh.git", rev = "6be1cc2dd10f14c1545b2aa8a973fdd7946c6715" }
 
 [profile.release]
 opt-level = "s"

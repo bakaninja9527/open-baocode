@@ -57,10 +57,10 @@ class FinderSync: FIFinderSync {
     return image
   }
 
-  override var toolbarItemName: String { "BaoCode" }
+  override var toolbarItemName: String { "Open-BaoCode" }
 
   override var toolbarItemToolTip: String {
-    Self.chinese ? "在 BaoCode 中打开当前文件夹" : "Open the current folder in BaoCode"
+    Self.chinese ? "在 Open-BaoCode 中打开当前文件夹" : "Open the current folder in Open-BaoCode"
   }
 
   override var toolbarItemImage: NSImage { Self.icon(size: 32) }
@@ -80,7 +80,7 @@ class FinderSync: FIFinderSync {
     }
     let icon = Self.icon(size: 16)
     let agent = NSMenuItem(
-      title: Self.openWith("BaoCode"), action: #selector(openAgent(_:)), keyEquivalent: "")
+      title: Self.openWith("Open-BaoCode"), action: #selector(openAgent(_:)), keyEquivalent: "")
     agent.image = icon
     menu.addItem(agent)
     let ide = NSMenuItem(
@@ -118,7 +118,7 @@ class FinderSync: FIFinderSync {
     var allowed = CharacterSet.alphanumerics
     allowed.insert(charactersIn: "-._~/")
     var components = URLComponents()
-    components.scheme = "baocode"
+    components.scheme = "open-baocode"
     components.host = mode
     components.percentEncodedQuery = paths.map {
       "path=" + ($0.addingPercentEncoding(withAllowedCharacters: allowed) ?? "")

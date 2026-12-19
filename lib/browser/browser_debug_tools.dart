@@ -8,7 +8,7 @@ final _debugTools = [
   ClaudeSdkTool(
     name: 'browser_console',
     description:
-        "A shared tab's console since BaoCode first used it: console calls, "
+        "A shared tab's console since Open-BaoCode first used it: console calls, "
         'uncaught exceptions, and the browser\'s own messages (blocked '
         'requests, CORS, CSP), oldest first; of its frames and workers '
         'too. Errors and warnings with where they came from, mapped to '
@@ -97,7 +97,7 @@ final _debugTools = [
   ClaudeSdkTool(
     name: 'browser_network',
     description:
-        "Lists the requests of a shared tab's page since BaoCode first used "
+        "Lists the requests of a shared tab's page since Open-BaoCode first used "
         'it, oldest first: id, method, status, type, size, time, URL. Read '
         'them with browser_request, or save them all, with their headers '
         'and bodies, as a HAR file (save) to go through with jq or a '
@@ -166,7 +166,7 @@ final _debugTools = [
       return [
         if (since != null && !all.any((r) => r.type == 'Document'))
           'The page\'s load is not among them: they are kept from '
-              '${since.toIso8601String().substring(11, 19)}, when BaoCode '
+              '${since.toIso8601String().substring(11, 19)}, when Open-BaoCode '
               'first used the tab (browser_navigate reload records it).',
         if (shown.length < requests.length)
           'The last ${shown.length} of ${requests.length}:',
@@ -328,7 +328,7 @@ final _debugTools = [
         'phone, or for another user: dark mode, reduced motion, print, '
         'another language, time zone or place, user agent; its cache off; '
         'its scripts off; as one with a vision deficiency sees it. Kept '
-        'while BaoCode uses the tab. "none" (or "") undoes each.',
+        'while Open-BaoCode uses the tab. "none" (or "") undoes each.',
     inputSchema: {
       'type': 'object',
       'properties': {
@@ -1264,7 +1264,7 @@ Future<String> _saveHar(
     jsonEncode({
       'log': {
         'version': '1.2',
-        'creator': {'name': 'BaoCode', 'version': '1'},
+        'creator': {'name': 'Open-BaoCode', 'version': '1'},
         'pages': const [],
         'entries': entries,
       },

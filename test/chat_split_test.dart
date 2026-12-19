@@ -13,7 +13,6 @@ import 'package:baocode/ide/ide_modern_ui.dart';
 import 'package:baocode/ide/ide_workbench.dart';
 import 'package:baocode/main.dart';
 import 'package:baocode/sidebar/sidebar.dart';
-import 'package:baocode/theme/app_theme.dart';
 import 'package:baocode/workspace/islands.dart';
 import 'package:baocode/workspace/back_to_chat_button.dart';
 import 'package:baocode/workspace/chat_drag.dart';
@@ -199,7 +198,7 @@ void main() {
     // Under the window's one row over them all, as the one conversation's
     // card was; no row under their cards, a gap from the window's foot.
     final panes = gridRect(tester);
-    expect(panes.top, grid.top + AppMetrics.titleBarHeight);
+    expect(panes.top, grid.top);
     expect(panes.bottom, grid.bottom - Islands.gap);
     final left = tester.getRect(pane(first));
     final right = tester.getRect(pane(second));
@@ -498,47 +497,60 @@ void main() {
     expect(find.bySemanticsLabel('Close pane'), findsNothing);
   });
 
-  testWidgets('on macOS a top pane\'s title bar drags the pane, not the '
-      'window; alone, the window', (tester) async {
-    const channel = MethodChannel('baocode/window');
-    var windowDrags = 0;
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
-      call,
-    ) async {
-      if (call.method == 'dragWindow') windowDrags++;
-      return null;
-    });
-    addTearDown(() {
-      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        channel,
-        null,
+  testWidgets(
+    'on macOS the top-level bar drags the window, pane titles drag only panes',
+    (tester) async {
+      const channel = MethodChannel('baocode/window');
+      var windowDrags = 0;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
+        call,
+      ) async {
+        if (call.method == 'dragWindow') windowDrags++;
+        return null;
+      });
+      addTearDown(() {
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          channel,
+          null,
+        );
+      });
+      final workspace = await pumpApp(tester);
+      final away = Offset(
+        gridRect(tester).center.dx,
+        gridRect(tester).top + 80,
       );
-    });
-    final workspace = await pumpApp(tester);
-    final away = Offset(gridRect(tester).center.dx, gridRect(tester).top + 80);
 
-    // Alone, by its title (a long one leaves little else) or beside it.
-    var gesture = await dragTitle(tester, first, away);
-    await gesture.up();
-    await tester.pumpAndSettle();
-    gesture = await dragTitle(tester, first, away, empty: true);
-    await gesture.up();
-    await tester.pumpAndSettle();
-    expect(windowDrags, 2);
+      // The window has a single title bar above its panes.
+      await tester.dragFrom(
+        const Offset(150, 15),
+        const Offset(0, 65),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pumpAndSettle();
+      expect(windowDrags, 1);
+      var gesture = await dragTitle(tester, first, away);
+      await gesture.up();
+      await tester.pumpAndSettle();
+      gesture = await dragTitle(tester, first, away, empty: true);
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(windowDrags, 1);
 
-    await dropAgent(tester, second, near(gridRect(tester), PaneSide.right));
-    gesture = await dragTitle(
-      tester,
-      first,
-      tester.getRect(pane(second)).center,
-      empty: true,
-    );
-    expect(preview(), findsOneWidget);
-    await gesture.up();
-    await tester.pumpAndSettle();
-    expect(windowDrags, 2);
-    expect(workspace.grid.topLeft!.title, second);
-  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+      await dropAgent(tester, second, near(gridRect(tester), PaneSide.right));
+      gesture = await dragTitle(
+        tester,
+        first,
+        tester.getRect(pane(second)).center,
+        empty: true,
+      );
+      expect(preview(), findsOneWidget);
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(windowDrags, 1);
+      expect(workspace.grid.topLeft!.title, second);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
 
   testWidgets('a title dragged to another pane\'s center swaps their places '
       'without rebuilding their conversations', (tester) async {
@@ -1514,17 +1526,21 @@ void main() {
         tester
             .getTopRight(find.descendant(of: pane(title), matching: rightmost))
             .dx,
-        tester.getRect(pane(title)).right -
-            // The side panel's toggle with its padding (2), on the card.
-            // Alone, the window's: as far from its edge as the IDE's.
-            (close ? ChatScreen.cardHeaderEnd + 2 : 8 - Islands.gap),
+        tester.getRect(pane(title)).right - ChatScreen.cardHeaderEnd - 2,
       );
     }
 
     // A wide window: the column in the middle, well in from the sides.
     final composer = tester.getRect(find.byType(ChatComposer));
     expect(composer.left - gridRect(tester).left, greaterThan(100));
-    expectPlaced(first, find.byType(OpenInEditorButton));
+    expectPlaced(first, find.byType(SidePanelToggle));
+    expect(
+      find.descendant(
+        of: pane(first),
+        matching: find.byType(OpenInEditorButton),
+      ),
+      findsNothing,
+    );
     final editor = tester.getRect(find.byType(OpenInEditorButton));
 
     await dropAgent(tester, second, near(gridRect(tester), PaneSide.right));

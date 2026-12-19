@@ -151,12 +151,10 @@ class PendingPairing {
 
 /// How the relays to keep to are chosen (Settings → Mobile).
 enum LinkRelayMode {
-  /// BaoCode's, the nearest that answers.
+  /// Use the nearest user-configured relay that responds.
   auto,
 
-  /// Those listed, in order: one at a time, the next when it cannot be
-  /// reached, and back to one before it once it can. BaoCode's, or ones
-  /// at addresses given.
+  /// Try the user's relays in order and fail back when possible.
   pinned,
 
   /// None: phones reach this computer directly, at [LinkHost.linkPort].
@@ -219,6 +217,7 @@ class LinkHost extends ChangeNotifier {
   LinkHost({
     required this.workspace,
     LinkPlatform? platform,
+    String pushUrl = const String.fromEnvironment('OPEN_BAOCODE_PUSH_URL'),
     ScreenHostService? screenHost,
     this.offerLifetime = const Duration(minutes: 10),
     this.customizations,
@@ -230,13 +229,15 @@ class LinkHost extends ChangeNotifier {
     this.relayFailover = const Duration(seconds: 5),
     this.relayRecheck = const Duration(minutes: 2),
     this.relayHeal = const Duration(seconds: 30),
-  }) : platform = platform ?? LinkPlatform.current(),
+  }) : _pushEndpoint = phonePushEndpoint(pushUrl),
+       platform = platform ?? LinkPlatform.current(),
        screenHost = screenHost ?? ScreenHostService(),
        _ownsScreenHost = screenHost == null {
     this.screenHost.addListener(_onScreenHostChanged);
   }
 
   final Workspace workspace;
+  final Uri? _pushEndpoint;
 
   /// Remote screen streaming and input control host service.
   final ScreenHostService screenHost;
@@ -304,14 +305,16 @@ class LinkHost extends ChangeNotifier {
 
   bool _allowScreenView = false;
 
+  bool get supportsScreen => ScreenHostService.supported;
+
   /// Paired phones may view this computer's screen (Settings → Mobile).
-  bool get allowScreenView => _allowScreenView;
+  bool get allowScreenView => supportsScreen && _allowScreenView;
 
   bool _allowScreenControl = false;
 
   /// Paired phones may control this computer's mouse and keyboard
   /// (requires [allowScreenView]).
-  bool get allowScreenControl => _allowScreenView && _allowScreenControl;
+  bool get allowScreenControl => allowScreenView && _allowScreenControl;
 
   bool _autoVirtualDisplay = true;
 
@@ -389,14 +392,14 @@ class LinkHost extends ChangeNotifier {
   /// The relays kept to; while [relayMode] is pinned, those listed, in
   /// order.
   List<String> get relays => switch (_relayMode) {
-    LinkRelayMode.auto => linkRelays(),
-    LinkRelayMode.pinned =>
-      _pinnedRelays.isEmpty ? [defaultLinkRelays.first] : _pinnedRelays,
+    LinkRelayMode.auto => linkRelays(_pinnedRelays),
+    LinkRelayMode.pinned => _pinnedRelays,
     LinkRelayMode.direct => const [],
   };
 
   /// The one of [relays] in use while [relayMode] is pinned.
-  String? get activeRelay => _relayMode == LinkRelayMode.pinned
+  String? get activeRelay =>
+      _relayMode == LinkRelayMode.pinned && _pinnedRelays.isNotEmpty
       ? relays[_active.clamp(0, relays.length - 1)]
       : null;
 
@@ -483,15 +486,18 @@ class LinkHost extends ChangeNotifier {
     _allowScreenControl =
         _allowScreenView && json['allowScreenControl'] == true;
     _autoVirtualDisplay = json['autoVirtualDisplay'] != false;
-    screenHost.configure(
-      allowView: _allowScreenView,
-      allowControl: _allowScreenControl,
-      autoVirtualDisplay: _autoVirtualDisplay,
-    );
-    if (_allowScreenView) {
-      unawaited(screenHost.refreshPermissions());
+    // Retain saved preferences without enabling a missing native capability.
+    if (supportsScreen) {
+      screenHost.configure(
+        allowView: _allowScreenView,
+        allowControl: _allowScreenControl,
+        autoVirtualDisplay: _autoVirtualDisplay,
+      );
+      if (_allowScreenView) {
+        unawaited(screenHost.refreshPermissions());
+      }
+      unawaited(screenHost.reconcileVirtualDisplayOnStartup());
     }
-    unawaited(screenHost.reconcileVirtualDisplayOnStartup());
     _pinnedRelays = _relayList(json['pinnedRelays']);
     if (_pinnedRelays.isEmpty && json['pinnedRelay'] is String) {
       _pinnedRelays = _relayList([json['pinnedRelay']]);
@@ -557,7 +563,7 @@ class LinkHost extends ChangeNotifier {
     'enabled': _enabled,
     'discoverable': _discoverable,
     'allowScreenView': _allowScreenView,
-    'allowScreenControl': allowScreenControl,
+    'allowScreenControl': _allowScreenControl,
     'autoVirtualDisplay': _autoVirtualDisplay,
     'relayMode': _relayMode.name,
     if (_pinnedRelays.isNotEmpty) 'pinnedRelays': _pinnedRelays,
@@ -601,6 +607,7 @@ class LinkHost extends ChangeNotifier {
   /// on and a phone asked to be.
   void _syncPush() {
     final wanted =
+        _pushEndpoint != null &&
         _loaded &&
         _enabled &&
         !_disposed &&
@@ -634,9 +641,10 @@ class LinkHost extends ChangeNotifier {
 
   Future<bool> _sendPush(PhonePush push, PushMessage message) async {
     final platform = this.platform;
-    if (platform == null) return true;
+    final url = _pushEndpoint;
+    if (platform == null || url == null) return true;
     try {
-      final (status, _) = await platform.postJson(pushEndpoint, {
+      final (status, _) = await platform.postJson(url, {
         'token': push.token,
         if (push.sandbox) 'sandbox': true,
         'id': notificationIdOf(message.key),
@@ -664,7 +672,7 @@ class LinkHost extends ChangeNotifier {
   /// [phone] asked to be pushed [params] ([LinkMethods.push]); none, no
   /// more.
   void _setPush(PairedPhone phone, Map<String, Object?> params) {
-    final push = PhonePush.fromJson(params);
+    final push = _pushEndpoint == null ? null : PhonePush.fromJson(params);
     final had = _phones[phone.id];
     if (had == null) return;
     if (jsonEncode(had.push?.toJson()) == jsonEncode(push?.toJson())) return;
@@ -694,7 +702,7 @@ class LinkHost extends ChangeNotifier {
   }
 
   void setAllowScreenView(bool allowed) {
-    if (!_loaded || allowed == _allowScreenView) return;
+    if (!_loaded || !supportsScreen || allowed == _allowScreenView) return;
     _allowScreenView = allowed;
     if (!allowed) {
       _allowScreenControl = false;
@@ -711,7 +719,7 @@ class LinkHost extends ChangeNotifier {
   }
 
   void setAllowScreenControl(bool allowed) {
-    if (!_loaded) return;
+    if (!_loaded || !supportsScreen) return;
     final effective = _allowScreenView && allowed;
     if (effective == allowScreenControl) return;
     _allowScreenControl = effective;
@@ -737,26 +745,26 @@ class LinkHost extends ChangeNotifier {
 
   Future<void> setRelayMode(LinkRelayMode mode) async {
     if (!_loaded || mode == _relayMode) return;
-    await _relaysChanging(() {
-      // Pinned with none listed yet: the one in use, if one is.
-      if (mode == LinkRelayMode.pinned && _pinnedRelays.isEmpty) {
-        _pinnedRelays = [
-          ?_info?.home.where((status) => status.connected).firstOrNull?.url,
-        ];
-      }
-      _relayMode = mode;
-    });
+    // Direct-only binds a fixed port even if there were no relays before.
+    final strictChanged =
+        (_relayMode == LinkRelayMode.direct) != (mode == LinkRelayMode.direct);
+    await _relaysChanging(() => _relayMode = mode, always: strictChanged);
   }
 
-  /// Keeps to [urls], in order, the first that can be reached: BaoCode's
-  /// relays, or the user's own. None, nothing changed.
-  Future<void> setPinnedRelays(List<String> urls) async {
+  /// An empty list explicitly removes all relays. An invalid edit does not.
+  Future<void> setPinnedRelays(List<String> urls) =>
+      setRelays(urls, mode: LinkRelayMode.pinned);
+
+  Future<void> setRelays(List<String> urls, {LinkRelayMode? mode}) async {
     final list = _relayList(urls);
-    if (!_loaded || list.isEmpty) return;
+    if (!_loaded || (urls.isNotEmpty && list.isEmpty)) return;
+    final strictChanged =
+        mode != null &&
+        (_relayMode == LinkRelayMode.direct) != (mode == LinkRelayMode.direct);
     await _relaysChanging(() {
       _pinnedRelays = list;
-      _relayMode = LinkRelayMode.pinned;
-    });
+      if (mode != null) _relayMode = mode;
+    }, always: strictChanged);
   }
 
   /// [json]'s relay URLs, each once.
@@ -1078,9 +1086,8 @@ class LinkHost extends ChangeNotifier {
   /// The relays to tell a phone: the one kept to now first, then the rest
   /// (all those listed: it may fall back to any of them).
   /// None, on purpose, in direct-only mode.
-  List<String> get _tellRelays => _relayMode == LinkRelayMode.direct
-      ? const []
-      : {...?_info?.relays, ...relays}.toList();
+  List<String> get _tellRelays =>
+      relays.isEmpty ? const [] : {...?_info?.relays, ...relays}.toList();
 
   /// The addresses to tell a phone: on the LAN first, a few at most (the
   /// QR code stays easy to scan), reserving room for manual and public
@@ -1112,7 +1119,7 @@ class LinkHost extends ChangeNotifier {
       (_device ?? const DeviceInfo(name: '', kind: '', system: '')).copyWith(
         relays: _tellRelays,
         addrs: _tellAddrs,
-        direct: _relayMode == LinkRelayMode.direct,
+        direct: relays.isEmpty,
       );
 
   // --- Pairing ----------------------------------------------------------------
@@ -1132,7 +1139,7 @@ class LinkHost extends ChangeNotifier {
       expires: DateTime.now().add(offerLifetime),
       relays: _tellRelays,
       addrs: _tellAddrs,
-      direct: _relayMode == LinkRelayMode.direct,
+      direct: relays.isEmpty,
     );
     // Expired: no longer advertised as pairing.
     _expiry?.cancel();
@@ -1405,6 +1412,12 @@ class LinkHost extends ChangeNotifier {
     }
     connection.peer.onChannel = (method, params, channel) {
       if (method == LinkMethods.screenStream) {
+        if (!supportsScreen) {
+          throw const LinkRemoteException(
+            LinkErrors.unsupported,
+            'Remote screen is not supported',
+          );
+        }
         final currentPhone = _phones[phone.id] ?? phone;
         final deviceName = currentPhone.name.isNotEmpty
             ? currentPhone.name
@@ -1431,7 +1444,7 @@ class LinkHost extends ChangeNotifier {
         customizations: customizations,
         bots: bots,
         quota: quota,
-        screenHost: screenHost,
+        screenHost: supportsScreen ? screenHost : null,
         acks: acks,
       )..start());
     notifyListeners();

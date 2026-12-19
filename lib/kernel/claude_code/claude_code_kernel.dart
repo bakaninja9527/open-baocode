@@ -7,11 +7,13 @@ import 'package:bao_remote/client.dart' show SshCore;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-import '../../channel/channel_setup.dart';
 import '../../chat/chat_models.dart';
 import '../../chat/composer/paste_store.dart';
 import '../../chat/composer/remote_drops.dart';
 import '../../models/codex/codex_service.dart';
+import '../../models/channel_session.dart';
+import '../../models/engine_route.dart';
+import '../../models/global_rules.dart';
 import '../../models/launch_environment.dart';
 import '../../models/model_icons.dart';
 import '../../models/model_provider.dart';
@@ -29,6 +31,7 @@ import '../../usage/agy_usage_meter.dart';
 import '../../usage/claude_usage_meter.dart';
 import '../../usage/usage_ledger.dart';
 import '../../workspace/editor_launcher.dart' show openExternal;
+import '../agent_console.dart';
 import '../agent_kernel.dart';
 import '../antigravity/agy_runtime.dart'
     show
@@ -40,11 +43,14 @@ import '../antigravity/agy_runtime.dart'
         maskEmail;
 import '../commit_attribution.dart';
 import '../extension_switches.dart';
+import '../change_origin.dart';
+import '../delegation.dart';
 import '../kernel_event.dart';
 import '../kernel_types.dart';
 import '../transcript.dart';
 import '../queued_messages.dart';
 import 'claude_code_transport.dart';
+import 'claude_core_setting.dart';
 import 'claude_code_translator.dart';
 import 'claude_elicitation.dart';
 import 'claude_goal.dart';
@@ -129,6 +135,9 @@ class ClaudeCodeKernel
     with KernelEventSource
     implements
         AgentKernel,
+        HasAgentConsole,
+        InspectsLocalPrompt,
+        SelectsEngine,
         SelectsModel,
         SelectsMode,
         StartsPlans,
@@ -142,7 +151,9 @@ class ClaudeCodeKernel
         ReportsUsage,
         ReportsUsageLimit,
         RunsBackgroundTasks,
+        SteersBackgroundTasks,
         QueuesMessages,
+        RetriesMessages,
         RevertsChanges,
         RewindsConversation,
         ForksConversation,
@@ -181,7 +192,10 @@ class ClaudeCodeKernel
             nextSeq: () => nextSeq,
             goalSaid: _syncGoal,
             ownModel: _ownModel,
+            coordinator: (id) =>
+                ClaudeTranslator.agentMessage(_sent[id]?.text ?? '')?.session,
           )
+          ..changeOrigin = _editOrigins.lookup
           ..onForkedCommand = _followForked
           ..onForkedCommandEnded = _forkedEnded;
     _providers.addListener(_providersChanged);
@@ -189,13 +203,25 @@ class ClaudeCodeKernel
     _live.add(this);
     _sessionId = _context.resume?.id;
     final settings = _context.settings;
+    _engine =
+        ModelEngine.parse(settings[SelectsEngine.engineKey]) ??
+        ModelEngine.auto;
+    final savedRules = settings[SelectsEngine.rulesKey];
+    if (savedRules != null && SelectsEngine.profiles.contains(savedRules)) {
+      _profile = savedRules;
+    }
     _work = _pick(settings[KernelChoiceKind.mode.name], _works, 'agent');
     _approval = _pick(
       settings[KernelChoiceKind.permission.name],
       _approvals,
       'default',
     );
-    _model = settings[KernelChoiceKind.model.name];
+    if (_reviewOnly) {
+      _work = 'agent';
+      _approval = 'default';
+      _engine = ModelEngine.claude;
+    }
+    channels.remember(channels.anchor);
     _effort = settings[KernelChoiceKind.effort.name];
     _window = switch (parseTokens(
       settings[KernelChoiceKind.context.name] ?? '',
@@ -260,6 +286,8 @@ class ClaudeCodeKernel
   @override
   final KernelDescriptor descriptor;
   final KernelContext _context;
+  late final _delegation = Delegation.from(_context.settings);
+  bool get _reviewOnly => _delegation?.review == true;
 
   /// Opens a link an MCP server asks the user to visit.
   final Future<bool> Function(String url) _openLink;
@@ -274,7 +302,7 @@ class ClaudeCodeKernel
   final ClaudeTooOldHandler? _rejectTooOld;
   late final ClaudeTranslator _translator;
 
-  /// The providers of the user's (Settings → Models), whose models are
+  /// The providers of the user's (Settings → Channels), whose models are
   /// offered beside Claude Code's own.
   final ModelProviders _providers;
 
@@ -285,6 +313,11 @@ class ClaudeCodeKernel
   static Future<String?> _usageOn() async => null;
 
   ClaudeCodeTransport? _transport;
+  @override
+  AgentConsole? get activeConsole => switch (_transport) {
+    final HasAgentConsole host => host.activeConsole,
+    _ => null,
+  };
   ControlChannel? _control;
   StreamSubscription<Map<String, Object?>>? _subscription;
 
@@ -381,6 +414,55 @@ class ClaudeCodeKernel
   DateTime? _turnStarted;
   final Map<String, KernelTurn> _sent = {};
   final Set<String> _queued = {};
+
+  // Keep these separate from _queued: a later message, provider switch or
+  // backend restart must never silently re-enqueue a failed operation.
+  final Map<String, KernelTurn> _retry = {};
+  // Distinguish cancellation requested by edit/remove/reorder from the
+  // transport dropping a message without the user's consent.
+  final Set<String> _withdrawing = {};
+  final Set<String> _reclaiming = {};
+
+  void _park(String id, {bool interrupted = false}) {
+    final turn = _sent[id];
+    if (turn == null || _disposed) return;
+    final key = interrupted ? 'retry:$id' : id;
+    _retry[key] = turn;
+    emit(
+      ItemUpserted(
+        nextSeq,
+        key,
+        _sentItem(turn, queued: true, retryOnly: true),
+      ),
+    );
+  }
+
+  void _parkQueue() {
+    final pending = _queued.toList();
+    _queued.clear();
+    _held.clear();
+    for (final id in pending) {
+      _park(id);
+    }
+  }
+
+  @override
+  bool retryMessage(String id, String newId) {
+    if (_disposed || _sent.containsKey(newId)) return false;
+    final turn = _retry.remove(id);
+    if (turn == null) return false;
+    emit(ItemRemoved(nextSeq, id));
+    send(
+      KernelTurn(
+        id: newId,
+        text: turn.text,
+        images: turn.images,
+        mentions: turn.mentions,
+        notes: turn.notes,
+      ),
+    );
+    return true;
+  }
 
   /// Turns stopped here: the CLI's word that it took one up (sent just
   /// before, it may not have yet) does not start it again.
@@ -522,18 +604,29 @@ class ClaudeCodeKernel
 
   /// The model asked for, as the CLI names it (e.g. `opus[1m]`), or a
   /// provider's ([modelRef]). When Claude Code as set up here is not offered
-  /// (BaoCode's own core, or hidden in Settings → Models on this machine),
+  /// (BaoCode's own core, or hidden in Settings → Channels on this machine),
   /// anything not resolving to an offered upstream falls back as the picker
   /// shows it: to the first offered upstream's model.
   String? get _model {
     final picked = _pickedModel;
+    if (_providers.retiredSelection(picked)) return picked;
+    if (channels.bound) {
+      if (picked != null && parseModelRef(picked) != null) {
+        return channels.eligible(picked);
+      }
+      if (channels.pinnedChannel != null) return null;
+      return _firstModel;
+    }
     if (_resolveCustom(picked) != null) return picked;
     if (_builtinOffered) return picked;
     return _firstModel ?? (_builtinAvailable ? picked : null);
   }
 
-  set _model(String? model) => _pickedModel = model;
-  String? _pickedModel;
+  set _model(String? model) => channels.remember(model);
+
+  // The picker and the transport share the same logical selection, even
+  // when the first manual action pins an implicit default to a channel.
+  String? get _pickedModel => channels.anchor;
 
   /// The provider's model the process was started on, which its
   /// environment names for each of Claude Code's own (`ANTHROPIC_MODEL`,
@@ -604,6 +697,17 @@ class ClaudeCodeKernel
   /// What the process was started with, its flag settings' permission
   /// rules sent again with the [ExtensionSwitches] as they change.
   ClaudeLaunch? _launched;
+
+  // Startup and exit events belong to the process we actually tried to
+  // run. A model change while a launch is pending may already point elsewhere.
+  ModelEngine get _launchedEngine => switch (_launched) {
+    ClaudeLaunch(agy: true) => ModelEngine.agy,
+    ClaudeLaunch(codex: != null) => ModelEngine.codex,
+    ClaudeLaunch(omp: != null) => ModelEngine.omp,
+    ClaudeLaunch(claudeCli: true) => ModelEngine.claude,
+    ClaudeLaunch(builtinCore: true) => ModelEngine.builtin,
+    _ => ModelEngine.claude,
+  };
 
   /// The [ExtensionSwitches] the process has: at start, then each change
   /// sent ([_applySwitches]).
@@ -709,6 +813,7 @@ class ClaudeCodeKernel
       // Out of view while it started: freed now, unless a message sent
       // meanwhile has it at work.
       if (_releaseWanted) release();
+      _trackIdle();
     });
   }
 
@@ -719,7 +824,7 @@ class ClaudeCodeKernel
   get _launchTarget {
     final custom = _custom;
     final effort = switch (custom) {
-      (_, final info) => _effortFor(info),
+      (final provider, final info) => _effortFor(provider, info),
       null => _effort,
     };
     return (
@@ -739,6 +844,222 @@ class ClaudeCodeKernel
     );
   }
 
+  @override
+  late final ChannelSession channels = ChannelSession(
+    providers: _providers,
+    settings: _context.settings,
+    location: () => _cwd,
+    folders: () => [...?_workspace?.folders, ...?_workspace?.reaches],
+    isIdle: () =>
+        !_disposed &&
+        _turn == null &&
+        !_cliWorking &&
+        _queued.isEmpty &&
+        _permissions.isEmpty &&
+        !_translator.workingInBackground,
+    selected: () => _model,
+    engineFor: (ref) => _plan(ref).engine,
+    roleTemplate: (channel, engine) async {
+      // A CLI's own role (e.g. CLAUDE_CODE_SUBAGENT_MODEL) shares the
+      // running engine but has its own model defaults. Independent agents
+      // launched with session_new instead have a full plan of their own.
+      if (!_localInteractive) return '';
+      final plan = _providers.planFor(channel.ref, engine: engine);
+      final path = _providers.profilePath(plan.profile);
+      if (path.isEmpty) return '';
+      final rule = await GlobalRules.load(path);
+      return rule.appendTo(null, nativeLoader: false) ?? '';
+    },
+    changed: () {
+      if (!_disposed) emitInfoChanged();
+    },
+    policyChanged: _providersChanged,
+  );
+
+  ModelEngine _engine = ModelEngine.auto;
+  String _profile = 'auto';
+
+  bool get _localInteractive =>
+      !RemoteLocation.isRemote(_cwd) &&
+      _workspace?.ownPrompt != true &&
+      _workspace?.tools == null;
+
+  @override
+  ModelEngine get engineChoice => _engine;
+  @override
+  String get rulesChoice => _profile;
+  @override
+  bool get canSelectEngine =>
+      _localInteractive &&
+      !_disposed &&
+      _turn == null &&
+      !_cliWorking &&
+      _queued.isEmpty &&
+      _permissions.isEmpty &&
+      !_translator.workingInBackground;
+  @override
+  List<ModelEngine> enginesFor(String? model) => _compatible(model);
+  @override
+  List<ModelEngine> get availableEngines {
+    final pinned = _providers.channels.members[channels.pinnedChannel];
+    final model = _model;
+    final engines = _compatible(model);
+    if (pinned == null) return engines;
+    return [
+      for (final choice in engines)
+        if (_providers.compatibleChannel(
+          _plan(model, engine: choice).engine,
+          pinned,
+        ))
+          choice,
+    ];
+  }
+
+  ModelPlan _plan(String? model, {ModelEngine? engine}) {
+    final target = model ?? (channels.bound ? channels.anchor : null);
+    return _providers.planFor(
+      target,
+      engine: engine ?? _engine,
+      rules: _profile,
+      local: _localInteractive,
+      logicalModel: target == channels.anchor ? channels.logicalModel : null,
+    );
+  }
+
+  List<ModelEngine> _compatible(String? model) => _plan(model).options;
+
+  ModelEngine _route(String? model) {
+    final custom = _resolveCustom(model);
+    if (custom == null) return ModelEngine.auto;
+    if (custom.$1.protocolOf(custom.$2) == ProviderProtocol.agy) {
+      return ModelEngine.agy;
+    }
+    if (!_localInteractive) return ModelEngine.auto;
+    return _plan(model).engine;
+  }
+
+  @override
+  bool get codexUnavailable => _localInteractive && _plan(_model).codexMissing;
+
+  @override
+  ModelEngine get effectiveEngine => _plan(_model).engine;
+
+  @override
+  void selectEngine({ModelEngine? engine, String? rules}) {
+    if (!canSelectEngine) {
+      throw StateError('Wait for the session to become idle.');
+    }
+    if (engine != null && !_compatible(_model).contains(engine)) {
+      throw ArgumentError('This model cannot use ${engine.label}.');
+    }
+    if (rules != null && !SelectsEngine.profiles.contains(rules)) {
+      throw ArgumentError('Unknown rule profile.');
+    }
+    final pinned = _providers.channels.members[channels.pinnedChannel];
+    if (engine != null &&
+        pinned != null &&
+        !_providers.compatibleChannel(
+          _plan(_model, engine: engine).engine,
+          pinned,
+        )) {
+      throw StateError(
+        'Unlock the pinned channel before switching to this engine.',
+      );
+    }
+    _engine = engine ?? _engine;
+    _profile = rules ?? _profile;
+    if (_running && !_conversationStarted) {
+      restart();
+    } else {
+      emitInfoChanged();
+    }
+  }
+
+  String _rulePathFor(String? model) {
+    if (!channels.extensionEnabled ||
+        RemoteLocation.isRemote(_cwd) ||
+        _workspace?.ownPrompt == true) {
+      return '';
+    }
+    return _providers.profilePath(_plan(model).profile);
+  }
+
+  String _loadedPath = '';
+  RuleSource _loadedRule = const RuleSource();
+  String _loadedModelLabel = '';
+
+  @override
+  Future<Map<String, Object?>> inspectPrompt() async {
+    final Object? transport = _transport;
+    final control = _control;
+    if (RemoteLocation.isRemote(_cwd)) return {'remote': true};
+    final selected = _model;
+    final custom = _custom;
+    final next = _rulePathFor(selected);
+    final label = custom == null
+        ? selected ?? 'Claude Code'
+        : '${custom.$1.name} · ${custom.$2.id}';
+    final live =
+        transport is LocalPromptTransport && control != null && _running;
+    final changed =
+        live && (_rulesChanged(selected) || _providerKey != _launchedProvider);
+    final source = live ? _loadedRule : await GlobalRules.load(next);
+    final actual = channels.lastChannel;
+    final view = <String, Object?>{
+      if (actual != null) 'channel': actual.provider.name,
+      if (actual != null) 'preset': actual.preset,
+      'restricted': channels.restricted,
+      'routedTemplate': channels.scope?.template,
+      'selected': label,
+      'engineName': effectiveEngine.label,
+      'ruleProfile': _profile,
+      'pending': changed,
+      'live': live,
+      'path': GlobalRules.expand(live ? _loadedPath : next),
+      'next': GlobalRules.expand(next),
+      'rules': source.text,
+      'problem': source.problem,
+      'native': channels.scope == null && source.native,
+      'loadedModel': changed ? _loadedModelLabel : label,
+      'files': [
+        for (final f in _contextDetail?.memoryFiles ?? const <ContextItem>[])
+          if (f.loaded) f.name,
+      ],
+    };
+    if (!live) return view;
+    view['engine'] = transport.promptEngine;
+    if (transport.promptEngine == 'Open-BaoCode') {
+      try {
+        final snapshot = await control.request(
+          'baocode_local_prompt',
+          const {},
+          const Duration(seconds: 5),
+        );
+        if (!identical(_control, control)) return {'stale': true};
+        view.addAll(snapshot);
+        if ((channels.scope, view['system']) case (
+          final scope?,
+          final String system,
+        )) {
+          view['system'] = scope.renderCore(
+            system,
+            preset: actual?.preset == true,
+          );
+        }
+      } on Object {
+        view['stale'] = true;
+      }
+    } else {
+      view['external'] = true;
+      view['system'] = transport.submittedPrompt ?? '';
+    }
+    return view;
+  }
+
+  String _ruleStamp = '';
+  bool _rulesChanged(String? model) =>
+      _running && GlobalRules.stamp(_rulePathFor(model)) != _ruleStamp;
+
   Future<void> _launch() async {
     await _history;
     // One process at a time on a session: the last one, if restarted.
@@ -749,7 +1070,45 @@ class ClaudeCodeKernel
       // environment that points Claude Code at it, and compaction within
       // the model's window.
       final custom = _custom;
+      if (_providers.retiredSelection(_pickedModel) ||
+          (custom != null && _providers.hasRetiredRole(custom.$1))) {
+        throw const ClaudeNoModel(ProviderProtocol.retiredMessage);
+      }
+      if (custom == null && channels.bound) {
+        throw const ClaudeNoModel(
+          'No eligible channel. Check trusted channels in Settings → Channels.',
+        );
+      }
       final target = _launchTarget;
+      final route = _route(_model);
+      if (_reviewOnly &&
+          (route != ModelEngine.claude ||
+              custom == null ||
+              _providers.channels.members[_model]?.reviewModel != true ||
+              !_localInteractive)) {
+        throw const ClaudeNoModel(
+          'Review requires native Claude Code with an eligible Claude API model.',
+        );
+      }
+      final useCodex = route == ModelEngine.codex && custom != null;
+      final useOmp = route == ModelEngine.omp && custom != null;
+      if ((_engine == ModelEngine.omp && !useOmp) ||
+          _plan(_model).ompUnavailable) {
+        throw const ClaudeNoModel('Choose a compatible Oh My Pi API channel.');
+      }
+      if (useOmp && _providers.ompExecutable == null) {
+        throw const ClaudeUnavailable(
+          'Oh My Pi is unavailable. Set its executable in Settings → Engines.',
+        );
+      }
+      final rulePath = _rulePathFor(_model);
+      _ruleStamp = GlobalRules.stamp(rulePath);
+      final loaded = rulePath.isEmpty
+          ? const RuleSource()
+          : await GlobalRules.load(rulePath);
+      final rules = useCodex && loaded.native
+          ? RuleSource(text: loaded.text, problem: loaded.problem)
+          : loaded;
       final (:model, :effort, provider: _, window: _) = target;
       // Through the proxy, the effort goes with the model's name; to
       // Anthropic's API, as Claude Code's own, if it is one of its.
@@ -758,14 +1117,45 @@ class ClaudeCodeKernel
       final agy =
           custom != null &&
           custom.$1.protocolOf(custom.$2) == ProviderProtocol.agy;
+      final workspace = _workspace;
+      final template = <String>[
+        if (effectiveEngine == ModelEngine.builtin &&
+            workspace?.ownPrompt != true)
+          ?CoreSystemPrompt.current().appended,
+        ?rules.appendTo(null, nativeLoader: false),
+      ].join('\n\n');
+      final scope = channels.start(
+        custom == null ? null : modelRef(custom.$1.id, custom.$2.id),
+        template,
+        review: _reviewOnly,
+        ompSelection: useOmp
+            ? (effort: effort, fast: _pickedFast[_model] ?? false)
+            : null,
+        reviewAllowed: _context.reviewAllowed,
+      );
+      if ((_reviewOnly ||
+              useOmp ||
+              channels.restricted ||
+              channels.pinnedChannel != null) &&
+          (scope == null ||
+              scope
+                  .candidates(scope.origin, responsesOnly: useCodex)
+                  .isEmpty)) {
+        throw const ClaudeNoModel(
+          'No trusted compatible channel. The request was not sent.',
+        );
+      }
       Map<String, String>? env;
-      if ((custom, model) case ((final provider, _), final model?) when !agy) {
+      if ((custom, model) case ((final provider, _), final model?)
+          when !agy && !useCodex && !useOmp) {
         try {
           env = {
             // The window picked, as the model's own: else the CLI holds
             // the conversation to 200K. The provider's env may say else.
             ClaudeModelVariables.maxContextTokens: '${_autocompact!}',
-            ...await _providerEnvironment(provider, model),
+            ...await (scope == null
+                ? _providerEnvironment(provider, model)
+                : providerLaunchEnvironment(provider, model, scope: scope)),
           };
         } on Object catch (error) {
           throw ClaudeUnavailable(
@@ -774,7 +1164,6 @@ class ClaudeCodeKernel
           );
         }
       }
-      final workspace = _workspace;
       _launchedProvider = target.provider;
       _launchedModel = custom != null ? _model : null;
       _modelRefused = false;
@@ -788,6 +1177,7 @@ class ClaudeCodeKernel
         _launched = ClaudeLaunch(
           cwd: _cwd,
           sdkServers: sdkServers,
+          delegation: _delegation,
           resume: _sessionId,
           model: model,
           // Plan is entered once started.
@@ -805,21 +1195,57 @@ class ClaudeCodeKernel
           env: env,
           // Antigravity's models on BaoCode's own core alone: the session's,
           // or those its roles pick (a subagent's).
-          builtinCore: custom != null && _providers.builtinCoreOnly(custom.$1),
+          builtinCore:
+              route == ModelEngine.builtin ||
+              (custom != null && _providers.builtinCoreOnly(custom.$1)),
           agy: agy,
+          claudeCli: route == ModelEngine.claude,
+          codex: useCodex
+              ? (
+                  providerId: custom.$1.id,
+                  modelId: custom.$2.id,
+                  effort: effort,
+                  fast: _pickedFast[_model] ?? false,
+                )
+              : null,
+          channelScope: scope,
+          codexExecutable: useCodex ? _providers.codexExecutable : null,
+          omp: useOmp
+              ? (
+                  providerId: custom.$1.id,
+                  modelId: custom.$2.id,
+                  effort: effort,
+                )
+              : null,
+          ompExecutable: useOmp ? _providers.ompExecutable : null,
+          ompProfile: useOmp ? () => _providers.ompProfile : null,
           directories: [...?workspace?.folders, ...?workspace?.reaches],
           folderInstructions: workspace?.folders.isNotEmpty ?? false,
           // Long pastes are kept on this machine: only its agent reads them.
           // A remote one's reads the files of this machine's copied there.
-          readable: RemoteLocation.isRemote(_cwd)
+          readable: _reviewOnly
+              ? const []
+              : RemoteLocation.isRemote(_cwd)
               ? RemoteDrops.folders
               : [?PasteStore.directory],
-          instructions: workspace?.instructions,
+          instructions: scope == null
+              ? rules.appendTo(workspace?.instructions)
+              : workspace?.instructions,
+          ruleExcludes:
+              (_localInteractive &&
+                      (scope != null ||
+                          _plan(_model).profile == 'none' ||
+                          !channels.extensionEnabled ||
+                          (!_providers.autoRules && rulePath.isEmpty))) ||
+                  (rulePath.isNotEmpty && (scope != null || !rules.native))
+              ? GlobalRules.excludes
+              : const [],
+          ruleDigest: rulePath.isEmpty ? null : rules.digest(rulePath),
           ownPrompt: workspace?.ownPrompt ?? false,
-          approvesAll: workspace?.approvesAll ?? false,
-          tools: workspace?.tools,
-          userServers: workspace?.userServers ?? false,
-          allowed: workspace?.allowedTools ?? const [],
+          approvesAll: !_reviewOnly && (workspace?.approvesAll ?? false),
+          tools: _reviewOnly ? const [] : workspace?.tools,
+          userServers: !_reviewOnly && (workspace?.userServers ?? false),
+          allowed: _reviewOnly ? const [] : workspace?.allowedTools ?? const [],
           models: switch (custom) {
             (final provider, _) => _requestedModels(provider),
             null => const [],
@@ -839,6 +1265,11 @@ class ClaudeCodeKernel
         transport.close();
         return;
       }
+      _loadedPath = rulePath;
+      _loadedRule = rules;
+      _loadedModelLabel = custom == null
+          ? model ?? 'Claude Code'
+          : '${custom.$1.name} · ${custom.$2.id}';
       _transport = transport;
       // Share the request merger; custom providers record their calls already.
       _usage = switch (custom) {
@@ -876,7 +1307,7 @@ class ClaudeCodeKernel
           // of the CLI's, each a request of its own.
           'promptSuggestions': false,
           if (sdkServers.isNotEmpty) 'sdkMcpServers': sdkServers,
-          if (_editWatch != null) 'hooks': _editHooks,
+          if (_editWatch != null && !_reviewOnly) 'hooks': _editHooks,
         }),
       );
       if (_mode != _cliMode) {
@@ -885,7 +1316,7 @@ class ClaudeCodeKernel
       }
       // Another model picked as it started (back in view, say), which it
       // was not told: nothing was said to it yet, so it starts again on it.
-      if (_launchTarget != target) {
+      if (_launchTarget != target || _rulePathFor(_model) != rulePath) {
         _teardown();
         return await _launch();
       }
@@ -921,6 +1352,7 @@ class ClaudeCodeKernel
       }
       _syncContextWindow();
     } on ClaudeUnavailable catch (error) {
+      channels.close();
       _fail(
         error.message,
         error.detail,
@@ -942,7 +1374,7 @@ class ClaudeCodeKernel
       }
       // Exited while starting: what it said is kept (see _exited).
       if (_health.status != KernelHealthStatus.failed) {
-        _fail('Claude Code did not start', '$error');
+        _fail('${_launchedEngine.label} did not start', '$error');
       }
       rethrow;
     }
@@ -966,12 +1398,49 @@ class ClaudeCodeKernel
     );
   }
 
+  // Only warm, idle, session-owned CLIs count against this budget.
+  // The same guard as release() protects permissions, tasks and timers.
+  static final _warm = <ClaudeCodeKernel>{};
+  Timer? _expiry;
+  void _forgetIdle() {
+    _expiry?.cancel();
+    _expiry = null;
+    _warm.remove(this);
+  }
+
+  bool get _evictable =>
+      !_disposed &&
+      _running &&
+      _transport is SessionProcess &&
+      !_busy &&
+      !_scheduled.pending;
+
+  void _trackIdle() {
+    if (!_evictable) {
+      _forgetIdle();
+      return;
+    }
+    if (!_warm.add(this)) return;
+    _expiry = Timer(const Duration(minutes: 30), _evict);
+    while (_warm.length > 3) {
+      _warm.first._evict();
+    }
+  }
+
+  void _evict() {
+    _forgetIdle();
+    if (_evictable) release();
+  }
+
   void _teardown() {
+    channels.close();
+    _forgetIdle();
     _usage?.close();
     _usage = null;
     unawaited(_subscription?.cancel());
     _subscription = null;
-    _control?.failAll('Claude Code stopped');
+    _control?.failAll('${_launchedEngine.label} stopped');
+    _pendingModelChange = null;
     _control = null;
     if (_transport case final transport?) {
       // A process that will not end is not waited on for ever.
@@ -981,6 +1450,7 @@ class ClaudeCodeKernel
       );
       transport.close();
     }
+    _editOrigins.reset();
     _transport = null;
     _cliWorking = false;
     _releaseWanted = false;
@@ -988,11 +1458,38 @@ class ClaudeCodeKernel
 
   /// Runs [write] once ready and after the writes before it; a failure to
   /// start ends the turn.
-  void _whenReady(void Function(ClaudeCodeTransport transport) write) {
+  void _whenReady(
+    void Function(ClaudeCodeTransport transport) write, {
+    String? turnId,
+  }) {
+    // A previous startup can fail while this write waits. A parked or
+    // withdrawn message must neither restart the CLI nor be written later.
+    bool pending() =>
+        turnId == null || _turn == turnId || _queued.contains(turnId);
     _writes = _writes
-        .then((_) => _ensureStarted())
+        .then((_) async {
+          if (turnId != null) {
+            // A fast Send can arrive before set_model is acknowledged.
+            // Only this conversation waits, and only for its model change.
+            while (pending() && _pendingModelChange != null) {
+              await _pendingModelChange;
+            }
+            if (pending() && _running && _modelRefused) {
+              if (_queued.remove(turnId)) {
+                // The old model is still working. Keep the unsent text
+                // visible for retry instead of delivering it to that model.
+                _held.remove(turnId);
+                _park(turnId);
+                _release();
+                return;
+              }
+              _applyWindow();
+            }
+          }
+          if (pending()) await _ensureStarted();
+        })
         .then((_) {
-          if (_transport case final transport?) write(transport);
+          if (_transport case final transport? when pending()) write(transport);
         })
         .catchError((Object error) {
           if (_turn case final turn?) {
@@ -1008,6 +1505,12 @@ class ClaudeCodeKernel
                 NoticeItem(NoticeKind.error, _health.message ?? '$error'),
               ),
             );
+            if (_transport == null) {
+              _parkQueue();
+              if (_route(_model) == ModelEngine.codex) {
+                _park(turn, interrupted: true);
+              }
+            }
             _endTurn(interrupted: true);
           }
         });
@@ -1034,6 +1537,8 @@ class ClaudeCodeKernel
 
   @override
   void prepare() {
+    _forgetIdle();
+    _trackIdle();
     _releaseWanted = false;
     if (_health.status == KernelHealthStatus.failed) return;
     unawaited(_ensureStarted().catchError((_) {}));
@@ -1041,6 +1546,7 @@ class ClaudeCodeKernel
 
   @override
   void restart() {
+    _parkQueue();
     _teardown();
     _setHealth(KernelHealth.idle);
     prepare();
@@ -1089,7 +1595,11 @@ class ClaudeCodeKernel
   void _applyWindow() {
     if (!_running) return;
     final otherModel = _providerKey != _launchedProvider || _modelRefused;
-    if (!otherModel && _autocompact == _launchedWindow) return;
+    if (!otherModel &&
+        _autocompact == _launchedWindow &&
+        !_rulesChanged(_model)) {
+      return;
+    }
     _teardown();
     _translator.endTasks();
     _setHealth(KernelHealth.idle);
@@ -1161,7 +1671,9 @@ class ClaudeCodeKernel
       }
     }
     _sent[turn.id] = turn;
-    if (_turn != null && _running && _providerKey != _launchedProvider) {
+    if (_turn != null &&
+        _running &&
+        (_providerKey != _launchedProvider || _rulesChanged(_model))) {
       // Another upstream picked while a turn runs (one retrying a provider
       // out of its usage, say): the message is for it, not for the process
       // on the one before, behind that turn. The turn stops, and the process
@@ -1239,6 +1751,20 @@ class ClaudeCodeKernel
     }
   }
 
+  /// The local message card can link to its coordinator. The worker
+  /// receives only its assignment, without the parent's conversation ID.
+  String _requestText(String text) {
+    if (!text.startsWith('<agent-message ') ||
+        ClaudeTranslator.agentMessage(text)?.session == null) {
+      return text;
+    }
+    final role = ClaudeSdkTools.role(
+      ClaudeSdkCall(cwd: _cwd, sessionId: _sessionId, delegation: _delegation),
+    );
+    if (role == null) return text;
+    return text.replaceFirst(RegExp(r' session="[^"]*"'), '');
+  }
+
   void _write(KernelTurn turn, {required bool ask}) {
     // The message may wait for the CLI to start.
     final askEnded = _inAsk && !ask;
@@ -1290,23 +1816,29 @@ class ClaudeCodeKernel
               {'type': 'text', 'text': _askEndedNote},
             // Last: the CLI takes a message for a command (`/compact`)
             // only by its last block.
-            if (turn.text.isNotEmpty) {'type': 'text', 'text': turn.text},
+            if (turn.text.isNotEmpty)
+              {'type': 'text', 'text': _requestText(turn.text)},
           ],
         },
       });
       // Queued behind the turn running: stopped once it is sent, so it is
       // taken up next, as when the user stops the turn.
       if (turn.now && _queued.contains(turn.id) && !spareBackground) cancel();
-    });
+    }, turnId: turn.id);
   }
 
   /// [turn] as it shows once sent, until the CLI reads it back: a message
   /// another agent sent (`<agent-message>`), as its card, as read back.
-  static UserMessageItem _sentItem(KernelTurn turn, {bool queued = false}) {
+  static UserMessageItem _sentItem(
+    KernelTurn turn, {
+    bool queued = false,
+    bool retryOnly = false,
+  }) {
     final fromAgent = ClaudeTranslator.agentMessage(turn.text);
     return UserMessageItem(
       text: fromAgent?.text ?? turn.text,
       queued: queued,
+      retryOnly: retryOnly,
       images: turn.images,
       sentAt: DateTime.now(),
       fromAgent: fromAgent?.from,
@@ -1319,6 +1851,7 @@ class ClaudeCodeKernel
     bool unprompted = false,
     String? continuesTurnId,
   }) {
+    _forgetIdle();
     _turn = id;
     _turnUnprompted = unprompted;
     _turnContinuesId = continuesTurnId;
@@ -1359,6 +1892,7 @@ class ClaudeCodeKernel
     if (turn == null) return;
     final unprompted = _turnUnprompted;
     final continuesTurnId = _turnContinuesId;
+    _editOrigins.closeTurn(continuesTurnId ?? turn, interrupted: interrupted);
     _turn = null;
     _turnUnprompted = false;
     _turnContinuesId = null;
@@ -1458,26 +1992,50 @@ class ClaudeCodeKernel
 
   @override
   Future<bool> cancelQueued(String turnId) async {
+    if (_retry.remove(turnId) != null) {
+      emit(ItemRemoved(nextSeq, turnId));
+      return true;
+    }
     if (!_queued.contains(turnId)) return false;
     if (_held.remove(turnId) != null) {
       _queued.remove(turnId);
       emit(ItemRemoved(nextSeq, turnId));
       return true;
     }
-    if (!_running) return false;
-    try {
-      final response = await _control!.request('cancel_async_message', {
-        'message_uuid': turnId,
-      });
-      if (response['cancelled'] != true) return false;
-    } on Object {
+    return _withdraw(turnId, forRetry: false);
+  }
+
+  Future<bool> _withdraw(String id, {required bool forRetry}) async {
+    if (!_running || _withdrawing.contains(id) || _reclaiming.contains(id)) {
       return false;
     }
-    // The CLI tells of it as cancelled before it answers: then already
-    // taken out (see _lifecycle).
-    if (_queued.remove(turnId)) emit(ItemRemoved(nextSeq, turnId));
+    final operation = forRetry ? _reclaiming : _withdrawing;
+    operation.add(id);
+    try {
+      final response = await _control!.request('cancel_async_message', {
+        'message_uuid': id,
+      });
+      if (response['cancelled'] != true) return false;
+      // A command_lifecycle event often preceded this answer. Apply once.
+      _cancelled(id);
+      return true;
+    } on Object {
+      return false;
+    } finally {
+      operation.remove(id);
+      _trackIdle();
+    }
+  }
+
+  void _cancelled(String id) {
+    if (!_queued.remove(id)) return;
+    _held.remove(id);
+    if (_withdrawing.contains(id)) {
+      emit(ItemRemoved(nextSeq, id));
+    } else {
+      _park(id);
+    }
     _release();
-    return true;
   }
 
   @override
@@ -1752,6 +2310,29 @@ class ClaudeCodeKernel
   }
 
   @override
+  bool get canSteerTasks =>
+      _running &&
+      effectiveEngine == ModelEngine.omp &&
+      _mode != 'plan' &&
+      _mode != 'dontAsk' &&
+      !_reviewOnly;
+
+  @override
+  Future<bool> steerTask(String taskId, String message) async {
+    if (!canSteerTasks || message.trim().isEmpty) return false;
+    final control = _control!;
+    try {
+      await control.request('steer_task', {
+        'task_id': taskId,
+        'message': message,
+      });
+      return identical(control, _control);
+    } on Object {
+      return false;
+    }
+  }
+
+  @override
   void stopTask(String taskId) => _tell('stop_task', {'task_id': taskId});
 
   @override
@@ -1965,6 +2546,14 @@ class ClaudeCodeKernel
     Map<String, Object?> request,
   ) async {
     final tool = request['tool_name'] as String? ?? 'Tool';
+    if (_reviewOnly) {
+      _control?.respond(requestId, {
+        'behavior': tool == 'mcp__baocode__session_changes' ? 'allow' : 'deny',
+        if (tool != 'mcp__baocode__session_changes')
+          'message': 'This independent review is read only.',
+      });
+      return;
+    }
     final input = (request['input'] as Map?)?.cast<String, Object?>() ?? {};
     final suggestions = request['permission_suggestions'] as List? ?? const [];
     // The plan is put to the user without waiting on them: its card
@@ -2193,7 +2782,25 @@ class ClaudeCodeKernel
   // --- Output -------------------------------------------------------------------------
 
   void _receive(Map<String, Object?> message) {
+    try {
+      _receiveEvent(message);
+    } finally {
+      if (_transport is SessionProcess && _turn == null) _trackIdle();
+    }
+  }
+
+  void _receiveEvent(Map<String, Object?> message) {
     if (_control?.receive(message) ?? false) return;
+    if (message['type'] == 'system' &&
+        message['subtype'] == 'open_bao_console') {
+      emitInfoChanged();
+      return;
+    }
+    _editOrigins.receive(message);
+    if (message['type'] == 'system' &&
+        message['subtype'] == 'open_bao_changes') {
+      return;
+    }
     _usage?.receive(message);
     if (message['type'] == 'stream_event') {
       final told = _toldContext;
@@ -2425,15 +3032,28 @@ class ClaudeCodeKernel
   @override
   set editWatch(EditWatch? watch) => _editWatch = watch;
   EditWatch? _editWatch;
+  late final _editOrigins = ChangeTracker(
+    turn: () => _turnUnprompted ? _turnContinuesId : _turn,
+    engine: () => effectiveEngine.name,
+    watch: () => switch (_editWatch) {
+      final JournalWatch watch => watch,
+      _ => null,
+    },
+  );
 
   /// The hooks it has the CLI call back, around each edit of the agent's or
   /// a subagent's, for an [EditWatch].
+  static const _beforeShell = 'open-bao-before-command';
   static const _beforeEdit = 'baocode-before-edit';
   static const _afterEdit = 'baocode-after-edit';
   static const _editTools = 'Edit|Write|MultiEdit|NotebookEdit';
 
   static final Map<String, Object?> _editHooks = {
     'PreToolUse': [
+      {
+        'matcher': 'Bash|PowerShell',
+        'hookCallbackIds': [_beforeShell],
+      },
       {
         'matcher': _editTools,
         'hookCallbackIds': [_beforeEdit],
@@ -2463,12 +3083,46 @@ class ClaudeCodeKernel
     final tool = (input?['tool_input'] as Map?)?.cast<String, Object?>();
     final path = tool?['file_path'] ?? tool?['notebook_path'];
     final watch = _editWatch;
+    if (watch is JournalWatch && request['callback_id'] == _beforeShell) {
+      final toolId = request['tool_use_id'] ?? input?['tool_use_id'];
+      if (toolId is String && tool?['command'] is String) {
+        final owner = _editOrigins.source(
+          toolId,
+          parent: input?['parent_tool_use_id'] as String?,
+        );
+        if (owner != null) {
+          try {
+            await (watch as JournalWatch)
+                .beforeCommand(owner, tool!['command'] as String)
+                .timeout(const Duration(seconds: 2));
+          } on Object {
+            // Evidence is best effort. Never change the user's permission decision.
+          }
+        }
+      }
+    }
     // A plan is not a change to review.
     if (watch != null &&
         path is String &&
         path.isNotEmpty &&
         !ClaudeTranslator.isPlanPath(path)) {
+      final toolId = request['tool_use_id'] ?? input?['tool_use_id'];
+      final origin = _editOrigins.source(
+        toolId is String ? toolId : null,
+        parent: input?['parent_tool_use_id'] as String?,
+      );
       final told = switch (request['callback_id']) {
+        _beforeEdit || _afterEdit
+            when origin != null && watch is JournalWatch =>
+          (watch as JournalWatch).edit(
+            origin,
+            path,
+            before: request['callback_id'] == _beforeEdit,
+            failed: const {
+              'PostToolUseFailure',
+              'PermissionDenied',
+            }.contains(input?['hook_event_name']),
+          ),
         _beforeEdit => watch.beforeEdit(path),
         _afterEdit => watch.afterEdit(path),
         _ => null,
@@ -2494,7 +3148,9 @@ class ClaudeCodeKernel
       message,
       ClaudeSdkCall(
         cwd: _cwd,
+        restricted: channels.restricted,
         sessionId: _sessionId,
+        delegation: _delegation,
         cancelled: _sdkCallsCancelled.future,
         ask: _sdkAsk,
       ),
@@ -2509,7 +3165,9 @@ class ClaudeCodeKernel
   /// ends; null where no one is there to ask. In full access not asked:
   /// allowed, as the CLI's own actions are.
   Future<ApprovalDecision?> _sdkAsk(ApprovalRequest request) {
-    if (_approval == 'bypassPermissions') {
+    // A cross-channel transfer has its own cost and privacy boundary.
+    if (_approval == 'bypassPermissions' &&
+        request.toolName != 'session_review') {
       return Future.value(ApprovalDecision.allowOnce);
     }
     // No one there (a bot's), or Don't ask: not allowed.
@@ -2593,8 +3251,7 @@ class ClaudeCodeKernel
         }
         _release();
       case 'cancelled':
-        if (_queued.remove(id)) emit(ItemRemoved(nextSeq, id));
-        _release();
+        _cancelled(id);
     }
   }
 
@@ -2625,13 +3282,13 @@ class ClaudeCodeKernel
             final hint =
                 'Sign in to Antigravity on ${RemoteLocation.hostName(host)} '
                 'in the card above the input box.';
-            noticeText = error.contains('Settings → Models')
+            noticeText = error.contains('Settings → Channels')
                 ? hint
                 : '$error\n\n$hint';
           } else {
             const hint =
-                'Sign in to Antigravity in Settings → Models → Antigravity.';
-            noticeText = error.contains('Settings → Models')
+                'Sign in to Antigravity in Settings → Channels → Antigravity.';
+            noticeText = error.contains('Settings → Channels')
                 ? error
                 : '$error\n\n$hint';
           }
@@ -2654,6 +3311,22 @@ class ClaudeCodeKernel
             NoticeItem(NoticeKind.error, noticeText),
           ),
         );
+      }
+    }
+    if (message['retry_interrupted'] == true && _turn != null) {
+      _park(_turn!, interrupted: true);
+    }
+    if (message['is_error'] == true && _queued.isNotEmpty) {
+      // Held messages haven't crossed the transport. Only reclaim a message
+      // already handed off if the CLI confirms cancellation or exits.
+      for (final id in _queued.toList()) {
+        if (_held.remove(id) != null) {
+          _queued.remove(id);
+          _park(id);
+        }
+      }
+      for (final id in _queued.toList()) {
+        unawaited(_withdraw(id, forRetry: true));
       }
     }
     _endTurn(
@@ -2821,10 +3494,28 @@ class ClaudeCodeKernel
 
   /// Whether [model] is held to a limit known here: the plan's, or its
   /// ChatGPT accounts' quota; not another provider's.
-  bool _hasLimit(String? model) => switch (_providers.resolve(model)) {
-    (final provider, _) => provider.protocol.usesAccounts,
-    null => true,
-  };
+  bool _canRelay(String? model) =>
+      model != null &&
+      channels.pinnedChannel == null &&
+      _providers.channels
+              .candidates(
+                model,
+                restricted: channels.restricted,
+                responsesOnly: _route(model) == ModelEngine.codex,
+              )
+              .where(
+                (channel) =>
+                    _providers.compatibleChannel(_route(model), channel),
+              )
+              .length >
+          1;
+
+  bool _hasLimit(String? model) =>
+      !_canRelay(model) &&
+      switch (_providers.resolve(model)) {
+        (final provider, _) => provider.protocol.usesAccounts,
+        null => true,
+      };
 
   /// The usage limit is hit, to reset [at]; null, it no longer holds.
   /// [on] is whose: '' the plan's, else the provider's of [_accountsLimited].
@@ -2841,7 +3532,7 @@ class ClaudeCodeKernel
   /// A turn failed on a provider of ChatGPT accounts: if each one is out
   /// of quota, its limit is hit, to reset as the first is back.
   void _accountsLimited() {
-    if (_launchedProvider.isEmpty) return;
+    if (_launchedProvider.isEmpty || _canRelay(_model)) return;
     if (_custom case (final provider, _) when provider.protocol.usesAccounts) {
       if ((_codex ?? codexService).backAt(provider) case final at?) {
         _limitHit(at, on: _launchedProvider);
@@ -3254,6 +3945,11 @@ class ClaudeCodeKernel
   /// The conversation was compacted, maybe mid-turn: the context shown
   /// drops to what is left at once, then to what the CLI counts.
   void _compacted(Map<String, Object?> message) {
+    // The previous segment breakdown and any in-flight count describe the
+    // uncompressed transcript. Do not re-emit them when the summary arrives.
+    _contextGeneration++;
+    _counted = null;
+    _contextDetail = null;
     _toldContext = null;
     // None of the results before it are left: known from here on.
     _results.clear();
@@ -3273,9 +3969,12 @@ class ClaudeCodeKernel
     unawaited(_refreshContext());
   }
 
+  int _contextGeneration = 0;
+
   Future<void> _refreshContext({bool completed = false}) async {
     final control = _control;
     if (control == null) return;
+    final generation = _contextGeneration;
     final contextRequest = _usage?.mainContextRequest;
     try {
       // In full: each part's things too (the system prompt's sections,
@@ -3283,7 +3982,9 @@ class ClaudeCodeKernel
       final usage = await control.request('get_context_usage', {
         'detail': 'full',
       }, const Duration(seconds: 60));
-      if (!identical(control, _control)) return;
+      if (!identical(control, _control) || generation != _contextGeneration) {
+        return;
+      }
       _applyContextUsage(
         usage,
         completed: completed,
@@ -3407,6 +4108,7 @@ class ClaudeCodeKernel
     final wasReady = _health.status == KernelHealthStatus.ready;
     _teardown();
     if (!wasReady &&
+        _launchedEngine == ModelEngine.claude &&
         _starting != null &&
         _rejectTooOld != null &&
         executable != null &&
@@ -3416,6 +4118,7 @@ class ClaudeCodeKernel
       _tooOldExit = (executable, stderr);
       return;
     }
+    _parkQueue();
     if (_turn != null) {
       emit(
         ItemUpserted(
@@ -3423,19 +4126,12 @@ class ClaudeCodeKernel
           'exit:${_turn!}',
           NoticeItem(
             NoticeKind.error,
-            (_launched?.agy ?? false)
-                ? 'Antigravity stopped unexpectedly'
-                : 'Claude Code stopped unexpectedly',
+            '${_launchedEngine.label} stopped unexpectedly',
           ),
         ),
       );
       _endTurn(interrupted: true);
     }
-    for (final id in _queued) {
-      emit(ItemRemoved(nextSeq, id));
-    }
-    _queued.clear();
-    _held.clear();
     _translator.endTasks();
     if (_disposed) return;
     if (code == 0 && wasReady) {
@@ -3462,11 +4158,14 @@ class ClaudeCodeKernel
           stderr,
           remote: host,
           builtinLogin: _launchedProvider.isEmpty,
-          agy: agy,
+          engine: _launchedEngine,
         ),
         // Which one, when it is too old: another, newer, may be the
         // terminal's.
-        detail: !agy && _tooOld(stderr) && executable != null
+        detail:
+            _launchedEngine == ModelEngine.claude &&
+                _tooOld(stderr) &&
+                executable != null
             ? '$printed\n\nThe one run: $executable'
             : printed,
       ),
@@ -3530,19 +4229,20 @@ class ClaudeCodeKernel
     String stderr, {
     String? remote,
     bool builtinLogin = true,
-    bool agy = false,
+    required ModelEngine engine,
   }) {
-    if (agy) {
+    if (engine == ModelEngine.agy) {
       if (isAgySignInRequired(stderr)) {
         if (remote != null) {
           return 'Sign in to Antigravity on ${RemoteLocation.hostName(remote)}';
         }
-        return 'Sign in to Antigravity in Settings → Models → Antigravity.';
+        return 'Sign in to Antigravity in Settings → Channels → Antigravity.';
       }
       return 'Antigravity stopped';
     }
+    if (engine != ModelEngine.claude) return '${engine.label} stopped';
     if (_tooOld(stderr)) {
-      return 'Claude Code is older than BaoCode needs. Update it '
+      return 'Claude Code is older than Open-BaoCode needs. Update it '
           '(`claude update`) and try again.';
     }
     final lower = stderr.toLowerCase();
@@ -4006,9 +4706,11 @@ class ClaudeCodeKernel
   /// The models as picked, by name: a model and its 1M-context variant,
   /// listed apart by the CLI, are one (as its own picker has them). The
   /// standard variant comes first.
-  Map<String, List<_ModelInfo>> get _models {
+  Map<String, List<_ModelInfo>> get _models => _groupVariants(_catalog);
+
+  static Map<String, List<_ModelInfo>> _groupVariants(_Catalog catalog) {
     final models = <String, List<_ModelInfo>>{};
-    for (final info in _catalog.models) {
+    for (final info in catalog.models) {
       (models[_baseOf(info.value)] ??= []).add(info);
     }
     for (final variants in models.values) {
@@ -4016,6 +4718,18 @@ class ClaudeCodeKernel
     }
     return models;
   }
+
+  /// The local CLI's choices, without starting a session for Settings.
+  static Map<String, String> get localModelLabels => {
+    for (final entry in _groupVariants(_lastCatalog).entries)
+      if (parseModelRef(entry.key) == null)
+        entry.key: _displayName(entry.value.first),
+  };
+
+  static String _displayName(_ModelInfo info) => info.label.replaceFirst(
+    RegExp(r'\s*\(recommended\)$', caseSensitive: false),
+    '',
+  );
 
   /// [model]'s variant with the context now in effect, if it has one.
   _ModelInfo? _variantOf(String model) {
@@ -4030,6 +4744,11 @@ class ClaudeCodeKernel
   _Request? _modelChange(String? model, {bool again = false}) {
     if (model == null || (model == _currentModel?.value && !again)) {
       return null;
+    }
+    final base = _baseOf(model);
+    if (_currentModel?.long == true &&
+        _models[base]?.any((v) => v.long) == false) {
+      _window = _pickedWindows[base] ?? _windows['200k'];
     }
     _model = model;
     _fallback = null;
@@ -4061,7 +4780,7 @@ class ClaudeCodeKernel
     emitInfoChanged();
     if (!_running) return;
     final control = _control!;
-    _changes = _changes.then((_) async {
+    final applying = _changes.then((_) async {
       for (final (subtype, fields) in requests) {
         try {
           await control.request(subtype, fields);
@@ -4078,6 +4797,12 @@ class ClaudeCodeKernel
           }
         }
       }
+    });
+    if (requests.any((entry) => entry.$1 == 'set_model')) {
+      _pendingModelChange = applying;
+    }
+    _changes = applying.then((_) async {
+      if (identical(_pendingModelChange, applying)) _pendingModelChange = null;
       if (!identical(control, _control)) return;
       _refreshApplied();
       await _refreshContext(completed: _onAgy);
@@ -4085,6 +4810,7 @@ class ClaudeCodeKernel
   }
 
   Future<void> _changes = Future.value();
+  Future<void>? _pendingModelChange;
 
   /// The CLI refused the model last picked (`set_model`): it is on the one
   /// before until started again.
@@ -4116,7 +4842,7 @@ class ClaudeCodeKernel
   /// core; on an SSH host, whenever its core is not forced to BaoCode's own
   /// core (Automatic tries the host's CLI first).
   bool get _builtinAvailable {
-    if (ChannelSetup.channelBuild) return false;
+    if (channels.restricted || channels.pinnedChannel != null) return false;
     if (RemoteLocation.hostOf(_cwd) case final host?) {
       return remoteCoreOf(host) != SshCore.builtin;
     }
@@ -4124,7 +4850,7 @@ class ClaudeCodeKernel
   }
 
   /// Whether Claude Code as set up where this session runs is in the picker:
-  /// Settings → Models' built-in toggle hides this machine's setup alone; an
+  /// Settings → Channels' built-in toggle hides this machine's setup alone; an
   /// SSH host is governed by its own [SshCore] setting.
   bool get _builtinOffered =>
       _builtinAvailable &&
@@ -4150,7 +4876,14 @@ class ClaudeCodeKernel
         if (provider.protocolOf(info) == ProviderProtocol.agy && !_agyOffered) {
           continue;
         }
-        return modelRef(provider.id, info.id);
+        final ref = modelRef(provider.id, info.id);
+        if (channels.restricted ||
+            _providers.channels.members[ref]?.alias.isNotEmpty == true) {
+          final eligible = channels.eligible(ref);
+          if (eligible != null) return eligible;
+          continue;
+        }
+        return ref;
       }
     }
     return null;
@@ -4167,10 +4900,10 @@ class ClaudeCodeKernel
   };
 
   /// The kernel endpoint id that [model] runs on.
-  String _kernelIdOf(String? model) => switch (_resolveCustom(model)) {
-    (final provider, final info)
-        when provider.protocolOf(info) == ProviderProtocol.agy =>
-      ClaudeTranslator.antigravityKernelId,
+  String _kernelIdOf(String? model) => switch (_route(model)) {
+    ModelEngine.agy => ClaudeTranslator.antigravityKernelId,
+    ModelEngine.codex => ClaudeTranslator.codexKernelId,
+    ModelEngine.omp => ClaudeTranslator.ompKernelId,
     _ => ClaudeTranslator.claudeCodeKernelId,
   };
 
@@ -4182,10 +4915,28 @@ class ClaudeCodeKernel
 
   /// What a session on [model] is started on: '' for Claude Code as the
   /// user set it up, else the provider and its setup.
-  String _providerKeyOf(String? model) => switch (_resolveCustom(model)) {
-    (final provider, _) => '${provider.id}|${provider.launchFingerprint}',
-    null => '',
-  };
+  String _providerKeyOf(String? model) {
+    final custom = _resolveCustom(model);
+    if (custom == null) {
+      return channels.bound ? '!blocked' : '';
+    }
+    final (provider, info) = custom;
+    final route = _route(model);
+    final policy = channels.fingerprint(modelRef(provider.id, info.id));
+    // Each native connection is scoped to a single model and speed.
+    final native = route == ModelEngine.codex || route == ModelEngine.omp
+        ? jsonEncode([
+            info.id,
+            if (route == ModelEngine.omp) _providers.ompProfile.fingerprint,
+            _effortFor(provider, info),
+            _pickedFast[model] ?? false,
+            route == ModelEngine.omp
+                ? _providers.ompExecutable
+                : _providers.codexExecutable,
+          ])
+        : '';
+    return '${provider.id}|${provider.launchFingerprint}|${route.name}|$_profile|$native$policy';
+  }
 
   String get _providerKey => _providerKeyOf(_model);
 
@@ -4218,6 +4969,17 @@ class ClaudeCodeKernel
 
   void _providersChanged() {
     if (_disposed) return;
+    channels.remember(_pickedModel);
+    if (channels.needsProtection && _running) {
+      // An already running direct CLI cannot adopt a restricted endpoint.
+      // Stop it before accepting any more messages for this project.
+      if (_busy) {
+        cancel();
+        _parkQueue();
+      }
+      _teardown();
+      _setHealth(KernelHealth.idle);
+    }
     emitInfoChanged();
     _syncContextWindow();
     // Failed for want of a model, it starts on the first one added.
@@ -4253,7 +5015,8 @@ class ClaudeCodeKernel
 
   @override
   bool switchRestarts(String model) =>
-      _conversationStarted && _providerKeyOf(model) != _onProvider;
+      _conversationStarted &&
+      (_providerKeyOf(model) != _onProvider || _rulesChanged(model));
 
   /// Switches to [id], an option of [model], on the effort and context it
   /// was last on (those of the model in use noted first, unless [keep] is
@@ -4263,11 +5026,14 @@ class ClaudeCodeKernel
   /// which resumes it there).
   void _selectModel(String id, {bool keep = true}) {
     if (keep) _keepModelSettings();
+    channels.modelChanged(id, _model);
+    if (!_compatible(id).contains(_engine)) _engine = ModelEngine.auto;
     // Picked again over the one answering in its place: switched back to.
     final again = _fallback != null;
     _fallback = null;
     final target = _resolveCustom(id);
-    final sameProvider = _providerKeyOf(id) == _onProvider;
+    final sameProvider =
+        _providerKeyOf(id) == _onProvider && !_rulesChanged(id);
     // Its own effort and context, if it had them: not the one before's.
     final targetIsAgy = switch (target) {
       (final provider, final info) =>
@@ -4307,7 +5073,7 @@ class ClaudeCodeKernel
     }
     if (sameProvider) {
       final (provider, info) = target!;
-      final effort = _effortFor(info);
+      final effort = _effortFor(provider, info);
       _model = id;
       _change([
         (
@@ -4362,12 +5128,12 @@ class ClaudeCodeKernel
     for (final info in provider.enabledModels) ...[
       requestedModel(provider, info),
       if (provider.protocolOf(info).proxied)
-        for (final effort in info.effortLevels)
+        for (final effort in info.levelsFor(provider.protocolOf(info)))
           requestedModel(provider, info, effort: effort),
       if (provider.protocolOf(info)
           case ProviderProtocol.openaiResponses || ProviderProtocol.codex) ...[
         requestedModel(provider, info, fast: true),
-        for (final effort in info.effortLevels)
+        for (final effort in info.levelsFor(provider.protocolOf(info)))
           requestedModel(provider, info, effort: effort, fast: true),
       ],
     ],
@@ -4378,8 +5144,10 @@ class ClaudeCodeKernel
 
   /// The effort a provider's model is on: the one picked, if it offers
   /// it, else its own.
-  String? _effortFor(ProviderModel info) =>
-      info.effortLevels.contains(_effort) ? _effort : info.initialEffort;
+  String? _effortFor(ModelProvider provider, ProviderModel info) =>
+      info.levelsFor(provider.protocolOf(info)).contains(_effort)
+      ? _effort
+      : info.initialEffort;
 
   /// The context a provider's model (the one in use) fills before
   /// compacting: the one picked for it, if it offers it, else its own (as
@@ -4415,8 +5183,8 @@ class ClaudeCodeKernel
         );
 
   List<String> _effortLevelsOf(String model) {
-    if (_providers.resolve(model) case (_, final info)) {
-      return info.effortLevels;
+    if (_providers.resolve(model) case (final provider, final info)) {
+      return info.levelsFor(provider.protocolOf(info));
     }
     if (parseModelRef(model) != null) return const [];
     return _variantOf(model)?.effortLevels ?? const [];
@@ -4430,8 +5198,8 @@ class ClaudeCodeKernel
           if (provider.protocol != ProviderProtocol.agy || _agyOffered)
             provider,
       ];
-      return [
-        // Shown unless turned off in Settings → Models; never on BaoCode's
+      final options = <KernelOption>[
+        // Shown unless turned off in Settings → Channels; never on BaoCode's
         // own core, which runs on the upstreams alone.
         if (_builtinOffered)
           if (_models.isEmpty)
@@ -4449,12 +5217,7 @@ class ClaudeCodeKernel
             for (final MapEntry(key: id, value: variants) in _models.entries)
               KernelOption(
                 id,
-                // "Default (recommended)": the recommending goes without
-                // saying.
-                variants.first.label.replaceFirst(
-                  RegExp(r'\s*\(recommended\)$', caseSensitive: false),
-                  '',
-                ),
+                _displayName(variants.first),
                 Icons.bolt_rounded,
                 variants.first.description,
                 group: _builtinGroup,
@@ -4462,22 +5225,44 @@ class ClaudeCodeKernel
               ),
         for (final provider in providers)
           for (final info in provider.enabledModels)
-            KernelOption(
-              modelRef(provider.id, info.id),
-              provider.labelOf(info),
-              Icons.hub_outlined,
-              [
-                info.id,
-                if (info.contextWindow case final tokens?) formatTokens(tokens),
-              ].join(' · '),
-              group: KernelOptionGroup(
-                provider.id,
-                provider.name,
-                warning: _providers.error(provider.id),
-                iconBuilder: _providerIcon(provider.id),
+            if (channels.show(provider, info, _model))
+              KernelOption(
+                modelRef(provider.id, info.id),
+                _providers
+                        .channels
+                        .members[modelRef(provider.id, info.id)]
+                        ?.label ??
+                    provider.labelOf(info),
+                Icons.hub_outlined,
+                [
+                  info.id,
+                  if (info.contextWindow case final tokens?)
+                    formatTokens(tokens),
+                ].join(' · '),
+                group:
+                    _providers
+                            .channels
+                            .members[modelRef(provider.id, info.id)]
+                            ?.alias
+                            .isNotEmpty ==
+                        true
+                    ? null
+                    : KernelOptionGroup(
+                        provider.id,
+                        provider.name,
+                        warning: _providers.error(provider.id),
+                        iconBuilder: _providerIcon(provider.id),
+                      ),
+                iconBuilder: _modelIcon(provider.id, info.id),
               ),
-              iconBuilder: _modelIcon(provider.id, info.id),
-            ),
+      ];
+      // Keep provider headings contiguous when grouped and standalone
+      // models alternate inside one upstream.
+      return [
+        for (final option in options)
+          if (option.group == null) option,
+        for (final option in options)
+          if (option.group != null) option,
       ];
     },
     selected: () {
@@ -4676,14 +5461,21 @@ class ClaudeCodeKernel
 
   /// The CLI's permission mode for what is picked: the approvals, but in
   /// Plan.
-  String get _mode => _work == 'plan' ? 'plan' : _cliApproval;
+  String get _mode => _reviewOnly
+      ? 'default'
+      : _work == 'plan'
+      ? 'plan'
+      : _cliApproval;
 
   /// The CLI's mode for the approvals picked. Full access is not the
   /// CLI's bypassPermissions, which it refuses as root and cannot switch
   /// to unless started allowing it: it accepts edits, and what it asks
   /// about otherwise is approved in [_permission].
-  String get _cliApproval =>
-      _approval == 'bypassPermissions' ? 'acceptEdits' : _approval;
+  String get _cliApproval => _reviewOnly
+      ? 'default'
+      : _approval == 'bypassPermissions'
+      ? 'acceptEdits'
+      : _approval;
 
   /// What is still asked in full access: the user's own ask rules, tools
   /// that require user interaction, and what a host is told to act on
@@ -4794,13 +5586,18 @@ class ClaudeCodeKernel
             'medium' => 'Balanced',
             'high' => 'Thinks more',
             'xhigh' => 'Thinks a lot more',
-            'max' => 'Most thinking, this session only',
+            'max' => 'Highest standard fixed effort',
+            'persistent' =>
+              'Experimental 24h window · may increase usage and cost',
+            'ultra' => 'Provider-specific reasoning',
             _ => '',
           },
         ),
     ],
     selected: () {
-      if (_custom case (_, final info)) return _effortFor(info);
+      if (_custom case (final provider, final info)) {
+        return _effortFor(provider, info);
+      }
       final levels = _currentModel?.effortLevels ?? const <String>[];
       final effort = _running ? _appliedEffort : _effort;
       return levels.contains(effort) ? effort : null;
@@ -4808,8 +5605,10 @@ class ClaudeCodeKernel
     selectedFor: (model) {
       if (model == this.model.selected) return effort.selected;
       final level = _pickedEfforts[model] ?? _effort;
-      if (_providers.resolve(model) case (_, final info)) {
-        return info.effortLevels.contains(level) ? level : info.initialEffort;
+      if (_providers.resolve(model) case (final provider, final info)) {
+        return info.levelsFor(provider.protocolOf(info)).contains(level)
+            ? level
+            : info.initialEffort;
       }
       return _effortLevelsOf(model).contains(level) ? level : null;
     },
@@ -4850,6 +5649,7 @@ class ClaudeCodeKernel
         return;
       }
       final switched = _modelChange(_variantOf(model)?.value);
+      if (switched != null) _syncContextWindow();
       // Shown as picked until the CLI says otherwise.
       _effort = _appliedEffort = id;
       _change([
@@ -4891,7 +5691,7 @@ class ClaudeCodeKernel
                 'model': requestedModel(
                   provider,
                   info,
-                  effort: _effortFor(info),
+                  effort: _effortFor(provider, info),
                   fast: _pickedFast[model]!,
                 ),
               },

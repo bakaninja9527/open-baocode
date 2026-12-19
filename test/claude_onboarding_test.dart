@@ -109,7 +109,7 @@ void main() {
     expect(home.listSync(), isEmpty);
   });
 
-  test('BaoCode config override takes precedence', () async {
+  test('Open-BaoCode config override takes precedence', () async {
     final moved = p.join(temp.path, 'baocode');
     environment[ClaudeEnvironment.dataPathVariable] = moved;
     environment['CLAUDE_CONFIG_DIR'] = p.join(temp.path, 'other');

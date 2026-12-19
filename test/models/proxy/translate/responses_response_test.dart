@@ -902,6 +902,11 @@ void main() {
 
   const cacheCases = [
     (
+      name: 'negative cache details cannot inflate context',
+      usage: '{"input_tokens":200,"output_tokens":42,"input_tokens_details":{"cached_tokens":-30,"cache_creation_tokens":-11}}',
+      want: (200, 42, 0, 0),
+    ),
+    (
       name: 'cache_write_tokens field',
       usage: '{"input_tokens":1000,"output_tokens":200,"input_tokens_details":{"cached_tokens":800,"cache_write_tokens":150}}',
       want: (50, 200, 800, 150),
@@ -914,7 +919,7 @@ void main() {
     (
       name: 'cached_tokens greater than input clamps to zero',
       usage: '{"input_tokens":500,"output_tokens":100,"input_tokens_details":{"cached_tokens":800,"cache_write_tokens":50}}',
-      want: (0, 100, 800, 50),
+      want: (0, 100, 500, 0),
     ),
     (
       name: 'zero cache_write_tokens emits no cache_creation_input_tokens',
@@ -929,7 +934,7 @@ void main() {
     (
       name: 'cached and cache_write greater than input clamp to zero',
       usage: '{"input_tokens":500,"output_tokens":100,"input_tokens_details":{"cached_tokens":300,"cache_write_tokens":300}}',
-      want: (0, 100, 300, 300),
+      want: (0, 100, 300, 200),
     ),
   ];
 
@@ -1091,14 +1096,14 @@ void main() {
         want: (50, 200, 800, 150),
       ),
       (
-        name: 'clamps input to zero when cache exceeds it',
+        name: 'caps the write bucket at input minus reads',
         raw: '{"input_tokens":500,"output_tokens":100,"input_tokens_details":{"cached_tokens":300,"cache_write_tokens":300}}',
-        want: (0, 100, 300, 300),
+        want: (0, 100, 300, 200),
       ),
       (
         name: 'negative cache numbers leave input alone',
         raw: '{"input_tokens":100,"output_tokens":50,"input_tokens_details":{"cached_tokens":-10,"cache_write_tokens":-5}}',
-        want: (100, 50, -10, 0),
+        want: (100, 50, 0, 0),
       ),
       (
         name: 'clamps negative input_tokens to zero',
@@ -1113,7 +1118,7 @@ void main() {
       (
         name: 'huge counts do not overflow',
         raw: '{"input_tokens":100,"output_tokens":50,"input_tokens_details":{"cached_tokens":9223372036854775800,"cache_write_tokens":100}}',
-        want: (0, 50, 9223372036854775800, 100),
+        want: (0, 50, 100, 0),
       ),
     ];
     for (final c in cases) {
@@ -1121,7 +1126,12 @@ void main() {
         final usage = c.raw.isEmpty
             ? JsonValue.missing
             : JsonValue.parse(c.raw);
-        expect(extractResponsesUsage(usage), c.want);
+        final parsed = extractResponsesUsage(usage);
+        expect(parsed, c.want);
+        final (plain, _, read, write) = parsed;
+        final input = usage.get('input_tokens').integer;
+        expect([plain, read, write], everyElement(greaterThanOrEqualTo(0)));
+        expect(plain + read + write, input < 0 ? 0 : input);
       });
     }
   });

@@ -106,13 +106,13 @@ void main() {
   group('ForgeRef', () {
     test('GitHub and GitLab issues and pull requests, from their pages', () {
       final issue = ForgeRef.parse(
-        'https://github.com/baocode-dev/baocode/issues/92#issuecomment-1',
+        'https://github.com/bakaninja9527/open-baocode/issues/92#issuecomment-1',
       )!;
       expect(issue.repo.kind, ForgeKind.github);
-      expect(issue.repo.path, 'baocode-dev/baocode');
+      expect(issue.repo.path, 'bakaninja9527/open-baocode');
       expect(issue.kind, ForgeItemKind.issue);
       expect(issue.number, 92);
-      expect(issue.fullTag, 'baocode-dev/baocode#92');
+      expect(issue.fullTag, 'bakaninja9527/open-baocode#92');
 
       final pull = ForgeRef.parse('https://github.com/o/r/pull/7/files')!;
       expect(pull.kind, ForgeItemKind.pull);
@@ -158,11 +158,11 @@ void main() {
 
     test('a repository from its Git remote', () {
       expect(
-        ForgeRepo.fromRemote('git@github.com:baocode-dev/baocode.git'),
+        ForgeRepo.fromRemote('git@github.com:bakaninja9527/open-baocode.git'),
         const ForgeRepo(
           kind: ForgeKind.github,
           host: 'github.com',
-          path: 'baocode-dev/baocode',
+          path: 'bakaninja9527/open-baocode',
         ),
       );
       expect(

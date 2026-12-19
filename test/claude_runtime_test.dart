@@ -12,7 +12,9 @@ import 'package:baocode/kernel/claude_code/claude_path_setting.dart';
 import 'package:baocode/kernel/claude_code/local_claude_io.dart';
 import 'package:baocode/l10n/l10n.dart';
 import 'package:baocode/remote/remote_status.dart';
-import 'package:baocode/settings/pages/general_page.dart';
+import 'package:baocode/settings/pages/builtin_core_page.dart';
+import 'package:baocode/settings/pages/global_rules_group.dart';
+import 'package:baocode/settings/pages/settings_widgets.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -214,7 +216,7 @@ void main() {
       isA<LocalClaudeFailed>().having(
         (s) => s.message,
         'message',
-        contains('Settings → General → Claude Code'),
+        contains('Settings → Engines → Claude Code'),
       ),
     );
   });
@@ -260,7 +262,7 @@ void main() {
     expect(releases.served, hasLength(served));
   });
 
-  test('its status: the one run, its version, whether BaoCode downloaded '
+  test('its status: the one run, its version, whether Open-BaoCode downloaded '
       'it; none yet', () async {
     LocalClaude.runtime = runtime;
     expect(await LocalClaude.status(), isA<LocalClaudeMissing>());
@@ -282,9 +284,18 @@ void main() {
     );
   });
 
-  testWidgets('Settings → General: the path set, and the one in use under '
+  testWidgets('Settings → Engines: the path set, and the one in use under '
       'it', (tester) async {
-    // Tall enough for the Claude Code group, below the chat's.
+    // The shared test setup pins the CLI. This screen needs the app's
+    // automatic choice for both values of the installation probe.
+    final previous = ClaudeCore.current;
+    final installed = ClaudeCore.cliInstalled;
+    addTearDown(() {
+      ClaudeCore.current = previous;
+      ClaudeCore.cliInstalled = installed;
+    });
+    ClaudeCore.current = () => ClaudeCore.fallback;
+    ClaudeCore.cliInstalled = () => false;
     tester.view.physicalSize = const Size(1200, 3000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -295,7 +306,7 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
-            body: GeneralSettingsPage(claudeStatus: () async => status),
+            body: BuiltinCoreSettingsPage(claudeStatus: () async => status),
           ),
         ),
       );
@@ -308,17 +319,26 @@ void main() {
     expect(find.text('Built-in'), findsOneWidget);
     // With one installed: the CLI.
     ClaudeCore.cliInstalled = () => true;
-    addTearDown(() => ClaudeCore.cliInstalled = () => false);
     await show(const LocalClaudeFound('/usr/local/bin/claude', '2.1.3'));
     expect(find.text('Claude Code CLI'), findsOneWidget);
     expect(find.text('Built-in'), findsNothing);
-    expect(find.text('Automatic'), findsOneWidget);
+    // Executable lookup belongs to its own row, independent of the rules.
+    for (final row in [
+      find.widgetWithText(SettingsRow, 'Claude Code CLI path'),
+      find.widgetWithText(EngineFileRow, 'Codex CLI path'),
+      find.widgetWithText(EngineFileRow, 'Oh My Pi'),
+    ]) {
+      expect(
+        find.descendant(of: row, matching: find.text('Automatic')),
+        findsOneWidget,
+      );
+    }
     expect(find.text('In use: /usr/local/bin/claude (2.1.3)'), findsOneWidget);
     await show(
       const LocalClaudeFound('/data/claude-2.1.4', '2.1.4', downloaded: true),
     );
     expect(
-      find.text('In use: Claude Code 2.1.4, downloaded by BaoCode'),
+      find.text('In use: Claude Code 2.1.4, downloaded by Open-BaoCode'),
       findsOneWidget,
     );
     await show(const LocalClaudeMissing());

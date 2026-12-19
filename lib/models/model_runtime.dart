@@ -2,6 +2,7 @@
 // models, the local proxy, and the environment a session on a provider
 // starts with. None of it on the web.
 
+import 'channel_routing.dart';
 import 'codex/codex_service.dart';
 import 'image_api.dart';
 import 'model_provider.dart';
@@ -22,8 +23,9 @@ Future<List<RemoteModel>> listUpstreamModels(
 /// for it, if it needs one, and its key read.
 Future<Map<String, String>> providerLaunchEnvironment(
   ModelProvider provider,
-  String model,
-) => platform.providerLaunchEnvironment(provider, model);
+  String model, {
+  ChannelScope? scope,
+}) => platform.providerLaunchEnvironment(provider, model, scope: scope);
 
 /// [request]'s pictures, made by [model] (an image model) of [provider]:
 /// the bytes of each (fetched where it answered with a link). Throws

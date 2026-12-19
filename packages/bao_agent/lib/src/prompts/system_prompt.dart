@@ -8,7 +8,7 @@ String identityLine({required String productName}) =>
 /// The built-in core's default system prompt (its identity line and core
 /// instructions), shown in Settings as reference and as the starting text
 /// when replacing it.
-String defaultCoreSystemPrompt({String productName = 'BaoCode'}) =>
+String defaultCoreSystemPrompt({String productName = 'Open-BaoCode'}) =>
     '${identityLine(productName: productName)}\n\n'
     '${coreInstructions(productName: productName)}';
 

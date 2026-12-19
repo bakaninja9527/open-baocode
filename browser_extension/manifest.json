@@ -4,7 +4,7 @@
   "version": "0.2.1",
   "description": "__MSG_description__",
   "default_locale": "en",
-  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAw/z7XPTL8VYzRrKO5N7N14kL3MuvHD528smBkU6Odvd3L4/BHTaNmtwhOhEEE1q6DamfoekiwcgQWM2aoH32QAi1La7ZM7MXpFsQYkFQh8G7rbzrX5eronOSiPEeoeiXUNyNgnk4jxSAr0HKc7oiFzKtw7lAEXf83A0dFSbhNrLwRZIAqqA9s1qHNeglbG2j7UBf4C92NpdQXqJzs00MXb2gMh7IWIQwigL61nQtS2ZJKkWMTJJpE6TPiqGYiMEpBSjazUOcNzu28/X03iuPUVNgEzWbKe1DvqIOr7keI2QCnOlC2PkWIx2oNQnBZWgQsvffpdakemj7YC/MTIoyywIDAQAB",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAusUuXMp5GnNQyTSylOAG+Q02+rbv+XN4XsHPp5DIVPcj0IiaHYp1z6NxQWFaCELHtHTH9JGGImgMYSrOZTvyBlp4gnqOY51S15DsfRx1I4cQafvcEGkdKDpvak3CxeZgF1YUgUBPjAvO0s6BnNfl3BvqWaLMTQu2bnM6WaCYpUABNJSqRxX3oke9sC8Ts6YJ8n7XAg6BTwM6iJzQ1m/7wChuy1ZX+gPeNl1rajRNXNTeFVnTwhKntKV52UEumVbkOM4u/ZXXdKOIC+0+TZC39xGUAcj5k8HjIMKQWxOtT2pCxBsRfY8FuTIWasjYsutdl97hx90gKxwvGPVrNs2lQQIDAQAB",
   "minimum_chrome_version": "125",
   "background": {
     "service_worker": "background.js"
@@ -18,7 +18,7 @@
     "alarms"
   ],
   "action": {
-    "default_title": "BaoCode",
+    "default_title": "Open-BaoCode",
     "default_icon": {
       "16": "icons/icon-16.png",
       "32": "icons/icon-32.png"

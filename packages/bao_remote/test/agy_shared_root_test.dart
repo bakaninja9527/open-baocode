@@ -69,36 +69,36 @@ void main() {
       expect(resolveGuiDataDir(env), equals(AppPaths.dataDir(env)));
     });
 
-    test('respects BAOCODE_DATA_DIR over config-dir.json and default', () {
+    test('respects OPEN_BAOCODE_DATA_DIR over config-dir.json and default', () {
       final home = p.join(tempDir.path, 'home');
       final pointerTarget = p.join(tempDir.path, 'from-pointer');
       final envTarget = p.join(tempDir.path, 'from-env');
 
-      File(p.join(home, '.baocode', 'config-dir.json'))
+      File(p.join(home, '.open-baocode', 'config-dir.json'))
         ..parent.createSync(recursive: true)
         ..writeAsStringSync(jsonEncode({'dataDir': pointerTarget}));
 
       final env = {
         'HOME': home,
         'USERPROFILE': home,
-        'BAOCODE_DATA_DIR': envTarget,
+        'OPEN_BAOCODE_DATA_DIR': envTarget,
       };
       expect(resolveGuiDataDir(env), equals(p.normalize(envTarget)));
     });
 
-    test('expands leading ~ in BAOCODE_DATA_DIR and config-dir.json', () {
+    test('expands leading ~ in OPEN_BAOCODE_DATA_DIR and config-dir.json', () {
       final home = p.join(tempDir.path, 'home');
       final envWithTilde = {
         'HOME': home,
         'USERPROFILE': home,
-        'BAOCODE_DATA_DIR': '~/custom-data',
+        'OPEN_BAOCODE_DATA_DIR': '~/custom-data',
       };
       expect(
         resolveGuiDataDir(envWithTilde),
         equals(p.normalize(p.join(home, 'custom-data'))),
       );
 
-      File(p.join(home, '.baocode', 'config-dir.json'))
+      File(p.join(home, '.open-baocode', 'config-dir.json'))
         ..parent.createSync(recursive: true)
         ..writeAsStringSync(jsonEncode({'dataDir': '~/pointer-data'}));
 
@@ -113,9 +113,10 @@ void main() {
       'ignores malformed or relative config-dir.json and falls back to default',
       () {
         final home = p.join(tempDir.path, 'home');
-        final pointerFile = File(p.join(home, '.baocode', 'config-dir.json'))
-          ..parent.createSync(recursive: true)
-          ..writeAsStringSync('{not-valid-json');
+        final pointerFile =
+            File(p.join(home, '.open-baocode', 'config-dir.json'))
+              ..parent.createSync(recursive: true)
+              ..writeAsStringSync('{not-valid-json');
 
         final env = {
           'HOME': home,
@@ -148,38 +149,35 @@ void main() {
       expect(resolved, equals(p.join(AppPaths.dataDir(env), 'antigravity')));
     });
 
-    test(
-      'respects BAOCODE_DATA_DIR and config-dir.json for default serverDataDir',
-      () {
-        final home = p.join(tempDir.path, 'home');
-        final defaultServerData = p.join(home, '.baocode-server', 'data');
-        final customGuiDir = p.join(tempDir.path, 'gui-data');
+    test('respects OPEN_BAOCODE_DATA_DIR and config-dir.json for default serverDataDir', () {
+      final home = p.join(tempDir.path, 'home');
+      final defaultServerData = p.join(home, '.baocode-server', 'data');
+      final customGuiDir = p.join(tempDir.path, 'gui-data');
 
-        File(p.join(home, '.baocode', 'config-dir.json'))
-          ..parent.createSync(recursive: true)
-          ..writeAsStringSync(jsonEncode({'dataDir': customGuiDir}));
+      File(p.join(home, '.open-baocode', 'config-dir.json'))
+        ..parent.createSync(recursive: true)
+        ..writeAsStringSync(jsonEncode({'dataDir': customGuiDir}));
 
-        final env = {'HOME': home, 'USERPROFILE': home};
-        expect(
-          resolveSharedAgyRoot(
-            serverDataDir: defaultServerData,
-            defaultServerDataDir: defaultServerData,
-            environment: env,
-          ),
-          equals(p.join(customGuiDir, 'antigravity')),
-        );
+      final env = {'HOME': home, 'USERPROFILE': home};
+      expect(
+        resolveSharedAgyRoot(
+          serverDataDir: defaultServerData,
+          defaultServerDataDir: defaultServerData,
+          environment: env,
+        ),
+        equals(p.join(customGuiDir, 'antigravity')),
+      );
 
-        final envOverrideDir = p.join(tempDir.path, 'env-gui-data');
-        expect(
-          resolveSharedAgyRoot(
-            serverDataDir: defaultServerData,
-            defaultServerDataDir: defaultServerData,
-            environment: {...env, 'BAOCODE_DATA_DIR': envOverrideDir},
-          ),
-          equals(p.join(envOverrideDir, 'antigravity')),
-        );
-      },
-    );
+      final envOverrideDir = p.join(tempDir.path, 'env-gui-data');
+      expect(
+        resolveSharedAgyRoot(
+          serverDataDir: defaultServerData,
+          defaultServerDataDir: defaultServerData,
+          environment: {...env, 'OPEN_BAOCODE_DATA_DIR': envOverrideDir},
+        ),
+        equals(p.join(envOverrideDir, 'antigravity')),
+      );
+    });
 
     test(
       'keeps custom --data isolated from GUI storage and skips adoption',
@@ -228,42 +226,45 @@ void main() {
       final managed = ManagedAgy(resolved);
       expect(managed.versionSync(), equals('1.7.0'));
       final oauth = File(p.join(managed.home, 'antigravity-cli', 'oauth.json'));
-      expect(oauth.existsSync(), isTrue);
+      expect(oauth.existsSync(), isFalse);
       expect(
-        (jsonDecode(oauth.readAsStringSync()) as Map)['token'],
-        equals('ssh-login-token'),
+        File(
+          p.join(
+            defaultServerData,
+            'antigravity',
+            'home',
+            'antigravity-cli',
+            'oauth.json',
+          ),
+        ).existsSync(),
+        isTrue,
       );
     });
   });
 
   group('adoptLegacyAgyRoot', () {
-    test(
-      'migrates bin, home, and top-level marker files when target is empty',
-      () {
-        final legacy = p.join(tempDir.path, 'legacy');
-        final target = p.join(tempDir.path, 'target');
-        _writeFakeInstall(
-          legacy,
-          version: '1.8.0',
-          authToken: 'legacy-token',
-          topLevelMarker: '1.8.0',
-        );
+    test('adopts only the CLI binary, leaving login and state files at their source', () {
+      final legacy = p.join(tempDir.path, 'legacy');
+      final target = p.join(tempDir.path, 'target');
+      _writeFakeInstall(
+        legacy,
+        version: '1.8.0',
+        authToken: 'legacy-token',
+        topLevelMarker: '1.8.0',
+      );
 
-        adoptLegacyAgyRoot(legacyRoot: legacy, targetRoot: target);
+      adoptLegacyAgyRoot(legacyRoot: legacy, targetRoot: target);
 
-        final managed = ManagedAgy(target);
-        expect(managed.versionSync(), equals('1.8.0'));
-        expect(
-          File(p.join(managed.home, 'antigravity-cli', 'oauth.json'))
-              .readAsStringSync(),
-          contains('legacy-token'),
-        );
-        expect(
-          File(p.join(target, 'current')).readAsStringSync(),
-          equals('1.8.0'),
-        );
-      },
-    );
+      final managed = ManagedAgy(target);
+      expect(managed.versionSync(), equals('1.8.0'));
+      expect(Directory(managed.home).existsSync(), isFalse);
+      expect(File(p.join(target, 'current')).existsSync(), isFalse);
+      expect(
+        File(p.join(legacy, 'home', 'antigravity-cli', 'oauth.json'))
+            .existsSync(),
+        isTrue,
+      );
+    });
 
     test(
       'never overwrites existing target binary, login, or top-level marker',
@@ -299,7 +300,7 @@ void main() {
       },
     );
 
-    test('handles partial state: target has bin only -> adopts home only', () {
+    test('existing binary never imports the other profile', () {
       final legacy = p.join(tempDir.path, 'legacy');
       final target = p.join(tempDir.path, 'target');
       _writeFakeInstall(legacy, version: '1.5.0', authToken: 'ssh-token');
@@ -311,8 +312,8 @@ void main() {
       expect(managed.versionSync(), equals('1.9.0'));
       expect(
         File(p.join(managed.home, 'antigravity-cli', 'oauth.json'))
-            .readAsStringSync(),
-        contains('ssh-token'),
+            .existsSync(),
+        isFalse,
       );
     });
 
@@ -349,8 +350,8 @@ void main() {
       expect(managed.versionSync(), equals('1.7.2'));
       expect(
         File(p.join(managed.home, 'antigravity-cli', 'oauth.json'))
-            .readAsStringSync(),
-        contains('ssh-token'),
+            .existsSync(),
+        isFalse,
       );
     });
 
@@ -372,8 +373,8 @@ void main() {
       expect(copiedExe.statSync().mode & 0x49, isNonZero);
       expect(
         File(p.join(managed.home, 'antigravity-cli', 'oauth.json'))
-            .readAsStringSync(),
-        contains('ro-token'),
+            .existsSync(),
+        isFalse,
       );
     }, skip: Platform.isWindows ? 'POSIX chmod test' : null);
   });

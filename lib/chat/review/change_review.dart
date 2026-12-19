@@ -1,16 +1,25 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:bao_agent/encoding.dart';
+import 'package:bao_shared/encoding.dart';
+import 'package:bao_remote/review.dart' show diffLines, isBinary;
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
+import '../../kernel/change_origin.dart';
+import '../../ide/git/git_model.dart' show IdeGitStatus;
+import '../../ide/git/git_service.dart' show IdeGitService;
 import '../../platform/native_path.dart';
 import '../../remote/remote_location.dart';
 import '../auto_keep_changes_setting.dart';
 import '../chat_models.dart';
 import 'review_store.dart';
 import 'unpatch.dart';
+
+part 'change_journal.dart';
+part 'frozen_changes.dart';
+part 'native_changes.dart';
+part 'omp_changes.dart';
 
 /// A file the agent changed: what it was before, and what the agent left.
 class _Entry {
@@ -152,6 +161,7 @@ class ChangeReview extends ChangeNotifier {
     String? session,
     bool Function()? autoKeep,
   }) async {
+    final remote = RemoteLocation.isRemote(root);
     final store = await openReviewStore(root);
     if (store == null) return null;
     // A remote project's paths are its host's (POSIX), whatever this
@@ -166,16 +176,16 @@ class ChangeReview extends ChangeNotifier {
         paths: paths,
         realRoot: realRoot,
         autoKeep: autoKeep,
-      );
+      ).._remote = remote;
     }
-    return resume(
+    return (await resume(
       store,
       session,
       root: root,
       paths: paths,
       realRoot: realRoot,
       autoKeep: autoKeep,
-    );
+    )).._remote = remote;
   }
 
   /// The review over [store], with the changes [session] left pending.
@@ -199,6 +209,154 @@ class ChangeReview extends ChangeNotifier {
   }
 
   final ReviewStore _store;
+  late final ChangeJournal journal = ChangeJournal._(this);
+  bool _remote = false;
+
+  Future<void> get snapshotsReady => _queue;
+
+  /// [candidates] are real user turns in conversation order, not tool
+  /// completion order. A read has a place in the same queue as snapshots.
+  Future<FrozenChanges> freeze(
+    Iterable<String> candidates, {
+    bool latest = true,
+    Set<String>? paths,
+  }) async {
+    final turns = candidates.toList();
+    FrozenChanges? result;
+    Object? problem;
+    await _enqueue(() async {
+      try {
+        result = await journal._freeze(turns, latest: latest, paths: paths);
+      } on Object catch (error) {
+        problem = error;
+      }
+    });
+    return result ??
+        (throw ReviewUnavailable(
+          problem?.toString() ??
+              failure ??
+              'The requested snapshot is unavailable.',
+        ));
+  }
+
+  /// Only on an explicit request for the entire working tree. Work in a
+  /// temporary journal so this never alters the normal review or rewind.
+  Future<FrozenChanges> freezeUncommitted({Set<String>? paths}) async {
+    await _queue;
+    if (_remote || _failure != null || _disposed) {
+      throw const ReviewUnavailable('The local project is unavailable.');
+    }
+    final git = IdeGitService(root);
+    final state = await git.reviewStatus();
+    if (state == null) throw const ReviewUnavailable('No Git worktree.');
+    final head = await git.revParse('HEAD');
+    if (head == null && !state.head.unborn) {
+      throw const ReviewUnavailable('The Git baseline is unknown.');
+    }
+    final captured = ChangeJournal._(this);
+    const source = ChangeOrigin('working-tree', engine: 'git');
+    captured._warn(source.turn, 'unattributed');
+    if (state.didHitLimit) captured._warn(source.turn, 'fileLimit');
+    final selected = paths?.map(_key).toSet();
+    final seen = <String>{};
+    for (final resource in state.resources) {
+      final key = _key(resource.path);
+      if (selected != null && !selected.contains(key)) continue;
+      if (!seen.add(key)) continue;
+      if (seen.length > 200) {
+        captured._warn(source.turn, 'fileLimit');
+        break;
+      }
+      final from = resource.originalPath == null
+          ? null
+          : _key(resource.originalPath!);
+      if (!await captured._eligible(key) ||
+          (from != null && !await captured._eligible(from))) {
+        captured._warn(source.turn, 'excluded');
+        continue;
+      }
+      final flags = {
+        'unattributed',
+        if (resource.status.isConflict) 'conflict',
+      };
+      ReviewBlob? after;
+      ReviewBlob? before;
+      try {
+        after = await _store.take(key);
+      } on Exception {
+        flags.add('unknownAfter');
+      }
+      if (head != null &&
+          !const {
+            IdeGitStatus.indexAdded,
+            IdeGitStatus.untracked,
+            IdeGitStatus.intentToAdd,
+            IdeGitStatus.indexCopied,
+          }.contains(resource.status)) {
+        try {
+          final bytes = await git.showBytes(
+            head,
+            resource.originalPath ?? resource.path,
+          );
+          before = await _store.store(bytes, mode: after?.mode ?? '100644');
+        } on Exception {
+          flags.add('unknownBefore');
+        }
+      }
+      final edit = captured._begin(
+        source,
+        key,
+        before,
+        flags: flags,
+        movedFrom: resource.status == IdeGitStatus.indexRenamed ? from : null,
+        live: false,
+      );
+      captured._finish(edit, after);
+    }
+    if (head != await git.revParse('HEAD')) {
+      throw const ReviewUnavailable('HEAD changed. Retry.');
+    }
+    return captured._freeze([source.turn], latest: false);
+  }
+
+  Future<void> beforeCommand(ChangeOrigin source, String command) =>
+      _enqueue(() async {
+        try {
+          await journal._beforeCommand(source, command);
+        } on Object {
+          journal._warn(source.turn, 'partial');
+        }
+      });
+
+  void command(ChangeOrigin source, String command, String status) {
+    unawaited(
+      _enqueue(() async {
+        journal._command(source, command, status);
+        if (status != 'running' && status != 'background') {
+          try {
+            await journal._afterCommand(source, status);
+          } on Object {
+            journal._warn(source.turn, 'partial');
+          }
+        }
+        await _persist();
+      }),
+    );
+  }
+
+  void nativeChanges(ChangeOrigin source, Map<String, Object?> event) {
+    unawaited(
+      _enqueue(() async {
+        try {
+          await _nativeChanges(source, event);
+        } on Object {
+          journal._warn(source.turn, 'nativePatchUnavailable');
+        }
+        await _persist();
+      }),
+    );
+  }
+
   final p.Context _paths;
   final bool Function() _autoKeep;
 
@@ -237,16 +395,9 @@ class ChangeReview extends ChangeNotifier {
     }
   }
 
-  /// [key]'s file is [blob] as the agent left it: what [turn] (else the
-  /// last that changed it) left.
+  // A missing start is a gap. Never rewrite a different turn's snapshot.
   void _stepAfter(String? turn, String key, ReviewBlob? blob) {
-    final step =
-        _turns[turn]?[key] ??
-        _turns.values.lastWhere(
-          (files) => files.containsKey(key),
-          orElse: () => const {},
-        )[key];
-    step?.after = blob;
+    if (turn != null) _turns[turn]?[key]?.after = blob;
   }
 
   List<FileChange> _changes = const [];
@@ -270,7 +421,12 @@ class ChangeReview extends ChangeNotifier {
     unawaited(
       _enqueue(() async {
         // Nothing yet: nothing to keep.
-        if (_entries.isEmpty && _unseen.isEmpty && _turns.isEmpty) return;
+        if (_entries.isEmpty &&
+            _unseen.isEmpty &&
+            _turns.isEmpty &&
+            journal.isEmpty) {
+          return;
+        }
         await _persist();
         if (before != null) await _store.forget(before);
       }),
@@ -295,6 +451,7 @@ class ChangeReview extends ChangeNotifier {
   void abandon(String reason) {
     if (_failure != null) return;
     _failure = reason;
+    journal._close();
     _changes = const [];
     if (!_disposed) notifyListeners();
   }
@@ -305,7 +462,9 @@ class ChangeReview extends ChangeNotifier {
   /// time, as what it was; and what changed in it since the agent last
   /// wrote it is not the agent's. [turn] is the user message whose turn
   /// it is, for [rewind].
-  Future<void> before(String path, {String? turn}) {
+  Future<void> before(String path, {String? turn, ChangeOrigin? origin}) {
+    turn ??= origin?.turn;
+    origin ??= turn == null ? null : ChangeOrigin(turn);
     final key = _key(path);
     return _enqueue(() async {
       final entry = _entries[key];
@@ -314,7 +473,9 @@ class ChangeReview extends ChangeNotifier {
           final now = await _store.take(key);
           _entries[key] = _Entry(now)..writing = 1;
           _stepBefore(turn, key, now);
+          journal._begin(origin, key, now);
         } on Exception {
+          journal._begin(origin, key, null, flags: {'unknownBefore'});
           // Not to be kept (too large): listed once reported, not undone.
         }
         return;
@@ -328,6 +489,7 @@ class ChangeReview extends ChangeNotifier {
         if (!_same(now, entry.after)) await _rebase(entry, key);
       }
       _stepBefore(turn, key, entry.after);
+      journal._begin(origin, key, entry.after, flags: {if (busy) 'conflict'});
     });
   }
 
@@ -357,21 +519,55 @@ class ChangeReview extends ChangeNotifier {
 
   /// The agent wrote [path], or gave up writing it: what it left is its
   /// change (and [turn]'s).
-  Future<void> after(String path, {String? turn}) {
+  Future<void> after(
+    String path, {
+    String? turn,
+    ChangeOrigin? origin,
+    bool failed = false,
+  }) {
     final key = _key(path);
+    final source = origin ?? (turn == null ? null : ChangeOrigin(turn));
     return _enqueue(() async {
+      final pending = journal._pending(key, source);
+      final owner = pending?.source.turn ?? source?.turn;
+      final start =
+          pending ??
+          journal._begin(
+            source,
+            key,
+            null,
+            flags: {'unknownBefore'},
+            live: false,
+          );
       final entry = _entries[key];
-      if (entry == null) return;
+      if (entry == null) {
+        try {
+          journal._finish(
+            start,
+            await _store.take(key),
+            flags: {if (failed) 'failed'},
+          );
+        } on Exception {
+          journal._finish(start, null, flags: {'unknownAfter'});
+        }
+        await _persist();
+        return;
+      }
       if (entry.writing > 0) entry.writing--;
-      await _taken(entry, key, turn: turn);
+      try {
+        await _taken(entry, key, turn: pending == null ? null : owner);
+        journal._finish(start, entry.after, flags: {if (failed) 'failed'});
+      } on Exception {
+        journal._finish(start, null, flags: {'unknownAfter'});
+        _entries.remove(key);
+      }
       if (_autoKeep() && entry.writing == 0) _entries.remove(key);
       await _refresh();
       await _persist();
     });
   }
 
-  /// [entry]'s file as it is now is what the agent left (in [turn], else
-  /// the last turn that changed it).
+  /// Update the UI state. Only a matched edit can update a rewind step.
   Future<void> _taken(_Entry entry, String key, {String? turn}) async {
     final now = await _store.take(key);
     entry
@@ -384,10 +580,17 @@ class ChangeReview extends ChangeNotifier {
   /// The agent edited [change]'s file, which was [original] before: told
   /// once the edit is made, by a kernel that does not tell [before] (or
   /// tells this as well).
-  void report(FileChange change, {FileOriginal? original}) {
+  void report(
+    FileChange change, {
+    FileOriginal? original,
+    ChangeOrigin? origin,
+  }) {
     final key = _key(change.path);
     unawaited(
       _enqueue(() async {
+        if (origin != null && !journal._has(origin, key)) {
+          await _observed(origin, key, original: original);
+        }
         if (_entries[key] case final entry?) {
           // Its last edit done: what it left, once more.
           if (entry.writing == 0) await _taken(entry, key);
@@ -462,12 +665,33 @@ class ChangeReview extends ChangeNotifier {
   /// Looks at its files again, as a turn ends: what changed since is not
   /// the agent's, and edits it began and did not tell the end of (denied,
   /// stopped) are over.
-  Future<void> look() => _enqueue(() async {
+  Future<void> look({
+    String? turn,
+    bool interrupted = false,
+  }) => _enqueue(() async {
+    if (turn != null) {
+      await _nativeFallback(turn);
+      if (interrupted) journal._warn(turn, 'interrupted');
+    }
     final autoKeep = _autoKeep();
     for (final MapEntry(key: path, value: entry) in _entries.entries) {
       if (entry.writing > 0) {
-        entry.writing = 0;
+        final open = journal._writing[path]?.toList() ?? const <JournalEdit>[];
+        final ended = open
+            .where(
+              (e) =>
+                  turn == null ||
+                  (e.source.turn == turn &&
+                      (interrupted ||
+                          (e.source.agent == null && e.source.task == null))),
+            )
+            .toList();
+        if (open.isNotEmpty && ended.isEmpty) continue;
+        entry.writing = open.length - ended.length;
         await _taken(entry, path);
+        for (final e in ended) {
+          journal._finish(e, entry.after, flags: {'incomplete'});
+        }
         continue;
       }
       if (autoKeep) continue;
@@ -689,7 +913,7 @@ class ChangeReview extends ChangeNotifier {
   bool _forget(Set<String> turns) {
     final before = _turns.length;
     _turns.removeWhere((turn, _) => turns.contains(turn));
-    return _turns.length != before;
+    return journal._forget(turns) || _turns.length != before;
   }
 
   /// Each file [turns] changed, with what each of them did to it in the
@@ -854,11 +1078,13 @@ class ChangeReview extends ChangeNotifier {
       for (final MapEntry(key: path, value: entry) in _entries.entries)
         if (entry.pending) path: entry,
     };
-    final nothing = kept.isEmpty && _unseen.isEmpty && _turns.isEmpty;
+    final nothing =
+        kept.isEmpty && _unseen.isEmpty && _turns.isEmpty && journal.isEmpty;
     final data = nothing
         ? ''
         : jsonEncode({
             'version': 5,
+            if (!journal.isEmpty) 'journal': journal._json(),
             'entries': {
               for (final MapEntry(key: path, value: entry) in kept.entries)
                 path: entry.toJson(),
@@ -892,6 +1118,7 @@ class ChangeReview extends ChangeNotifier {
         session,
         data,
         blobs: [
+          ...journal._blobs,
           for (final entry in kept.values) ...[?entry.base, ?entry.after],
           for (final files in _turns.values)
             for (final step in files.values) ...[?step.before, ?step.after],
@@ -899,6 +1126,7 @@ class ChangeReview extends ChangeNotifier {
       );
     }
     _persisted = record;
+    if (!_disposed && !journal.isEmpty) notifyListeners();
   }
 
   Future<void> _load(String session) async {
@@ -946,6 +1174,26 @@ class ChangeReview extends ChangeNotifier {
                 if (step is Map<String, Object?>) path: _Step.fromJson(step),
             };
           }
+        }
+      }
+      try {
+        journal._load(json['journal'] as Map?);
+      } on Object {
+        // An optional log cannot invalidate an existing rewind history.
+        journal._forget({...journal._order});
+      }
+      // Before the journal, only the first and last versions were kept.
+      for (final turn in _turns.entries) {
+        if (journal._order.contains(turn.key)) continue;
+        for (final file in turn.value.entries) {
+          final edit = journal._begin(
+            ChangeOrigin(turn.key),
+            file.key,
+            file.value.before,
+            flags: {'legacy'},
+            live: false,
+          );
+          journal._finish(edit, file.value.after);
         }
       }
       _persisted = '$session\x00$data';
@@ -996,6 +1244,7 @@ class ChangeReview extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    journal._close();
     super.dispose();
   }
 }

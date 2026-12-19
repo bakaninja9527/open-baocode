@@ -4,7 +4,7 @@ import 'dart:isolate';
 import 'dart:math' show min;
 import 'dart:typed_data';
 
-import 'package:bao_agent/encoding.dart';
+import 'package:bao_shared/encoding.dart';
 import 'package:path/path.dart' as p;
 
 import 'git_ignore.dart';

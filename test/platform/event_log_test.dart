@@ -44,7 +44,7 @@ void main() {
     expect(
       lines.first,
       startsWith(
-        '--- BaoCode $appVersionString · ${Platform.operatingSystem} ',
+        '--- Open-BaoCode $appVersionString · ${Platform.operatingSystem} ',
       ),
     );
     expect(lines.first, endsWith('pid $pid ---'));
@@ -59,7 +59,7 @@ void main() {
     log().record('app', 'second run');
 
     final text = File(log().path).readAsStringSync();
-    expect(RegExp('--- BaoCode').allMatches(text), hasLength(2));
+    expect(RegExp('--- Open-BaoCode').allMatches(text), hasLength(2));
     expect(text.indexOf('first run'), lessThan(text.indexOf('second run')));
   });
 
@@ -115,7 +115,7 @@ void main() {
       clock: () => DateTime(2026, 10, 16, 12, 40),
       crashSince: (since) {
         asked = since;
-        return 'BaoCode-2026-10-16-123320.ips: EXC_BAD_ACCESS (SIGSEGV)';
+        return 'Open-BaoCode-2026-10-16-123320.ips: EXC_BAD_ACCESS (SIGSEGV)';
       },
     );
     opened.add(next);
@@ -126,7 +126,7 @@ void main() {
       File(log().path).readAsStringSync(),
       contains(
         'ended without saying how, after 2026-10-16T12:33:19.000: crash '
-        'report BaoCode-2026-10-16-123320.ips: EXC_BAD_ACCESS (SIGSEGV)\n',
+        'report Open-BaoCode-2026-10-16-123320.ips: EXC_BAD_ACCESS (SIGSEGV)\n',
       ),
     );
   });
@@ -158,14 +158,14 @@ void main() {
         isNot(contains('ended without saying how')),
       );
 
-      completer.complete('BaoCode-2026-10-16-123320.ips: EXC_CRASH (SIGABRT)');
+      completer.complete('Open-BaoCode-2026-10-16-123320.ips: EXC_CRASH (SIGABRT)');
       await next.pendingCrashLookup;
 
       expect(
         File(next.path).readAsStringSync(),
         contains(
           'ended without saying how, after 2026-10-16T12:33:19.000: crash '
-          'report BaoCode-2026-10-16-123320.ips: EXC_CRASH (SIGABRT)\n',
+          'report Open-BaoCode-2026-10-16-123320.ips: EXC_CRASH (SIGABRT)\n',
         ),
       );
     },
@@ -208,7 +208,7 @@ void main() {
       next.record('app', 'started again');
       next.close();
 
-      completer.complete('BaoCode-2026-10-16-123320.ips: EXC_CRASH (SIGABRT)');
+      completer.complete('Open-BaoCode-2026-10-16-123320.ips: EXC_CRASH (SIGABRT)');
       await next.pendingCrashLookup;
 
       expect(
@@ -268,7 +268,7 @@ void main() {
     events.flush();
 
     final text = File(events.path).readAsStringSync();
-    expect(RegExp('--- BaoCode').allMatches(text), hasLength(1));
+    expect(RegExp('--- Open-BaoCode').allMatches(text), hasLength(1));
     expect(text, contains('[app] before close\n'));
     expect(text, contains('[app] after reopen\n'));
   });

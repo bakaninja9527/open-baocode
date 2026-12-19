@@ -139,7 +139,7 @@ void main() {
     expect(find.textContaining('installed there if it has none'), findsOne);
     await tester.tap(find.text('Built-in'));
     await tester.pump();
-    expect(find.textContaining('upstreams of Settings'), findsOne);
+    expect(find.textContaining('providers in Settings → Channels'), findsOne);
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect((await result)!.server.core, SshCore.builtin);

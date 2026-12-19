@@ -1,4 +1,4 @@
-export 'package:bao_remote/acp.dart'
+export 'package:bao_shared/conversation/handoff.dart'
     show
         handoffBudget,
         handoffReminder,

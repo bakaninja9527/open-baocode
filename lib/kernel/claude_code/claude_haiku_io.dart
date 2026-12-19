@@ -147,7 +147,7 @@ Future<ClaudeTimedAnswer> timeAgyAnswer(
   try {
     if (await agy.version() == null) {
       throw const ClaudeHaikuException(
-        'Antigravity is not installed. Install it in Settings → Models → Antigravity.',
+        'Antigravity is not installed. Install it in Settings → Channels → Antigravity.',
       );
     }
     if (cancelled) throw const ClaudeHaikuCancelled();
@@ -283,7 +283,7 @@ Future<ClaudeTimedAnswer> timeAgyAnswer(
     if (cancelled) throw const ClaudeHaikuCancelled();
     throw ClaudeHaikuException(
       error.signIn
-          ? 'Sign in to Antigravity in Settings → Models → Antigravity.'
+          ? 'Sign in to Antigravity in Settings → Channels → Antigravity.'
           : '$error',
     );
   } on TimeoutException {
@@ -344,8 +344,10 @@ Future<(String, int)> _run(
   ClaudeHaikuTools? tools,
   void Function()? onStart,
 }) async {
-  if (ClaudeCore.current() == ClaudeCore.builtin ||
-      claudeHaikuBuiltinOnly(env, model)) {
+  if (retiredHaikuRoute(env, model)) {
+    throw const ClaudeHaikuException(ProviderProtocol.retiredMessage);
+  }
+  if (ClaudeCore.current() == ClaudeCore.builtin) {
     return _runBuiltin(
       system,
       prompt,
@@ -560,26 +562,23 @@ Future<(String, int)> _runBuiltin(
   }
 }
 
-/// Whether [env] points Claude Code at an upstream only BaoCode's own core
-/// runs on, through the proxy's `/p/<provider>`, or [model] is one of
-/// such an upstream's (Antigravity's: see ModelProviders.builtinCoreOnly).
+/// Never delegate an archived route to a fallback runtime.
 @visibleForTesting
-bool claudeHaikuBuiltinOnly(
+bool retiredHaikuRoute(
   Map<String, String>? env,
   String? model, {
   ModelProviders? providers,
 }) {
   providers ??= ModelProviders.current;
-  if (parseModelRef(model) case (:final provider, model: _)
-      when providers.provider(provider)?.protocol ==
-          ProviderProtocol.antigravity) {
-    return true;
-  }
+  if (providers.retiredSelection(model)) return true;
   final base = env?[ClaudeModelVariables.baseUrl];
   if (base == null) return false;
   final segments = Uri.tryParse(base)?.pathSegments ?? const [];
   final at = segments.indexOf('p');
   if (at < 0 || at + 1 >= segments.length) return false;
   final provider = providers.provider(segments[at + 1]);
-  return provider != null && providers.builtinCoreOnly(provider);
+  return provider != null &&
+      (provider.protocol.retired ||
+          provider.model(model ?? '')?.protocol?.retired == true ||
+          providers.hasRetiredRole(provider));
 }

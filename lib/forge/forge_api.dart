@@ -679,7 +679,7 @@ class GitHubApi extends ForgeApi {
         'PUT',
         '/repos/${repo.path}/contents/$path',
         json: {
-          'message': 'Add a picture from BaoCode Stash',
+          'message': 'Add a picture from Open-BaoCode Stash',
           'content': base64Encode(bytes),
           'branch': assetsBranch,
         },
@@ -715,8 +715,8 @@ class GitHubApi extends ForgeApi {
               'mode': '100644',
               'type': 'blob',
               'content':
-                  'Pictures of the issues opened from BaoCode\'s '
-                  'Stash (https://baocode.dev).\n',
+                  'Pictures of the issues opened from Open-BaoCode\'s '
+                  'Stash (https://github.com/bakaninja9527/open-baocode).\n',
             },
           ],
         },
@@ -725,7 +725,7 @@ class GitHubApi extends ForgeApi {
         'POST',
         '$at/git/commits',
         json: {
-          'message': 'BaoCode Stash pictures',
+          'message': 'Open-BaoCode Stash pictures',
           'tree': tree['sha'],
           'parents': const <String>[],
         },
@@ -1323,7 +1323,7 @@ class GiteeApi extends ForgeApi {
         'POST',
         '/repos/${repo.path}/contents/$path',
         form: {
-          'message': 'Add a picture from BaoCode Stash',
+          'message': 'Add a picture from Open-BaoCode Stash',
           'content': base64Encode(bytes),
           'branch': branch,
         },

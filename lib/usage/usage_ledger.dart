@@ -400,10 +400,20 @@ class UsageLedger extends ChangeNotifier {
     _notifySoon();
   }
 
+  @override
+  void removeListener(VoidCallback listener) {
+    super.removeListener(listener);
+    if (!hasListeners) {
+      _notify?.cancel();
+      _notify = null;
+    }
+  }
+
   /// Tells the listeners once for a burst: with subagents at work, calls
   /// begin, are kept and end many times a second, and each page told sums
   /// its calls up again.
   void _notifySoon() {
+    if (!hasListeners) return;
     _notify ??= Timer(const Duration(milliseconds: 250), () {
       _notify = null;
       notifyListeners();

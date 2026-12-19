@@ -49,7 +49,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get languageSettingsDisplayLanguage => '显示语言';
 
   @override
-  String get languageSettingsDescription => 'BaoCode 的菜单、视图和消息所用的语言。更改立即生效。';
+  String get languageSettingsDescription =>
+      'Open-BaoCode 的菜单、视图和消息所用的语言。更改立即生效。';
 
   @override
   String languageSettingsFollowSystemCurrent(String language) {
@@ -1428,7 +1429,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get menuContextPanel => '上下文面板';
 
   @override
-  String get menuAboutBaoCode => '关于 BaoCode';
+  String get menuAboutBaoCode => '关于 Open-BaoCode';
 
   @override
   String get windowShowSidebar => '显示侧边栏';
@@ -1467,14 +1468,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sidePanelTerminal => '终端';
 
   @override
-  String get browserOtherApp => '另一个 BaoCode 已连接浏览器。';
+  String get browserOtherApp => '另一个 Open-BaoCode 已连接浏览器。';
 
   @override
   String get browserWatchTitle => '正在看你在浏览器里操作';
 
   @override
   String get browserWatchHint =>
-      '请在浏览器的 BaoCode 标签页里操作。完成后点这里的“完成”，或点浏览器工具栏上的 BaoCode 按钮。';
+      '请在浏览器的 Open-BaoCode 标签页里操作。完成后点这里的“完成”，或点浏览器工具栏上的 Open-BaoCode 按钮。';
 
   @override
   String browserWatchSteps(int count) {
@@ -1777,8 +1778,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get windowClose => '关闭';
 
   @override
-  String get aboutDescription =>
-      '智能体以本地进程运行 Claude Code；它们所做的一切——消息、工具、差异和面板——都显示在这里。';
+  String get aboutDescription => '在一个工作区内使用本地编程代理、审阅改动并管理项目。';
 
   @override
   String get agentUntitled => '新对话';
@@ -2951,7 +2951,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String noticeKernelSwitch(String from, String to) {
-    return '上下文已从 $from 无损转到 $to';
+    return '对话已从 $from 切换至 $to';
   }
 
   @override
@@ -3822,10 +3822,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get generalSettingsClaudeCore => '内核';
 
   @override
-  String get generalSettingsClaudeCoreDescription =>
-      'Claude Code CLI：Anthropic 官方程序，沿用本机的登录和配置，用 Claude 订阅请选它。内置：BaoCode 自带，只用 设置 → 模型 里添加的模型。默认：本机装有 Claude Code 时用 CLI，没有时用内置内核；选 CLI 而本机没有时会自动下载。改动对新开的会话生效。';
-
-  @override
   String get generalSettingsClaudeCoreBuiltin => '内置';
 
   @override
@@ -3955,7 +3951,7 @@ class AppLocalizationsZh extends AppLocalizations {
       '关闭窗口时隐藏到这里，Agent 继续在后台运行；它的菜单列出等待你回复的 Agent，也从这里退出应用。';
 
   @override
-  String get trayShow => '显示 BaoCode';
+  String get trayShow => '显示 Open-BaoCode';
 
   @override
   String get trayWaiting => '等待你回复';
@@ -3971,7 +3967,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get trayQuit => '退出 BaoCode';
+  String get trayQuit => '退出 Open-BaoCode';
 
   @override
   String get attentionNeedsInput => '需要你回复';
@@ -5445,7 +5441,7 @@ class AppLocalizationsZh extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'BaoCode 无法识别上下文键 $keys: 此快捷键永远不会生效。',
+      other: 'Open-BaoCode 无法识别上下文键 $keys: 此快捷键永远不会生效。',
     );
     return '$_temp0';
   }
@@ -5522,14 +5518,14 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String kbCannotReadKey(String key) {
-    return 'BaoCode 无法识别按键“$key”: 此快捷键永远不会生效。';
+    return 'Open-BaoCode 无法识别按键“$key”: 此快捷键永远不会生效。';
   }
 
   @override
   String get kbNotSupported => '不支持';
 
   @override
-  String get kbNotSupportedHover => 'BaoCode 没有此命令: 快捷键会保留，但不起作用。';
+  String get kbNotSupportedHover => 'Open-BaoCode 没有此命令: 快捷键会保留，但不起作用。';
 
   @override
   String get kbPressKeys => '先按所需的组合键，再按 Enter 键。';
@@ -5584,24 +5580,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get dataDirChecking => '正在检查文件夹…';
 
   @override
-  String get dataDirAlreadyHolds => '该文件夹中已有 BaoCode 数据';
+  String get dataDirAlreadyHolds => '该文件夹中已有 Open-BaoCode 数据';
 
   @override
-  String get dataDirMoveBack => '将 BaoCode 的数据移回默认文件夹?';
+  String get dataDirMoveBack => '将 Open-BaoCode 的数据移回默认文件夹?';
 
   @override
-  String get dataDirMoveHere => '将 BaoCode 的数据移到此文件夹?';
+  String get dataDirMoveHere => '将 Open-BaoCode 的数据移到此文件夹?';
 
   @override
   String get dataDirUseAsIsDetail =>
-      '重启后 BaoCode 将直接使用那里的数据；不会复制任何内容，当前文件夹中的数据保持不变。';
+      '重启后 Open-BaoCode 将直接使用那里的数据；不会复制任何内容，当前文件夹中的数据保持不变。';
 
   @override
   String get dataDirCopyDetail =>
-      'BaoCode 会将其设置、快捷键、语言服务器和状态复制到那里，并在重启后使用该文件夹。';
+      'Open-BaoCode 会将其设置、快捷键、语言服务器和状态复制到那里，并在重启后使用该文件夹。';
 
   @override
-  String get dataDirOtherFiles => '该文件夹中还有其他文件: 它们会保留，与 BaoCode 自己的文件并存。';
+  String get dataDirOtherFiles => '该文件夹中还有其他文件: 它们会保留，与 Open-BaoCode 自己的文件并存。';
 
   @override
   String get dataDirUseItsData => '使用其中的数据';
@@ -5628,18 +5624,18 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get dataDirRestartTitle => '重启 BaoCode 以使用新的数据文件夹';
+  String get dataDirRestartTitle => '重启 Open-BaoCode 以使用新的数据文件夹';
 
   @override
   String dataDirRestartDetail(String current, String next) {
-    return 'BaoCode 在重启前会继续使用 $current。下次启动时将使用 $next，并询问是否移除旧文件夹中剩余的内容。';
+    return 'Open-BaoCode 在重启前会继续使用 $current。下次启动时将使用 $next，并询问是否移除旧文件夹中剩余的内容。';
   }
 
   @override
   String get dataDirTheNewFolder => '新文件夹';
 
   @override
-  String get quitConfirmMessage => '要退出 BaoCode 吗？';
+  String get quitConfirmMessage => '要退出 Open-BaoCode 吗？';
 
   @override
   String get quitConfirmDetail => '正在运行的 Agent 和终端会一并停止。';
@@ -5676,7 +5672,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get dataDirDescription =>
-      'BaoCode 存放你的设置、快捷键、语言服务器及其自身状态的位置。其他程序也会在此存放文件(如网页视图的缓存)；BaoCode 从不移动或删除这些文件。';
+      'Open-BaoCode 存放你的设置、快捷键、语言服务器及其自身状态的位置。其他程序也会在此存放文件(如网页视图的缓存)；Open-BaoCode 从不移动或删除这些文件。';
 
   @override
   String get dataDirCurrentFolder => '当前文件夹';
@@ -5706,13 +5702,13 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get dataDirSettingUnreadable => '无法读取 BaoCode 的数据文件夹设置';
+  String get dataDirSettingUnreadable => '无法读取 Open-BaoCode 的数据文件夹设置';
 
   @override
-  String get dataDirCannotWrite => 'BaoCode 无法写入其数据文件夹';
+  String get dataDirCannotWrite => 'Open-BaoCode 无法写入其数据文件夹';
 
   @override
-  String get dataDirUnavailable => 'BaoCode 的数据文件夹不可用';
+  String get dataDirUnavailable => 'Open-BaoCode 的数据文件夹不可用';
 
   @override
   String dataDirWhereEnv(String variable) {
@@ -5721,7 +5717,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String dataDirWhereFixPointer(String file) {
-    return '请修复或删除 $file 后重试；只有在你选择其他文件夹时 BaoCode 才会更改它。';
+    return '请修复或删除 $file 后重试；只有在你选择其他文件夹时 Open-BaoCode 才会更改它。';
   }
 
   @override
@@ -5744,11 +5740,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get dataDirChooseAnother => '选择其他文件夹…';
 
   @override
-  String get dataDirRemoveOldTitle => '是否移除 BaoCode 留在之前文件夹中的数据?';
+  String get dataDirRemoveOldTitle => '是否移除 Open-BaoCode 留在之前文件夹中的数据?';
 
   @override
   String dataDirRemoveOldDetail(String current, String items) {
-    return 'BaoCode 现在将数据存放在 $current。只会从之前的文件夹中移除它自己的项目($items)；该文件夹及其中的其他内容都会保留。';
+    return 'Open-BaoCode 现在将数据存放在 $current。只会从之前的文件夹中移除它自己的项目($items)；该文件夹及其中的其他内容都会保留。';
   }
 
   @override
@@ -5762,7 +5758,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String dataDirRemoveOldInUseDetail(String items) {
-    return '$items 中有文件正在使用(可能被其他程序占用)。其余内容均已移除；BaoCode 下次启动时会再次询问是否移除剩下的部分。';
+    return '$items 中有文件正在使用(可能被其他程序占用)。其余内容均已移除；Open-BaoCode 下次启动时会再次询问是否移除剩下的部分。';
   }
 
   @override
@@ -5967,7 +5963,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String shellCommandOccupied(String path, String name) {
-    return '$path 已是其他应用的“$name”命令。要替换为 BaoCode 的吗?';
+    return '$path 已是其他应用的“$name”命令。要替换为 Open-BaoCode 的吗?';
   }
 
   @override
@@ -5988,7 +5984,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get generalSettingsMainWindowDescription =>
-      'BaoCode 启动时打开 Agent 还是 IDE 窗口（IDE 窗口按“恢复窗口”恢复），二者不会同时出现。默认是上次退出时所在的那个。';
+      'Open-BaoCode 启动时打开 Agent 还是 IDE 窗口（IDE 窗口按“恢复窗口”恢复），二者不会同时出现。默认是上次退出时所在的那个。';
 
   @override
   String generalSettingsMainWindowLabel(String name) {
@@ -6091,7 +6087,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String claudePathInUseDownloaded(String version) {
-    return '当前使用：BaoCode 下载的 Claude Code $version';
+    return '当前使用：Open-BaoCode 下载的 Claude Code $version';
   }
 
   @override
@@ -6244,7 +6240,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String generalSettingsShellCommandDescription(String location) {
-    return '在终端中用“code <路径>”在 BaoCode 中打开文件和文件夹。安装位置：$location。';
+    return '在终端中用“code <路径>”在 Open-BaoCode 中打开文件和文件夹。安装位置：$location。';
   }
 
   @override
@@ -6523,13 +6519,13 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get modelsBuiltinName => 'Claude Code（跟随本机配置）';
+  String get modelsBuiltinName => 'Claude Code';
 
   @override
   String get modelsBuiltinDefault => 'Claude Code 默认';
 
   @override
-  String get modelsBuiltinBadge => '内置';
+  String get modelsBuiltinBadge => '本机';
 
   @override
   String get modelsBuiltinDescription => '使用本机的登录和配置，不做任何改动';
@@ -6546,18 +6542,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get modelsDragToReorder => '拖动排序';
 
   @override
-  String get modelsFeaturedWhy => '为什么我看到这个？';
-
-  @override
-  String get modelsFeaturedNote => '这些站点目前已经被官方收录';
-
-  @override
-  String get modelsFeaturedNoteHow => '接入一键导入，即可免费参与收录';
-
-  @override
-  String get modelsFeaturedNoteLink => '我也要接入';
-
-  @override
   String modelsImportTitle(String host) {
     return '从 $host 导入上游';
   }
@@ -6570,9 +6554,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get modelsImportKeyLabel => '密钥';
-
-  @override
-  String get modelsImportListedBadge => '官方收录';
 
   @override
   String get modelsImportNoKey => '无，导入后再填';
@@ -6614,8 +6595,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get modelsImportInvalid => '这个导入链接无法使用';
 
   @override
-  String get modelsImportInvalidDetail =>
-      '链接里需要有 Base URL（http 或 https）和 BaoCode 支持的协议。请让站点重新生成链接，或在 设置 → 模型 中手动添加上游。';
+  String get modelsImportInvalidDetail => '请检查地址和协议，或在「设置 → 渠道」中手动添加供应商。';
 
   @override
   String get modelsAddProvider => '添加上游';
@@ -6666,7 +6646,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get modelsAccountsDescriptionAntigravity =>
-      '用 Google 账号登录，按套餐额度使用 Antigravity 的模型（Gemini、Claude），始终在 BaoCode 内置内核上运行。每组模型各有额度：某组用尽的账号只在这组模型上让给下一个。Google 发现账号在 Antigravity 之外使用时可能封号，请用可以承受损失的账号。';
+      '用 Google 账号登录，按套餐额度使用 Antigravity 的模型（Gemini、Claude），始终在 Open-BaoCode 内置内核上运行。每组模型各有额度：某组用尽的账号只在这组模型上让给下一个。Google 发现账号在 Antigravity 之外使用时可能封号，请用可以承受损失的账号。';
 
   @override
   String get modelsAccountsNone => '还没有账号';
@@ -6705,7 +6685,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get modelsAccountsImportConfirmDetail =>
-      'BaoCode 会安全保存凭据，不修改原文件，导入时也不会主动刷新令牌。但后续续期可能轮换刷新令牌，导致原工具需要重新登录。请只导入你有权使用的凭据。';
+      'Open-BaoCode 会安全保存凭据，不修改原文件，导入时也不会主动刷新令牌。但后续续期可能轮换刷新令牌，导致原工具需要重新登录。请只导入你有权使用的凭据。';
 
   @override
   String get modelsAccountsImportFailed => '无法读取或导入凭据。';
@@ -6986,11 +6966,11 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get agyProtocolDescription =>
-      'BaoCode 通过 ACP（Agent Client Protocol）驱动本机的 Antigravity CLI，不经本地代理。';
+      'Open-BaoCode 通过 ACP（Agent Client Protocol）驱动本机的 Antigravity CLI，不经本地代理。';
 
   @override
   String get agyCliDescription =>
-      'Google 官方的 Antigravity CLI，由 BaoCode 安装并保持最新。BaoCode 只通过官方 ACP 和它通信，完全符合官方 ACP 策略，不会导致封号。';
+      'Google 官方的 Antigravity CLI，由 Open-BaoCode 安装并保持最新。Open-BaoCode 只通过官方 ACP 和它通信，完全符合官方 ACP 策略，不会导致封号。';
 
   @override
   String agyVersion(String version) {
@@ -7056,7 +7036,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get agyQuotaHowWeCheckDetail =>
-      'BaoCode 通过运行官方未修改的 Antigravity CLI 命令查询配额。该命令只执行 CLI 内置的本地 /usage 指令，不触发模型推理、不消耗 token；不会读取系统钥匙串或提取 OAuth 令牌，也不调用未公开的内部接口。查询结果会缓存在本地，仅在你点击刷新或打开上下文窗口面板时按需更新，不做后台轮询。';
+      'Open-BaoCode 通过运行官方未修改的 Antigravity CLI 命令查询配额。该命令只执行 CLI 内置的本地 /usage 指令，不触发模型推理、不消耗 token；不会读取系统钥匙串或提取 OAuth 令牌，也不调用未公开的内部接口。查询结果会缓存在本地，仅在你点击刷新或打开上下文窗口面板时按需更新，不做后台轮询。';
 
   @override
   String get agyQuotaNotChecked => '尚未查询额度，点击刷新获取当前用量。';
@@ -7266,7 +7246,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get modelsRolesDescription =>
-      'Claude Code 在各类工作中使用的模型；未设置时使用当前所选模型。除主模型外，都可以选其他上游的模型，请求会经 BaoCode 的本地代理发过去。';
+      'Claude Code 在各类工作中使用的模型；未设置时使用当前所选模型。除主模型外，都可以选其他上游的模型，请求会经 Open-BaoCode 的本地代理发过去。';
 
   @override
   String get modelsRoleUnset => '未设置';
@@ -7562,7 +7542,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get modelsAuxiliaryAuto => '自动';
 
   @override
-  String get modelsAuxiliaryBuiltin => 'Claude Code Haiku（本机配置）';
+  String get modelsAuxiliaryBuiltin => 'Claude Code Haiku';
 
   @override
   String get settingsSectionUpdates => '更新';
@@ -7571,7 +7551,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get updatesSettingsTitle => '更新';
 
   @override
-  String get updatesSettingsDescription => 'BaoCode 会在 baocode.dev 上检查新版本。';
+  String get updatesSettingsDescription =>
+      'Open-BaoCode 会在 GitHub Releases 上检查新版本。';
 
   @override
   String get updateCurrentVersion => '当前版本';
@@ -7591,31 +7572,31 @@ class AppLocalizationsZh extends AppLocalizations {
   String get updateChecking => '正在检查更新…';
 
   @override
-  String get updateUpToDate => 'BaoCode 已是最新版本。';
+  String get updateUpToDate => 'Open-BaoCode 已是最新版本。';
 
   @override
   String updateAvailable(String version) {
-    return 'BaoCode $version 已发布。';
+    return 'Open-BaoCode $version 已发布。';
   }
 
   @override
   String updateReady(String version) {
-    return 'BaoCode $version 已下载，重启即可完成更新。';
+    return 'Open-BaoCode $version 已下载，重启即可完成更新。';
   }
 
   @override
   String updateDownloading(String version) {
-    return '正在下载 BaoCode $version…';
+    return '正在下载 Open-BaoCode $version…';
   }
 
   @override
   String updateDownloadingProgress(String version, int percent) {
-    return '正在下载 BaoCode $version… $percent%';
+    return '正在下载 Open-BaoCode $version… $percent%';
   }
 
   @override
   String updateMandatory(String version) {
-    return '当前版本的 BaoCode 已停止支持，请更新到 $version。';
+    return '当前版本的 Open-BaoCode 已停止支持，请更新到 $version。';
   }
 
   @override
@@ -7632,7 +7613,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String updateFailed(String error) {
-    return 'BaoCode 更新失败：$error';
+    return 'Open-BaoCode 更新失败：$error';
   }
 
   @override
@@ -7644,11 +7625,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get updateDisabled => '更新已关闭（update.mode 为 \"none\"）。';
 
   @override
-  String get updateUnsupported => '此版本的 BaoCode 不支持自动更新。';
+  String get updateUnsupported => '此版本的 Open-BaoCode 不支持自动更新。';
 
   @override
   String updateManual(String reason) {
-    return 'BaoCode 无法在当前位置自动更新（$reason），请从 baocode.dev 下载新版本。';
+    return 'Open-BaoCode 无法在当前位置自动更新（$reason），请从 GitHub Releases 下载新版本。';
   }
 
   @override
@@ -7656,7 +7637,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String updateUnfinished(String version, String current) {
-    return 'BaoCode $version 没有装上，当前仍是 $current。可以在“设置 → 更新”里重试，或者从 baocode.dev 下载安装。';
+    return 'Open-BaoCode $version 没有装上，当前仍是 $current。可以在“设置 → 更新”里重试，或者从 GitHub Releases 下载安装。';
   }
 
   @override
@@ -7674,7 +7655,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get updateMode => '更新方式';
 
   @override
-  String get updateModeDescription => 'BaoCode 是否自动检查新版本（设置项 update.mode）。';
+  String get updateModeDescription =>
+      'Open-BaoCode 是否自动检查新版本（设置项 update.mode）。';
 
   @override
   String updateModeLabel(String name) {
@@ -7695,7 +7677,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get diagnosticsDescription =>
-      '把 BaoCode 的错误日志和系统记录的崩溃和卡死报告发给开发者，帮助排查问题。只有点击上传时才会发送。';
+      '把 Open-BaoCode 的错误日志和系统记录的崩溃和卡死报告发给开发者，帮助排查问题。只有点击上传时才会发送。';
 
   @override
   String get diagnosticsUpload => '上传…';
@@ -7736,7 +7718,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get diagnosticsUploaded => '已上传。报告编号：';
 
   @override
-  String get diagnosticsUploadedDetail => '把这个编号告诉 BaoCode 开发者，就能找到这份日志。';
+  String get diagnosticsUploadedDetail => '把这个编号告诉 Open-BaoCode 开发者，就能找到这份日志。';
 
   @override
   String diagnosticsOmittedDumps(int count) {
@@ -8014,7 +7996,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get appearanceSettingsReplyImageBrandingDescription =>
-      '将回复复制为图片时，在右下角显示 BaoCode 品牌标识。';
+      '将回复复制为图片时，在右下角显示 Open-BaoCode 品牌标识。';
 
   @override
   String chatDateYearMonthDay(int year, String month, int day) {
@@ -8167,11 +8149,11 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get generalSettingsContextMenuDescription =>
-      '在文件、文件夹及文件夹空白处的右键菜单中加入“用 BaoCode 打开”（新对话）和“用 Fast Ide 打开”（新 IDE 窗口）。';
+      '在文件、文件夹及文件夹空白处的右键菜单中加入“用 Open-BaoCode 打开”（新对话）和“用 Fast Ide 打开”（新 IDE 窗口）。';
 
   @override
   String get generalSettingsContextMenuMacNote =>
-      '访达的扩展开关在系统设置的“扩展”中，也可以在那里开启或关闭 BaoCode 扩展。';
+      '访达的扩展开关在系统设置的“扩展”中，也可以在那里开启或关闭 Open-BaoCode 扩展。';
 
   @override
   String get generalSettingsContextMenuOn => '已开启';
@@ -8404,7 +8386,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get updateButton => '更新';
 
   @override
-  String get tipsSetupTitle => '设置 BaoCode';
+  String get tipsSetupTitle => '设置 Open-BaoCode';
 
   @override
   String tipsSetupCount(int done, int total) {
@@ -8438,7 +8420,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String tipsUpdated(String version, String features) {
-    return 'BaoCode 已更新到 $version。新功能：$features。';
+    return 'Open-BaoCode 已更新到 $version。新功能：$features。';
   }
 
   @override
@@ -8452,7 +8434,7 @@ class AppLocalizationsZh extends AppLocalizations {
       '尚未开启的功能。「显示设置向导」可重新打开设置清单；在 settings.json 中设置 \"workbench.tips.enabled\": false 可关闭所有推荐。';
 
   @override
-  String get tipContextMenuBody => '在右键菜单中直接用 BaoCode 打开文件和文件夹。';
+  String get tipContextMenuBody => '在右键菜单中直接用 Open-BaoCode 打开文件和文件夹。';
 
   @override
   String tipShellCommandTitle(String name) {
@@ -8461,7 +8443,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String tipShellCommandBody(String name) {
-    return '在终端里用 $name <路径> 在 BaoCode 中打开文件夹。';
+    return '在终端里用 $name <路径> 在 Open-BaoCode 中打开文件夹。';
   }
 
   @override
@@ -8475,22 +8457,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get cmdShowSetupGuide => '显示设置向导';
-
-  @override
-  String get cmdStarOnGitHub => '在 GitHub 上为 BaoCode 点 Star';
-
-  @override
-  String get starPromptMessage => 'BaoCode 用得还顺手吗？';
-
-  @override
-  String get starPromptDetail =>
-      'BaoCode 免费开源。如果它对你有帮助，欢迎在 GitHub 上点个 Star，让更多人发现它。';
-
-  @override
-  String get starPromptStar => '去 GitHub 点 Star';
-
-  @override
-  String get starPromptLater => '以后再说';
 
   @override
   String get cmdResetFeatureTips => '重置功能推荐';
@@ -8656,14 +8622,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get networkSettingsTitle => '网络';
 
   @override
-  String get networkSettingsDescription => 'BaoCode 及其启动的 Claude Code 如何访问网络。';
+  String get networkSettingsDescription =>
+      'Open-BaoCode 及其启动的 Claude Code 如何访问网络。';
 
   @override
   String get networkProxy => '代理';
 
   @override
   String get networkProxyDescription =>
-      'BaoCode 和 Claude Code 使用的代理（http.proxyMode）。跟随系统代理：使用系统设置里的代理，例如 Clash 开启的系统代理。更改对新会话生效，正在运行的会话需重新开始。';
+      'Open-BaoCode 和 Claude Code 使用的代理（http.proxyMode）。跟随系统代理：使用系统设置里的代理，例如 Clash 开启的系统代理。更改对新会话生效，正在运行的会话需重新开始。';
 
   @override
   String networkProxyLabel(String name) {
@@ -8723,7 +8690,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get networkProxyStatusAutoConfig =>
-      '直连：系统使用自动代理配置（PAC），BaoCode 暂不支持。请在 Clash 中开启系统代理，或手动填写代理地址。';
+      '直连：系统使用自动代理配置（PAC），Open-BaoCode 暂不支持。请在 Clash 中开启系统代理，或手动填写代理地址。';
 
   @override
   String get networkProxyRefresh => '重新检测';
@@ -8801,7 +8768,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get extsCapabilityPartial => '部分支持';
 
   @override
-  String get extsCapabilityPartialDetail => '主题可以使用；其余部分在 BaoCode 中不起作用。';
+  String get extsCapabilityPartialDetail => '主题可以使用；其余部分在 Open-BaoCode 中不起作用。';
 
   @override
   String extsEngineIncompatible(String current, String requested) {
@@ -9011,7 +8978,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get extsCapabilityUnsupportedDetail =>
-      '它没有颜色主题或文件图标主题：BaoCode 只使用扩展中的主题。';
+      '它没有颜色主题或文件图标主题：Open-BaoCode 只使用扩展中的主题。';
 
   @override
   String get extsFindingCode => '它的代码不会运行。';
@@ -9123,8 +9090,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsMobileKeywords => '手机 移动端 配对 扫码 二维码 远程 局域网 iphone android';
 
   @override
-  String get mobileSettingsDescription =>
-      '在手机上的 BaoCode 里查看并操作这台电脑的智能体：同一网络里直接连；跨网时自动打洞直连；都不行时经 BaoCode 中继。两端之间的内容端到端加密，中继也看不到。';
+  String get mobileSettingsDescription => '可用兼容的手机客户端配对直连，也可以自行指定中继。';
 
   @override
   String get mobileAllow => '允许手机连接';
@@ -9157,8 +9123,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mobilePair => '配对手机';
 
   @override
-  String get mobilePairDescription =>
-      '在手机 BaoCode 上扫码（我的 → 已配对的电脑 → 配对新电脑），或在那里的「附近的电脑」中选择这台电脑。';
+  String get mobilePairDescription => '在兼容的客户端中扫描配对码，或在同一网络中选择这台电脑。';
 
   @override
   String get mobilePairShow => '显示二维码';
@@ -9174,12 +9139,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get mobilePairQrHint => '点按复制链接，在手机上粘贴';
-
-  @override
-  String get mobileGetApp => '下载手机版';
-
-  @override
-  String get mobileGetAppDescription => '用手机相机扫码下载，和官网下载页上的一样。';
 
   @override
   String get mobileGetAndroidDetail => '安装包，之后在应用内自动更新';
@@ -9289,7 +9248,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mobileRelayCustomAddress => '自定义地址';
 
   @override
-  String get mobileRelayCustomDescription => '你自己部署的中继（baocode-relay）的地址。';
+  String get mobileRelayCustomDescription => '输入你信任的兼容中继地址。';
 
   @override
   String get mobileRelayInUse => '正在使用';
@@ -9307,23 +9266,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mobileRelayAdd => '添加中继';
 
   @override
-  String get mobileRelayAddPick => '选择…';
-
-  @override
   String get mobileRelayMode => '方式';
 
   @override
   String get mobileRelayModeAuto => '自动';
 
   @override
-  String get mobileRelayModeAutoDescription => '使用 BaoCode 的中继，自动选最近的一台。';
+  String get mobileRelayModeAutoDescription => '自动选择你已配置的中继，未配置时仅直连。';
 
   @override
   String get mobileRelayModePinned => '按顺序';
 
   @override
-  String get mobileRelayModePinnedDescription =>
-      '用你列出的中继，从上往下：一台连不上时换下一台，前面的恢复后再换回去。可以是 BaoCode 的，也可以是自定义地址。';
+  String get mobileRelayModePinnedDescription => '按顺序尝试你添加的中继，列表为空时仅直连。';
 
   @override
   String get mobileRelayModeDirect => '仅直连';
@@ -9396,20 +9351,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsSectionStash => 'Stash';
 
   @override
-  String get settingsSectionBuiltinCore => '内置内核';
+  String get settingsSectionBuiltinCore => '内核';
 
   @override
-  String get settingsBuiltinCoreKeywords => '内置内核 系统提示词 提示词 指令 prompt';
+  String get settingsBuiltinCoreKeywords =>
+      '内置内核 Codex Claude Code agy 系统提示词 全局规则 路径 Oh My Pi OMP Skills 技能 MCP 语言服务 交互终端 工具扩展';
 
   @override
-  String get builtinCoreSettingsTitle => '内置内核';
+  String get builtinCoreSettingsTitle => '内核';
 
   @override
   String get builtinCoreSettingsDescription =>
-      '自定义 BaoCode 内置内核使用的系统提示词。修改仅对新对话生效，Bot 对话仍使用各自的提示词。';
+      '自定义 Open-BaoCode 内置内核使用的系统提示词。修改仅对新对话生效，Bot 对话仍使用各自的提示词。';
 
   @override
-  String get builtinCoreSystemPromptGroup => '系统提示词';
+  String get builtinCoreSystemPromptGroup => '内置内核的系统提示词';
 
   @override
   String get builtinCoreSystemPromptMode => '模式';
@@ -9429,7 +9385,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get builtinCoreModeReplace => '替换默认';
 
   @override
-  String get builtinCoreModeDefaultDetail => '使用 BaoCode 默认的核心指令。';
+  String get builtinCoreModeDefaultDetail => '使用 Open-BaoCode 默认的核心指令。';
 
   @override
   String get builtinCoreModeAppendDetail => '保留默认核心指令，在末尾追加自定义内容。';
@@ -9948,7 +9904,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get stashImplement => '在 BaoCode 中实施';
+  String get stashImplement => '在 Open-BaoCode 中实施';
 
   @override
   String get stashImplementHow => '让 agent 怎样开发？';
@@ -10058,7 +10014,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get stashSettingsDirectoryReset => '恢复默认';
 
   @override
-  String get stashSettingsDirectoryRestart => '重启 BaoCode 后生效。';
+  String get stashSettingsDirectoryRestart => '重启 Open-BaoCode 后生效。';
 
   @override
   String get stashAll => '所有';
@@ -10199,7 +10155,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String accountsSignOutDetail(String forge) {
-    return '会删除本机保存的令牌。要彻底撤销 BaoCode 的访问权限，还需要到 $forge 的设置里撤销。';
+    return '会删除本机保存的令牌。要彻底撤销 Open-BaoCode 的访问权限，还需要到 $forge 的设置里撤销。';
   }
 
   @override
@@ -10252,7 +10208,7 @@ class AppLocalizationsZh extends AppLocalizations {
     String issuer,
     String fingerprint,
   ) {
-    return '$host 的证书无法验证（签发者：$issuer）。\n\nSHA-256 指纹：\n$fingerprint\n\n信任后 BaoCode 会连接这台服务器，并且只接受这个指纹的证书；证书更换后会再次询问。';
+    return '$host 的证书无法验证（签发者：$issuer）。\n\nSHA-256 指纹：\n$fingerprint\n\n信任后 Open-BaoCode 会连接这台服务器，并且只接受这个指纹的证书；证书更换后会再次询问。';
   }
 
   @override
@@ -10265,7 +10221,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String accountsBrowserDetail(String host) {
-    return '在 $host 上输入下面的代码，授权 BaoCode 访问你的账号：';
+    return '在 $host 上输入下面的代码，授权 Open-BaoCode 访问你的账号：';
   }
 
   @override
@@ -10479,7 +10435,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get stashWelcomeAgentTitle => '交给 agent';
 
   @override
-  String get stashWelcomeAgent => '点「在 BaoCode 中实施」，或在对话里 @ 它；对话和便签会自动关联。';
+  String get stashWelcomeAgent => '点「在 Open-BaoCode 中实施」，或在对话里 @ 它；对话和便签会自动关联。';
 
   @override
   String get stashWelcomeTrackTitle => '看清进展';
@@ -10552,14 +10508,14 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get browserSettingsNotRunningDescription =>
-      '打开装有 BaoCode 扩展的浏览器，会自动连接。';
+      '打开装有 Open-BaoCode 扩展的浏览器，会自动连接。';
 
   @override
   String get browserSettingsSandboxed => 'Snap 和 Flatpak 装的浏览器连不上';
 
   @override
   String get browserSettingsSandboxedDescription =>
-      '它们的沙箱不让 BaoCode 的辅助程序运行。请改用浏览器官方的 .deb 或 .rpm 安装包，例如从 google.com/chrome 下载 Google Chrome。';
+      '它们的沙箱不让 Open-BaoCode 的辅助程序运行。请改用浏览器官方的 .deb 或 .rpm 安装包，例如从 google.com/chrome 下载 Google Chrome。';
 
   @override
   String browserSettingsConnected(String browser) {
@@ -10595,14 +10551,14 @@ class AppLocalizationsZh extends AppLocalizations {
       '扩展版本太旧，需要更新。商店版会自动更新，也可以在 chrome://extensions 里点「更新」；手动安装的请重新下载 zip，覆盖原来的文件夹后点刷新。';
 
   @override
-  String get browserSettingsAppOld => '扩展比当前的 BaoCode 新，请更新 BaoCode。';
+  String get browserSettingsAppOld => '扩展比当前的 Open-BaoCode 新，请更新 Open-BaoCode。';
 
   @override
   String get browserSettingsNoFileAccess => '没有开文件访问权限';
 
   @override
   String get browserSettingsNoFileAccessDescription =>
-      '打不开本地 HTML，也传不了文件。在 chrome://extensions 里点 BaoCode 的「详细信息」，打开「允许访问文件网址」。';
+      '打不开本地 HTML，也传不了文件。在 chrome://extensions 里点 Open-BaoCode 的「详细信息」，打开「允许访问文件网址」。';
 
   @override
   String get browserSettingsInstall => '安装扩展';
@@ -10635,7 +10591,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get browserHistoryDescription =>
-      '共享给 BaoCode 的标签页里打开过的页面、发出的请求、控制台的错误和警告会一直记下来，不用专门录制。你说“刚才保存时报错了”这类话时，agent 会自己翻看。记录只存在这台电脑上，不保存 Cookie 和令牌。';
+      '共享给 Open-BaoCode 的标签页里打开过的页面、发出的请求、控制台的错误和警告会一直记下来，不用专门录制。你说“刚才保存时报错了”这类话时，agent 会自己翻看。记录只存在这台电脑上，不保存 Cookie 和令牌。';
 
   @override
   String get browserHistoryDetailed => '详细记录';
@@ -10674,13 +10630,14 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get browserWelcomeLead =>
-      '装上 BaoCode 扩展，agent 就能在你自己的 Chrome 里打开网页、阅读、点击和输入，带着你的登录状态。';
+      '装上 Open-BaoCode 扩展，agent 就能在你自己的 Chrome 里打开网页、阅读、点击和输入，带着你的登录状态。';
 
   @override
   String get browserWelcomeSharedTitle => '只用你共享的标签页';
 
   @override
-  String get browserWelcomeShared => '它只在黄色的「BaoCode」标签页分组里工作，其他标签页仍然只属于你。';
+  String get browserWelcomeShared =>
+      '它只在黄色的「Open-BaoCode」标签页分组里工作，其他标签页仍然只属于你。';
 
   @override
   String get browserWelcomeWatchTitle => '看着它操作';
@@ -10710,7 +10667,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get browserWelcomeTry => '试试对 agent 说：「打开 baocode.dev 看看下载页」。';
+  String get browserWelcomeTry => '试试对 agent 说：「打开 GitHub Releases 看看下载页」。';
 
   @override
   String get browserWelcomeUnpacked => '开发者模式 zip';
@@ -10734,44 +10691,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get modelWelcomeTitle => '选一个模型开始';
 
   @override
-  String get modelWelcomeLead =>
-      'BaoCode 用你选的模型来运行 agent。添加一个上游（提供 API Key 的服务），它的模型就能直接用了。';
+  String get modelWelcomeStep => '填写渠道地址，选择要使用的模型。API 密钥保存在系统钥匙串中。';
 
   @override
-  String get modelWelcomeAnyTitle => '任意上游';
-
-  @override
-  String get modelWelcomeAny =>
-      '支持 Anthropic API、OpenAI Chat Completions 和 Responses，以及兼容它们的服务，比如 OpenRouter、DeepSeek。';
-
-  @override
-  String get modelWelcomeKeysTitle => 'Key 只在你手里';
-
-  @override
-  String get modelWelcomeKeys => 'Key 存在系统钥匙串里，请求从这台电脑直接发往上游。';
-
-  @override
-  String get modelWelcomeSwitchTitle => '随时切换';
-
-  @override
-  String get modelWelcomeSwitch => '之后随时可以再添加上游，每个对话都能在输入框下方选模型。';
-
-  @override
-  String get modelWelcomeStepTitle => '添加第一个上游';
-
-  @override
-  String get modelWelcomeStep => '填上地址和 Key，再勾选要用的模型。部分服务也能在 设置 → 模型 里一键导入。';
-
-  @override
-  String get modelWelcomeReadyTitle => '准备好了';
+  String get modelWelcomeReadyTitle => '默认模型';
 
   @override
   String modelWelcomeReady(String model) {
-    return '新对话会使用 $model，随时可以在输入框下方换成别的。';
+    return '新对话将使用 $model。';
   }
-
-  @override
-  String get modelWelcomeLater => '也可以之后在 设置 → 模型 中添加。';
 
   @override
   String get modelWelcomeSkip => '稍后';
@@ -10780,7 +10708,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get modelWelcomeStart => '开始对话';
 
   @override
-  String get healthNoModel => '选一个模型就能开始：添加一个上游，它的模型就能直接用了。';
+  String get healthNoModel => '请先在设置中添加渠道。';
 
   @override
   String get modelSetUp => '设置模型';
@@ -10925,7 +10853,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sshServerCoreAutoHint => '服务器上装了 Claude Code CLI 就用它，没装就用内置内核。';
 
   @override
-  String get sshServerCoreBuiltinHint => 'BaoCode 自带的内核，使用“设置 → 模型”里的上游。';
+  String get sshServerCoreBuiltinHint => '使用「设置 → 渠道」中配置的供应商。';
 
   @override
   String get sshServerCoreCliHint => '服务器上的 Claude Code CLI，没装会自动装上。';
@@ -10999,208 +10927,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get remoteFailWsl => 'WSL 无法启动这个发行版：请确认已安装 WSL，并且 wsl --list 里有这个发行版。';
 
   @override
-  String get channelSetupTitle => '欢迎使用 BaoCode';
-
-  @override
-  String get channelSetupLead => '打开官网完成首次设置，大约 10 秒。';
-
-  @override
-  String get channelSetupStepTitle => '在浏览器中完成设置';
-
-  @override
-  String get channelSetupStep =>
-      'BaoCode 会在浏览器里打开 baocode.dev，网页显示完成后，这里会自动继续。';
-
-  @override
-  String get channelSetupWaitingTitle => '正在等待浏览器完成…';
-
-  @override
-  String get channelSetupWaiting => '网页显示完成后，这里会自动继续。不小心关掉了网页，可以重新打开。';
-
-  @override
-  String get channelSetupOpenFailedTitle => '浏览器没有打开';
-
-  @override
-  String get channelSetupOpenFailed => '复制下面的网址，粘贴到浏览器里打开。网页显示完成后，这里会自动继续。';
-
-  @override
-  String get channelSetupAddressCopied => '已复制';
-
-  @override
-  String get channelSetupOffline => '连不上 baocode.dev，需要联网才能完成设置。';
-
-  @override
-  String get channelSetupRetry => '重试';
-
-  @override
-  String get channelSetupDoneTitle => '设置完成';
-
-  @override
-  String get channelSetupOpen => '在浏览器中完成设置';
-
-  @override
-  String get channelSetupOpenAgain => '重新打开网页';
-
-  @override
-  String get channelSetupNoResponse => '浏览器没反应？';
-
-  @override
-  String get channelSetupPasteLead => '网页上如果有一段链接，复制后粘贴到这里：';
-
-  @override
-  String get channelSetupPasteConfirm => '确定';
-
-  @override
-  String get channelSetupLinkInvalid => '这不是网页上的链接，请复制网页上显示的完整链接。';
-
-  @override
-  String get channelSetupLinkOther => '这个链接属于另一个 BaoCode（别的电脑或重装前的），请用这里打开的网页。';
-
-  @override
-  String get channelSetupTrouble => '遇到问题？';
-
-  @override
-  String get channelSetupOnceTitle => '只需一次';
-
-  @override
-  String get channelSetupOnce => '完成后不会再出现，更新后也不会。';
-
-  @override
-  String get channelSetupPrivateTitle => '不涉及个人信息';
-
-  @override
-  String get channelSetupPrivate => '网页只告诉 BaoCode 你是从哪里知道它的，比如某个视频或网站。';
-
-  @override
-  String get channelSetupFindingTitle => '正在读取渠道信息…';
-
-  @override
-  String get channelSetupFinding => '马上就好。';
-
-  @override
-  String get channelSetupSiteOfflineTitle => '连不上 baocode.dev';
-
-  @override
-  String get channelSetupSiteOffline => '需要联网读取渠道信息，请检查网络后重试。';
-
-  @override
-  String get channelSetupUnavailableTitle => '这个渠道暂时用不了';
-
-  @override
-  String get channelSetupUnavailable =>
-      '这份安装包对应的渠道还没有开通账号服务。如果你是从别的渠道下载的，去浏览器确认一下来源；否则请联系提供安装包的一方，或到 baocode.dev 下载普通版。';
-
-  @override
-  String get channelSetupConfirmAgain => '去浏览器确认';
-
-  @override
-  String channelWelcomeTitle(String channel) {
-    return '欢迎使用 $channel';
-  }
-
-  @override
-  String channelWelcomeText(String channel) {
-    return '登录你的 $channel 账号，就可以开始使用了。';
-  }
-
-  @override
-  String get channelWelcomeSignIn => '登录';
-
-  @override
-  String get channelWelcomeSigningIn => '请在弹出的窗口中登录…';
-
-  @override
-  String get channelWelcomePreparing => '正在准备…';
-
-  @override
-  String channelWelcomeFailed(String error) {
-    return '没能完成登录：$error';
-  }
-
-  @override
-  String get channelAccountTitle => '账号管理';
-
-  @override
-  String get channelAccountBalance => '余额';
-
-  @override
-  String get channelAccountRefresh => '刷新账户';
-
-  @override
-  String get channelAccountSignOut => '退出登录';
-
-  @override
-  String get channelAccountSignOutTitle => '退出登录？';
-
-  @override
-  String channelAccountSignOutDetail(String channel) {
-    return '退出后，需要重新登录 $channel 才能继续使用 BaoCode。';
-  }
-
-  @override
-  String get channelAccountOpenSite => '打开网站';
-
-  @override
-  String get channelAccountDefaultModel => '新对话默认模型';
-
-  @override
-  String get channelAccountNoModels => '正在使用的 Key 没有可用的模型。';
-
-  @override
-  String get channelAccountKeys => '我的 API Key';
-
-  @override
-  String get channelAccountCreateKey => '创建 Key';
-
-  @override
-  String get channelAccountKeyName => '名称';
-
-  @override
-  String get channelAccountKeyGroup => '分组';
-
-  @override
-  String get channelAccountUseKey => '使用此 Key';
-
-  @override
-  String get channelAccountInUse => '使用中';
-
-  @override
-  String get channelAccountNoKeys => '还没有 API Key。';
-
-  @override
-  String get channelAccountSignedOut => '还没有登录。';
-
-  @override
-  String get channelAccountUnavailable => '这个渠道暂时用不了，请联系提供安装包的一方。';
-
-  @override
-  String channelAccountFailed(String error) {
-    return '出错了：$error';
-  }
-
-  @override
-  String channelAccountBlocked(String site, String request) {
-    return '$site 拒绝了这台电脑的连接（$request），可能是当前网络或代理的 IP 被它的防火墙拦截了。换个网络，或让 $site 不走代理后再试。';
-  }
-
-  @override
   String get settingsSectionAbout => '关于';
 
   @override
-  String get aboutTagline => '好看又好用的 Claude Code 桌面应用，内置毫秒级响应的 IDE。';
+  String get aboutTagline => '开源桌面编程助手与集成开发环境。';
 
   @override
   String aboutVersion(String version, int build) {
     return '版本 $version（$build）';
   }
-
-  @override
-  String aboutRepository(String repository) {
-    return '$repository · 免费开源，GPL-3.0 许可证';
-  }
-
-  @override
-  String get aboutWebsite => '官网';
 
   @override
   String get aboutChangelog => '更新日志';
@@ -11381,7 +11116,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get stashFilterNotIssue => '仅本地';
 
   @override
-  String get stashImplementEmpty => '先写点内容，再在 BaoCode 中实施';
+  String get stashImplementEmpty => '先写点内容，再在 Open-BaoCode 中实施';
 
   @override
   String stashIssueDuplicateBanner(String issue, String stash) {
@@ -13206,6 +12941,17 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ustatFieldModel => '模型';
 
   @override
+  String get ustatFastRequested => '已请求 Fast';
+
+  @override
+  String ustatTierReturned(String tier) {
+    return '实际档位 $tier';
+  }
+
+  @override
+  String get ustatTierUnknown => '服务端未返回档位';
+
+  @override
   String get ustatFieldEffort => '推理强度';
 
   @override
@@ -13276,7 +13022,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get ustatConversationEmptyDetail =>
-      '只统计使用自定义上游的对话：官方 Claude 不经过 BaoCode 的代理。';
+      '只统计使用自定义上游的对话：官方 Claude 不经过 Open-BaoCode 的代理。';
 
   @override
   String get ustatRecordOff => '未开启调用统计';
@@ -13295,7 +13041,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get ustatRecordDescription =>
-      'Claude Code 自带模型的调用从它的输出读取；使用自定义上游的会话经过 BaoCode 的本地代理记录。对之后启动的会话生效。';
+      'Claude Code 自带模型的调用从它的输出读取；使用自定义上游的会话经过 Open-BaoCode 的本地代理记录。对之后启动的会话生效。';
 
   @override
   String get ustatRecordOffDescription =>
@@ -13364,6 +13110,135 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get ustatClearDetail => '这些调用记录会从本机删除，无法恢复。';
+
+  @override
+  String get ruleTitle => '全局规则文件';
+
+  @override
+  String get ruleByFamily => '按模型系列设置';
+
+  @override
+  String get ruleByProvider => '按上游或单个模型设置';
+
+  @override
+  String get ruleConfigured => '已设置';
+
+  @override
+  String get ruleFamilyHelp =>
+      '按模型系列指定文件。单个模型的设置优先，其次是上游，最后是这里的设置。文件内容会随对话发送给匹配的模型。';
+
+  @override
+  String get ruleProviderHelp =>
+      '模型设置优先于上游默认值。清除后恢复继承。新对话或切换后的下一条消息会读取原文件，项目规则仍保留。';
+
+  @override
+  String get ruleProviderDefault => '此上游的默认规则';
+
+  @override
+  String get ruleModel => '单独设置模型';
+
+  @override
+  String get ruleInherited => '继承';
+
+  @override
+  String get ruleUnconfigured => '未指定，沿用现有规则';
+
+  @override
+  String get ruleBrowse => '选择文件…';
+
+  @override
+  String get ruleSuggested => '使用推荐路径';
+
+  @override
+  String get ruleClear => '清除路径';
+
+  @override
+  String get rulePathHint => '绝对路径或 ~/…';
+
+  @override
+  String get ruleReady => '文件可读，直接引用原文件';
+
+  @override
+  String get ruleEmpty => '文件为空，写入内容后生效';
+
+  @override
+  String get ruleMissing => '找不到文件，请检查路径。不会加载其他系列的规则。';
+
+  @override
+  String get ruleLarge => '文件超过 1 MB，未加载';
+
+  @override
+  String get ruleUnreadable => '无法读取，请检查权限和 UTF-8 编码';
+
+  @override
+  String get ruleAuto => '自动识别规则文件';
+
+  @override
+  String get ruleAutoHelp => '生效的规则内容会随请求发给所选渠道。';
+
+  @override
+  String get promptView => '当前提示词与规则';
+
+  @override
+  String get promptReload => '刷新';
+
+  @override
+  String get promptStale => '会话已变更或暂时无法读取，请刷新。';
+
+  @override
+  String get promptRemote => '远程会话无法在本机检查提示词。';
+
+  @override
+  String get promptRuleText => '全局规则原文';
+
+  @override
+  String get promptAppend => 'Open-BaoCode 传入的提示词';
+
+  @override
+  String get promptSystem => '系统提示词';
+
+  @override
+  String get promptContext => '工作环境与技能';
+
+  @override
+  String get promptReminders => '项目规则、记忆与提醒';
+
+  @override
+  String get promptFiles => '内核报告的规则文件';
+
+  @override
+  String get promptPreview => '内核尚未运行。下方仅预览下一轮匹配的规则。';
+
+  @override
+  String get promptExternal => '外部内核仅显示 Open-BaoCode 传入的内容。内核和服务端的其他指令不可见。';
+
+  @override
+  String get promptLast => '内置内核最近一轮组装的主对话提示词，不含聊天记录和工具参数。';
+
+  @override
+  String get promptPrepared => '内置内核已就绪。下方为当前预览，尚未发送。';
+
+  @override
+  String get promptActual => '最近使用的模型';
+
+  @override
+  String get promptNext => '下一轮生效';
+
+  @override
+  String get promptNative => '此文件由 Claude 规则加载器处理。';
+
+  @override
+  String get promptNoSnapshot => '尚未捕获本次外部会话的附加提示词。';
+
+  @override
+  String get promptEstimate => '各节按约 4 个字符估算 1 个 token，内容可能重叠，不用于计费。仅在本机查看。';
+
+  @override
+  String get useFiveHourCredits => '5 小时额度用尽后使用额外点数';
+
+  @override
+  String get useFiveHourCreditsDescription =>
+      '适用于此上游的所有账号。5 小时额度用尽后继续请求可能消耗额外点数。自动使用重置卡需单独设置。';
 
   @override
   String get autoResetCreditsToggle => '自动使用重置卡';
@@ -13718,7 +13593,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get ustatPricesAgentHint =>
-      '可以让 BaoCode 帮你维护：在对话里说「查一下这些模型的最新价格并更新」，它会去上游官网的价格页核对后写到这里。';
+      '可以让 Open-BaoCode 帮你维护：在对话里说「查一下这些模型的最新价格并更新」，它会去上游官网的价格页核对后写到这里。';
 
   @override
   String get ustatPriceCurrency => '币种';
@@ -13885,6 +13760,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ustatContextUnpickHint => '再次点击取消选中，回到当前上下文';
 
   @override
+  String get desktopOpenTitle => '在 Windows 桌面打开';
+
+  @override
+  String get desktopOpenReason => '任务结束后，浏览器或程序可以继续运行。请只允许打开你信任的程序。';
+
+  @override
   String get localRunTitle => '在本机执行';
 
   @override
@@ -14015,7 +13896,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get generalSettingsRewindFilesDescription =>
-      '修改之前的消息并重新发送时，Agent 在那之后改过的文件怎么处理。命令（Bash）做的改动没有记录。仅支持 Claude Code 和 BaoCode Agent。';
+      '修改之前的消息并重新发送时，Agent 在那之后改过的文件怎么处理。命令（Bash）做的改动没有记录。仅支持 Claude Code 和 Open-BaoCode Agent。';
 
   @override
   String get generalSettingsRewindAsk => '每次询问';
@@ -14073,10 +13954,10 @@ class AppLocalizationsZh extends AppLocalizations {
       '文件里的设置、快捷键和上游会替换现有的；文件里没有的设置保持不变。';
 
   @override
-  String get settingsTransferImported => '已导入。部分设置要重启 BaoCode 后生效。';
+  String get settingsTransferImported => '已导入。部分设置要重启 Open-BaoCode 后生效。';
 
   @override
-  String get settingsTransferNotAFile => '这不是 BaoCode 导出的设置文件。';
+  String get settingsTransferNotAFile => '这不是 Open-BaoCode 导出的设置文件。';
 
   @override
   String settingsTransferFailed(String error) {
@@ -14092,9 +13973,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get generalSettingsCommandLine => '命令行';
-
-  @override
-  String get baoBashRecommended => 'BaoCode Bash（推荐）';
 
   @override
   String get baoBashDescription =>
@@ -14136,22 +14014,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String baoBashFailed(String error) {
     return '安装失败：$error';
   }
-
-  @override
-  String get baoBashNoticeTitle => '在 Windows 上，推荐安装 BaoCode Bash';
-
-  @override
-  String get baoBashNoticeBody =>
-      '智能体运行命令会更稳。它自带 bash 和 rg、grep、sed、awk、find、jq、tar 等八十多个常用命令，不需要装 Git for Windows；C:\\ 和 /c/ 两种路径都认，不会再因为 cmd 和 PowerShell 写法不同而出错。';
-
-  @override
-  String get baoBashNoticeLater => '暂不';
-
-  @override
-  String get baoBashSource => '开源地址：';
-
-  @override
-  String get baoBashHintInstall => '安装并使用';
 
   @override
   String get commandLineShell => '运行命令的 Shell';
@@ -14527,12 +14389,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String claudeSettingsGuardSourceNote(String source) {
-    return '疑似由 $source 写入。请通过 BaoCode 的「设置 → 模型」统一管理上游，避免修改 Claude Code 原生配置文件。';
+    return '疑似由 $source 写入。请通过 Open-BaoCode 的「设置 → 渠道」统一管理上游，避免修改 Claude Code 原生配置文件。';
   }
 
   @override
   String get claudeSettingsGuardGuidance =>
-      '建议不要直接修改 Claude Code 配置文件，改在 BaoCode 的「设置 → 模型」中添加和切换自定义上游。';
+      '建议不要直接修改 Claude Code 配置文件，改在 Open-BaoCode 的「设置 → 渠道」中添加和切换自定义上游。';
 
   @override
   String get claudeSettingsGuardBackupNote =>
@@ -14594,4 +14456,353 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get remoteDialogShortcutHint => '↑↓ 切换 · ↵ 连接';
+
+  @override
+  String get queueNeedsRetry => '未完成 · 等待重试';
+
+  @override
+  String get queueRetryWarning => '重试（可能重复已执行的操作）';
+
+  @override
+  String get engineMatch => '自动匹配内核';
+
+  @override
+  String get engineCli => 'Codex 路径';
+
+  @override
+  String get engineCliMissing => '未找到 Codex CLI。请安装或选择可执行文件。';
+
+  @override
+  String get engineAuto => '自动';
+
+  @override
+  String get engineSession => '内核';
+
+  @override
+  String get engineProfile => '全局规则';
+
+  @override
+  String get engineNoRules => '仅项目规则';
+
+  @override
+  String get engineNext => '切换内核会向新内核传递近期对话记录。';
+
+  @override
+  String get aboutLicense => '开源协议与声明';
+
+  @override
+  String get aboutComponents => '组件许可';
+
+  @override
+  String get bundledBash => 'Open-BaoCode Bash';
+
+  @override
+  String get channelTitle => '渠道与故障接力';
+
+  @override
+  String get channelSharedHelp => '常规模式可把历史消息发往组内任一兼容渠道。';
+
+  @override
+  String get channelAutomatic => '自动归并同名模型';
+
+  @override
+  String get channelAutomaticHelp => '匹配时可能把历史消息发往同组其他渠道。使用前请核对分组。';
+
+  @override
+  String get channelGroupEmpty => '尚未归并任何模型';
+
+  @override
+  String get channelMapHelp => '同一模型的各渠道填写相同名称。';
+
+  @override
+  String get channelTrustHelp => '允许本渠道的所有端点接收私密内容。';
+
+  @override
+  String get channelTrustChanged => '地址已变化，请核对后重新信任。';
+
+  @override
+  String get channelTrusted => '受信任渠道';
+
+  @override
+  String get channelPreset => '上游已含预设';
+
+  @override
+  String get channelPresetHelp => '跳过本地扩展模板，保留项目规则和内核指令。';
+
+  @override
+  String get channelRaw => '原生透传';
+
+  @override
+  String get channelOrder => '接力顺序';
+
+  @override
+  String get channelOrderHelp => '优先级数字小的先用，同级优先用低成本渠道。成本留空排在最后。';
+
+  @override
+  String get channelPriority => '渠道优先级';
+
+  @override
+  String get channelCost => '相对成本';
+
+  @override
+  String get channelNumberHelp => '优先级须为 0 到 9999 的整数。成本须为非负数。';
+
+  @override
+  String get channelModelPriority => '模型优先级';
+
+  @override
+  String get channelModelCost => '模型相对成本';
+
+  @override
+  String get channelSeparate => '此模型不参与归并';
+
+  @override
+  String get channelAlias => '统一模型名';
+
+  @override
+  String get channelAliasHelp => '名称限单行，最多 100 个字符。';
+
+  @override
+  String get channelModelPreset => '模型预设策略';
+
+  @override
+  String get channelAuto => '自动接力';
+
+  @override
+  String get channelActual => '最近实际响应渠道';
+
+  @override
+  String get channelLock => '指定渠道';
+
+  @override
+  String get channelPrivate => '会话隔离';
+
+  @override
+  String get channelProject => '项目隔离';
+
+  @override
+  String get channelPrivateHelp => '只使用受信任渠道，无可用渠道时停止。';
+
+  @override
+  String get channelBlocked => '暂无可用的受信任渠道';
+
+  @override
+  String get channelPinBlocked => '指定渠道不可用';
+
+  @override
+  String get channelExtension => '本地扩展提示词';
+
+  @override
+  String get channelSkipped => '此渠道已含预设，已跳过本地扩展模板。';
+
+  @override
+  String get channelRestricted => '严格隔离';
+
+  @override
+  String get channelAutomaticShort => '常规';
+
+  @override
+  String get channelCodexHelp => 'Codex 仅支持 Responses。';
+
+  @override
+  String get channelBusy => '当前任务和排队消息处理完后可切换。';
+
+  @override
+  String get channelRoute => '渠道';
+
+  @override
+  String get channelUnrestrict => '允许恢复常规共享吗？';
+
+  @override
+  String get channelUnrestrictHelp => '后续请求可能把历史消息和私有代码发往其他渠道，包括你配置的公共渠道。';
+
+  @override
+  String get channelUnavailable => '暂无兼容渠道';
+
+  @override
+  String get channelMixedHelp => '仅列出与当前内核兼容的渠道。';
+
+  @override
+  String get settingsChannels => '渠道';
+
+  @override
+  String get channelKeywords => '供应商 上游 账号 额度 点数 信任 优先级 成本 隔离 接力';
+
+  @override
+  String get modelKeywords => '默认模型 全局规则 内核 代理';
+
+  @override
+  String get modelColumn => '模型';
+
+  @override
+  String get engineColumn => '内核';
+
+  @override
+  String get rulesColumn => '全局规则';
+
+  @override
+  String get ruleFollow => '跟随内核';
+
+  @override
+  String get engineClaudePath => 'Claude Code 路径';
+
+  @override
+  String get engineFallback => '兼容模型的默认内核';
+
+  @override
+  String get ruleModelDefault => '按模型设置';
+
+  @override
+  String get agyRetired => 'Antigravity 已停用';
+
+  @override
+  String get agyRetiredHelp => '旧版订阅直连已停用，原配置保留。请用官方 CLI 登录，再选择 ACP 模型。';
+
+  @override
+  String get agyOpenAcp => '打开 Antigravity ACP';
+
+  @override
+  String get turnDiff => '本轮更改';
+
+  @override
+  String get turnDiffObserved => '观察到的更改';
+
+  @override
+  String get turnDiffGap => '两次编辑之间有未追踪的改动';
+
+  @override
+  String get turnDiffConflict => '修改有重叠，来源不确定';
+
+  @override
+  String get turnDiffMissing => '缺少快照';
+
+  @override
+  String get turnDiffEmpty => '没有净变化';
+
+  @override
+  String get turnDiffPartial => '可能有未记录的更改';
+
+  @override
+  String get turnDiffShell => '命令可能改动了其他文件';
+
+  @override
+  String get turnDiffStale => '本轮之后又有改动';
+
+  @override
+  String get turnDiffExcluded => '已排除部分文件';
+
+  @override
+  String get turnDiffCreated => '新建';
+
+  @override
+  String get turnDiffDeleted => '已删除';
+
+  @override
+  String get turnDiffRecreated => '删除后重建';
+
+  @override
+  String get turnDiffRenamed => '重命名';
+
+  @override
+  String get ompMissing => '请在设置 → 内核中检查 Oh My Pi。';
+
+  @override
+  String get ompMissingCli => 'Oh My Pi 不可用。请检查安装或选择外部程序。';
+
+  @override
+  String get ompBundled => '内置';
+
+  @override
+  String get ompRestore => '恢复内置版本';
+
+  @override
+  String get ompPortable => '使用兼容模式';
+
+  @override
+  String get ompPortableReason =>
+      '当前使用兼容模式。高级功能需要 Bun 和 npm 版 Oh My Pi 19.6.1。';
+
+  @override
+  String get ompTasks => '子任务';
+
+  @override
+  String get ompReview => '审查';
+
+  @override
+  String get ompAdvisor => '随轮审查';
+
+  @override
+  String get ompHelper => '任务标题';
+
+  @override
+  String get ompCharge => '这些额外请求按所选 API 渠道计费。';
+
+  @override
+  String get ompInherit => '跟随对话模型';
+
+  @override
+  String get ompDisabled => '关闭';
+
+  @override
+  String get ompNoRoute => '不可用';
+
+  @override
+  String get ompTerminal => '交互终端';
+
+  @override
+  String get ompTerminalCaution => '终端输出会发给模型，请勿输入密钥。';
+
+  @override
+  String get ompLsp => '语言服务';
+
+  @override
+  String get ompExternal => '严格隔离时停用命令行、语言服务、扩展和 MCP。';
+
+  @override
+  String get ompExtensions => '工具扩展';
+
+  @override
+  String get ompMcp => 'MCP 配置';
+
+  @override
+  String get ompAttach => '选择文件';
+
+  @override
+  String get ompTrust => '信任并启用';
+
+  @override
+  String get ompTrustHint => '允许此文件执行本机代码并访问网络吗？';
+
+  @override
+  String get ompProgramDetail => '仅选择可信工具。入口文件变化后需重新确认，依赖项不在校验范围内。';
+
+  @override
+  String get ompFileInvalid => '无法使用所选文件，请检查类型和权限。';
+
+  @override
+  String get ompNeedsApproval => '文件已更改或缺失，请重新选择。';
+
+  @override
+  String get ompBilling => '按所选 API 渠道计费，不使用订阅额度。';
+
+  @override
+  String get ompApiOption => 'Oh My Pi · API';
+
+  @override
+  String get reviewApprove => '将这些更改交给 Claude Code 只读审查？';
+
+  @override
+  String get reviewBilling => '所选渠道将接收需求、规则和文件版本，可能产生费用。';
+
+  @override
+  String get reviewFiles => '审查文件';
+
+  @override
+  String get reviewTree => '全部未提交修改，包含之前的改动';
+
+  @override
+  String get reviewMultiple => '所选轮次';
+
+  @override
+  String get reviewLatest => '最近一次修改';
 }

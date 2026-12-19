@@ -19,6 +19,9 @@ class AcpToolCall {
   Map<String, Object?> input = const {};
   Object? rawOutput;
   List<Object?> content = const [];
+  final List<({String path, String? oldText, String newText})> _diffs = [];
+  List<({String path, String? oldText, String newText})> get diffs =>
+      List.unmodifiable(_diffs);
   String? location;
 
   bool get running =>
@@ -39,6 +42,22 @@ class AcpToolCall {
     if (update.containsKey('rawOutput')) rawOutput = update['rawOutput'];
     if (update['content'] case final List<Object?> content) {
       this.content = content;
+      // A final status or text-only update may follow the edit blocks.
+      for (final block in content) {
+        if (block case {
+          'type': 'diff',
+          'path': final String path,
+          'newText': final String text,
+        }) {
+          final before = block['oldText'];
+          final value = (
+            path: normalizeAcpPath(path),
+            oldText: before is String ? before : null,
+            newText: text,
+          );
+          if (!_diffs.contains(value)) _diffs.add(value);
+        }
+      }
     }
     if (update['locations'] case [{'path': final String path}, ...]) {
       location = normalizeAcpPath(path);
@@ -78,22 +97,8 @@ class AcpToolCall {
 
   /// Its edit, as reported: the file, what was there (none for a new
   /// file) and what is now.
-  ({String path, String? oldText, String newText})? get diff {
-    for (final block in content) {
-      if (block case {
-        'type': 'diff',
-        'path': final String path,
-        'newText': final String newText,
-      }) {
-        return (
-          path: normalizeAcpPath(path),
-          oldText: (block as Map)['oldText'] as String?,
-          newText: newText,
-        );
-      }
-    }
-    return null;
-  }
+  ({String path, String? oldText, String newText})? get diff =>
+      _diffs.firstOrNull;
 
   /// The file it is about, as its input or its locations name it.
   String? get path {

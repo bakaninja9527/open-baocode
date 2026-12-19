@@ -666,7 +666,7 @@ function record(theme) {
 }
 
 const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
-// VS Code's themes; BaoCode's own (generate_textmate_assets.mjs `localThemes`)
+// VS Code's themes; Open-BaoCode's own (generate_textmate_assets.mjs `localThemes`)
 // have no upstream to match.
 manifest.themes = manifest.themes.filter(theme => theme.extension !== 'theme-bao');
 // Contributed themes generate_textmate_assets.mjs leaves out of the manifest.

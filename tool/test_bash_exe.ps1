@@ -1,10 +1,10 @@
-# Runs a build of BaoCode Bash (bash.exe, github.com/baocode-dev/bash-exe)
+# Runs a build of the bundled Windows shell (bash.exe)
 # as the app's agents do, `bash -c COMMAND`: its built-in tools, both kinds
 # of path, Windows programs, exit statuses, stdin.
 #
 #   pwsh tool/test_bash_exe.ps1 <bash.exe>
 #
-# CI runs it where it builds it (.github/workflows/bash-exe.yml); it runs on
+# CI runs it where it builds it (.github/workflows/release.yml); it runs on
 # a Windows machine with the build copied there as well.
 param([Parameter(Mandatory)] [string] $Bash)
 $ErrorActionPreference = 'Stop'
@@ -60,7 +60,7 @@ function Test-Bash([string] $Name, [string] $Command, [string] $Expected, [int] 
 try {
   $version = Invoke-Bash @('--version')
   Write-Host $version.Out
-  if ($version.Status -ne 0 -or $version.Out -notmatch '(?m)^GNU bash, version 5\.' -or $version.Out -notmatch 'BaoCode Bash \d') {
+  if ($version.Status -ne 0 -or $version.Out -notmatch '(?m)^GNU bash, version 5\.' -or $version.Out -notmatch 'Open-BaoCode Bash \d') {
     Write-Host "FAIL --version: $($version.Status) $($version.Err)"
     $failed++
   }
@@ -98,7 +98,7 @@ try {
   Test-Bash 'pwd, in Windows spelling' "cd '$msys' && pwd -P" '(?i)^[a-z]:[\\/]windows\n$'
 
   # As bao_agent's Bash tool runs a command (Shell.arguments in
-  # packages/bao_agent/lib/src/util/processes.dart): where it ended up is
+  # packages/bao_shared/lib/util/processes.dart): where it ended up is
   # written to a file, for the next.
   $cwdFile = Join-Path $work 'cwd.txt'
   $script = 'eval "$1" < /dev/null; __bao_status=$?; pwd -P >| "$2" 2>/dev/null; exit $__bao_status'

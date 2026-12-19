@@ -8,17 +8,11 @@
 //   dart run tool/bump_version.dart major     1.2.0+12 -> 2.0.0+13
 //   dart run tool/bump_version.dart 1.2.3     1.2.0+12 -> 1.2.3+13
 //
-// The build number only ever goes up: the app is offered an update when
-// the manifest's version is newer than its own, build numbers counted
-// (docs/auto-update.md). It drafts the release's notes too
-// (tool/draft_release_notes.dart). Rewrite them, make the site's changelog
-// (tool/build_changelog.dart), then commit, and push the tag it prints: CI
-// builds and publishes the release (.github/workflows/release.yml).
+// Increment the build number independently from the marketing version.
 import 'dart:io';
 
 import 'package:baocode/update/version.dart';
 
-import 'draft_release_notes.dart';
 
 Future<void> main(List<String> arguments) async {
   if (arguments.length != 1 || arguments.first.startsWith('-')) {
@@ -71,7 +65,6 @@ Future<void> main(List<String> arguments) async {
     ..writeln('  ${pubspec.path}')
     ..writeln('  ${source.path}')
     ..writeln();
-  draftReleaseNotes(Directory(root.path), next.marketing);
   stdout
     ..writeln()
     ..writeln('Then commit, and publish with:')

@@ -17,9 +17,6 @@ import 'browser/browser_tools.dart';
 import 'browser/browser_welcome.dart';
 import 'images/image_tools.dart';
 import 'usage/usage_tools.dart';
-import 'channel/channel_setup.dart';
-import 'channel/channel_gate.dart';
-import 'channel/channel_setup_welcome.dart';
 import 'chat/aside_layers.dart';
 import 'chat/chat_keys.dart';
 import 'chat/chat_models.dart' show FileChange, FileChangeKind;
@@ -111,14 +108,14 @@ import 'platform/local_paths.dart'
     if (dart.library.io) 'platform/local_paths_io.dart';
 import 'platform/open_requests.dart';
 import 'platform/shell_command.dart';
+import 'platform/windows_desktop_tool.dart';
 import 'search/conversation_search.dart';
 import 'search/search_palette.dart';
 import 'settings/app_settings.dart';
 import 'settings/data_dir_startup.dart';
 import 'settings/jsonc_file.dart';
 import 'settings/pages/claude_settings_guard_dialog.dart';
-import 'settings/pages/diagnostics_dialog.dart';
-import 'settings/pages/models_page.dart';
+import 'settings/pages/channels_page.dart';
 import 'settings/pages/upstream_import_dialog.dart';
 import 'settings/settings_dialog.dart';
 import 'settings/shell_command_actions.dart';
@@ -132,7 +129,6 @@ import 'theme/workbench_theme.dart' show WorkbenchThemeService, themeColors;
 import 'tips/feature_tip.dart';
 import 'tips/feature_tips_controller.dart';
 import 'tips/feature_tips_view.dart';
-import 'tips/star_prompt.dart';
 import 'window/app_windows.dart';
 import 'window/code_args.dart';
 import 'window/window_settings.dart';
@@ -697,6 +693,7 @@ class _WorkbenchState extends State<Workbench> implements WindowDelegate {
       // Agents on SSH hosts acting on this machine, and the ports
       // forwarded for them.
       LocalTools.start(l10n: () => context.l10n);
+      WindowsDesktopTool.start(() => context.l10n);
       PortForwards.instance.watch();
       OpenRequests.listen((paths) => unawaited(_openPaths(paths)));
       _workspace.addListener(_syncRecentMenu);
@@ -717,12 +714,7 @@ class _WorkbenchState extends State<Workbench> implements WindowDelegate {
         _notifications,
         () => context.l10n,
       );
-    } else if (ChannelGate.current case final gate? when !gate.ready) {
-      // Opened before the main window's was done: here as well.
-      WidgetsBinding.instance.addPostFrameCallback((_) => _setUpChannel());
     }
-    // Signed out (Settings → Account, or by the site): the welcome again.
-    ChannelGate.current?.addListener(_channelGateChanged);
     widget.settings?.files?.changes.addListener(_settingsFilesChanged);
     _settingsFilesChanged();
     _sidePanelShown = _sidePanel.isShown;
@@ -983,8 +975,6 @@ class _WorkbenchState extends State<Workbench> implements WindowDelegate {
   Future<void> _afterFirstFrame() async {
     final settings = widget.settings;
     if (settings?.files == null || !mounted) return;
-    await _setUpChannel();
-    if (!mounted) return;
     await offerOldDataDirRemoval(context);
     if (!mounted) return;
     await _checkClaudeSettings();
@@ -1006,66 +996,6 @@ class _WorkbenchState extends State<Workbench> implements WindowDelegate {
     );
   }
 
-  bool _channelWelcomeShown = false;
-
-  void _channelGateChanged() {
-    final gate = ChannelGate.current;
-    if (gate == null || gate.ready || _channelWelcomeShown) return;
-    // Its account read meanwhile: signed in, likely.
-    if (gate.stage == ChannelStage.finding) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) => _setUpChannel());
-  }
-
-  /// The channel build's way in (lib/channel/): its welcome, which stays
-  /// till it is set up and the user signed in to the channel's account
-  /// site, before anything else; in each window open meanwhile, done in
-  /// any; and again once signed out.
-  Future<void> _setUpChannel() async {
-    final gate = ChannelGate.current;
-    if (gate == null || _channelWelcomeShown || !mounted) return;
-    _channelWelcomeShown = true;
-    try {
-      if (gate.stage != ChannelStage.setup && gate.channel == null) {
-        final language = Localizations.localeOf(context).languageCode;
-        await gate.find(language == 'zh' ? 'zh' : 'en');
-      }
-      if (gate.ready || !mounted) return;
-      final diagnostics = widget.settings?.diagnostics;
-      await showChannelSetupWelcome(
-        context,
-        gate: gate,
-        trouble: diagnostics == null
-            ? null
-            : (context) =>
-                  unawaited(showDiagnosticsDialog(context, diagnostics)),
-      );
-    } finally {
-      _channelWelcomeShown = false;
-    }
-  }
-
-  /// The setup page's `baocode://activate` link, opened: what it says,
-  /// unless it was set up already; one not this install's, said so.
-  Future<void> _acceptChannelLink(String link) async {
-    final setup = ChannelSetup.current;
-    if (setup == null || setup.done) return;
-    _windows?.showChat();
-    final l10n = context.l10n;
-    final message = switch (setup.acceptLink(link)) {
-      ChannelLinkResult.accepted => null,
-      ChannelLinkResult.invalid => l10n.channelSetupLinkInvalid,
-      ChannelLinkResult.otherInstall => l10n.channelSetupLinkOther,
-    };
-    if (message == null) return;
-    await showIdeDialog(
-      context,
-      message: message,
-      buttons: [l10n.commonOk],
-      cancel: null,
-      type: IdeDialogType.error,
-    );
-  }
-
   String? _activeSshHost() {
     final location = (_agentThread ?? _workspace.current)?.project.path;
     return (location == null ? null : RemoteLocation.hostOf(location)) ??
@@ -1082,7 +1012,6 @@ class _WorkbenchState extends State<Workbench> implements WindowDelegate {
   @override
   void dispose() {
     _sessionLinks.dispose();
-    ChannelGate.current?.removeListener(_channelGateChanged);
     for (final edits in _ideAgentEdits.values) {
       edits.dispose();
     }
@@ -1120,7 +1049,6 @@ class _WorkbenchState extends State<Workbench> implements WindowDelegate {
     _lifecycle?.dispose();
     _sessionScan?.cancel();
     _attention?.dispose();
-    _starPrompt?.dispose();
     _stopUpdateOffers?.call();
     if (_tipsPresenter case final presenter?) {
       _tips
@@ -1228,7 +1156,6 @@ class _WorkbenchState extends State<Workbench> implements WindowDelegate {
         checkForUpdatesCommandId: _checkForUpdates,
         if (_tipsEnabled) showSetupGuideCommandId: _showSetupGuide,
         if (_tipsEnabled) resetFeatureTipsCommandId: _resetTips,
-        starOnGitHubCommandId: _starOnGitHub,
         if (BrowserBridge.instance.supported)
           browserWelcomeCommandId: _showBrowserWelcome,
         modelWelcomeCommandId: _showModelWelcome,
@@ -1252,7 +1179,6 @@ class _WorkbenchState extends State<Workbench> implements WindowDelegate {
       checkForUpdatesCommandId: _checkForUpdates,
       if (_tipsEnabled) showSetupGuideCommandId: _showSetupGuide,
       if (_tipsEnabled) resetFeatureTipsCommandId: _resetTips,
-      starOnGitHubCommandId: _starOnGitHub,
       if (BrowserBridge.instance.supported)
         browserWelcomeCommandId: _showBrowserWelcome,
       if (StashController.current != null)
@@ -1730,7 +1656,6 @@ class _WorkbenchState extends State<Workbench> implements WindowDelegate {
       ?action(checkForUpdatesCommandId, Codicons.cloudDownload),
       ?action(showSetupGuideCommandId, Codicons.rocket),
       ?action(resetFeatureTipsCommandId, Codicons.discard),
-      ?action(starOnGitHubCommandId, Codicons.star),
       ?action(browserWelcomeCommandId, Codicons.globe),
       ?action(stashWelcomeCommandId, Codicons.note),
       ?action(modelWelcomeCommandId, Codicons.sparkle),
@@ -1839,12 +1764,6 @@ class _WorkbenchState extends State<Workbench> implements WindowDelegate {
       label: commandCatalog[resetFeatureTipsCommandId]!.title,
       run: _resetTips,
     ),
-    IdeCommand(
-      id: starOnGitHubCommandId,
-      category: 'Help',
-      label: commandCatalog[starOnGitHubCommandId]!.title,
-      run: _starOnGitHub,
-    ),
     if (BrowserBridge.instance.supported)
       IdeCommand(
         id: browserWelcomeCommandId,
@@ -1923,15 +1842,6 @@ class _WorkbenchState extends State<Workbench> implements WindowDelegate {
     _restores = tips.restores;
     tips.addListener(_tipsChanged);
     if (_main) _welcomeBrowserAfterUpdate(tips);
-    if (_main) {
-      _starPrompt = StarPrompt(
-        workspace: _workspace,
-        storage: tips.storage,
-        enabled: () => tips.enabled,
-        busy: () => _busyForTips() || !_inFront(),
-        ask: _showStarDialog,
-      )..start();
-    }
   }
 
   // --- The browser's welcome -------------------------------------------------
@@ -2002,28 +1912,11 @@ class _WorkbenchState extends State<Workbench> implements WindowDelegate {
     );
   }
 
-  // --- Asking for a star -----------------------------------------------------
-
-  /// Asks for a star on GitHub after the first conversations (see
-  /// StarPrompt): the main window's, once for the app.
-  StarPrompt? _starPrompt;
-
-  /// Whether the app is in front: the ask waits for the user to be back.
+  /// Wait until this window is visible before showing the browser guide.
   static bool _inFront() => switch (WidgetsBinding.instance.lifecycleState) {
     null || AppLifecycleState.resumed => true,
     _ => false,
   };
-
-  Future<void> _showStarDialog() async {
-    if (!mounted) return;
-    await showStarDialog(
-      context,
-      openUrl: (url) async => unawaited(openExternal('$url')),
-    );
-  }
-
-  /// Star BaoCode on GitHub, the command: the ask, now.
-  void _starOnGitHub() => unawaited(_starPrompt?.show() ?? _showStarDialog());
 
   /// The restores of the card seen (see [_tipsChanged]).
   int _restores = 0;
@@ -2544,8 +2437,6 @@ class _WorkbenchState extends State<Workbench> implements WindowDelegate {
       for (final link in paths.skip(1)) {
         if (FileLink.parse(link) case final args?) {
           await _windows?.handleCode(args);
-        } else if (ChannelSetup.isLink(link)) {
-          await _acceptChannelLink(link);
         } else {
           await _importUpstream(link);
         }
@@ -2994,8 +2885,6 @@ class _WorkbenchState extends State<Workbench> implements WindowDelegate {
   /// about in this window, brought in front; once added, its page in
   /// Settings → Models.
   Future<void> _importUpstream(String link) async {
-    // The channel build's only upstream is its account's.
-    if (ChannelSetup.channelBuild) return;
     _windows?.showChat();
     final l10n = context.l10n;
     final import = UpstreamImport.parse(link);
@@ -3012,8 +2901,8 @@ class _WorkbenchState extends State<Workbench> implements WindowDelegate {
     }
     final id = await showUpstreamImportDialog(context, import);
     if (id == null || !mounted) return;
-    ModelsSettingsPage.reveal.value = id;
-    await openSettings(SettingsSection.models);
+    ChannelsSettingsPage.reveal.value = id;
+    await openSettings(SettingsSection.channels);
   }
 
   bool _settingsOpen = false;

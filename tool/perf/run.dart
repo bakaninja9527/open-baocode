@@ -313,7 +313,7 @@ Future<bool> _build(String repo) async {
 
 String _appPath(String repo) {
   if (Platform.isMacOS) {
-    return '$repo/build/macos/Build/Products/Profile/BaoCode.app/Contents/MacOS/BaoCode';
+    return '$repo/build/macos/Build/Products/Profile/Open-BaoCode.app/Contents/MacOS/Open-BaoCode';
   }
   if (Platform.isWindows) {
     return '$repo\\build\\windows\\x64\\runner\\Profile\\baocode.exe';
@@ -674,7 +674,7 @@ class _Report {
   }
 
   String markdown() {
-    final out = StringBuffer('# BaoCode perf\n\n');
+    final out = StringBuffer('# Open-BaoCode perf\n\n');
     final app = summary['app'] as Map?;
     if (app != null) {
       out.writeln(

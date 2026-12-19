@@ -1,7 +1,10 @@
 import 'dart:convert';
 
+import '../../models/channel_routing.dart';
 import '../../models/launch_environment.dart';
+import '../../models/omp_policy.dart';
 import '../commit_attribution.dart';
+import '../delegation.dart';
 import '../extension_switches.dart';
 
 export 'package:bao_remote/claude.dart'
@@ -44,6 +47,12 @@ abstract final class ClaudeExit {
   };
 }
 
+/// Local, read-only inspection. External CLIs expose only BaoCode's contribution.
+abstract interface class LocalPromptTransport {
+  String get promptEngine;
+  String? get submittedPrompt;
+}
+
 /// How to start Claude Code for one session.
 class ClaudeLaunch {
   const ClaudeLaunch({
@@ -60,12 +69,22 @@ class ClaudeLaunch {
     this.env,
     this.builtinCore = false,
     this.agy = false,
+    this.claudeCli = false,
+    this.codex,
+    this.channelScope,
+    this.delegation,
+    this.codexExecutable,
+    this.omp,
+    this.ompExecutable,
+    this.ompProfile,
     this.settingsPath,
     this.promptPath,
     this.directories = const [],
     this.skillsDirectory,
     this.folderInstructions = true,
     this.readable = const [],
+    this.ruleExcludes = const [],
+    this.ruleDigest,
     this.instructions,
     this.ownPrompt = false,
     this.approvesAll = false,
@@ -119,6 +138,8 @@ class ClaudeLaunch {
 
   /// Told the agent after [appendedSystemPrompt] (what the workspace it
   /// works in is); none when null.
+  final List<String> ruleExcludes;
+  final String? ruleDigest;
   final String? instructions;
 
   /// Whether [instructions] are all its system prompt (`--system-prompt`),
@@ -177,16 +198,25 @@ class ClaudeLaunch {
   /// own; null for Claude Code as the user set it up.
   final Map<String, String>? env;
 
-  /// Whether it runs on BaoCode's own core whatever the setting says: an
-  /// upstream only it speaks to as it should (Antigravity's, whose prompt
-  /// and requests the CLI's would get the account turned away for), as
-  /// the session's model or one its roles pick (ModelProviders.builtinCoreOnly).
+  /// The built-in core was selected or is required for this provider's
+  /// models. Antigravity ACP and native engine targets are resolved first.
   final bool builtinCore;
 
   /// Whether it runs on Google's Antigravity CLI (`agy`, over ACP), the
   /// session's model one of its: [model] its id, [effort] its thinking
   /// level, [env] none.
   final bool agy;
+
+  /// Only a local, explicitly routed launch overrides the user's core.
+  final bool claudeCli;
+  final ChannelScope? channelScope;
+  final Delegation? delegation;
+  bool get frozenReview => delegation?.review == true;
+  final NativeCodexTarget? codex;
+  final String? codexExecutable;
+  final ({String providerId, String modelId, String? effort})? omp;
+  final String? ompExecutable;
+  final OmpProfile Function()? ompProfile;
 
   /// A file the flag settings ([settings]) are written to, given in their
   /// place: so that a key in them is in no command line.
@@ -231,6 +261,7 @@ class ClaudeLaunch {
     String? skillsDirectory,
     String? settingsPath,
     String? promptPath,
+    List<String>? ruleExcludes,
     String? instructions,
   }) => ClaudeLaunch(
     cwd: cwd ?? this.cwd,
@@ -246,12 +277,22 @@ class ClaudeLaunch {
     env: env ?? this.env,
     builtinCore: builtinCore,
     agy: agy,
+    claudeCli: claudeCli,
+    codex: codex,
+    channelScope: channelScope,
+    delegation: delegation,
+    codexExecutable: codexExecutable,
+    omp: omp,
+    ompExecutable: ompExecutable,
+    ompProfile: ompProfile,
     settingsPath: settingsPath ?? this.settingsPath,
     promptPath: promptPath ?? this.promptPath,
     directories: directories,
     skillsDirectory: skillsDirectory ?? this.skillsDirectory,
     folderInstructions: folderInstructions,
     readable: readable,
+    ruleExcludes: ruleExcludes ?? this.ruleExcludes,
+    ruleDigest: ruleDigest,
     instructions: instructions ?? this.instructions,
     ownPrompt: ownPrompt,
     approvesAll: approvesAll,
@@ -275,6 +316,9 @@ class ClaudeLaunch {
 
   /// Given as flag settings, over the user's own: one `--settings`.
   Map<String, Object?> get settings => {
+    if (ruleExcludes.isNotEmpty) 'claudeMdExcludes': ruleExcludes,
+    if (agy && ruleExcludes.isNotEmpty) 'baoSkipUserRules': true,
+    if (agy && ruleDigest != null) 'baoRuleDigest': ruleDigest,
     'attribution': ?_attribution,
     'useAutoModeDuringPlan': ?autoModeDuringPlan,
     'alwaysThinkingEnabled': ?thinking,
@@ -312,6 +356,29 @@ class ClaudeLaunch {
     ExtensionSwitches switches, {
     bool whole = false,
   }) {
+    if (frozenReview) {
+      return {
+        'permissions': {
+          'allow': const ['mcp__baocode__session_changes'],
+          'deny': const [
+            'Bash',
+            'PowerShell',
+            'Write',
+            'Edit',
+            'MultiEdit',
+            'NotebookEdit',
+            'Agent',
+            'Task',
+            'WebSearch',
+            'WebFetch',
+            'Read',
+            'Grep',
+            'Glob',
+            'Skill',
+          ],
+        },
+      };
+    }
     final allow = [for (final folder in readable) readRule(folder), ...allowed];
     final deny = switches.denyRules;
     final overrides = switches.skillOverrides;
@@ -369,6 +436,12 @@ class ClaudeLaunch {
 
   List<String> _arguments({required bool withSettings}) => [
     '-p',
+    if (frozenReview) ...[
+      '--bare',
+      '--disable-slash-commands',
+      '--setting-sources',
+      '',
+    ],
     '--input-format',
     'stream-json',
     '--output-format',
@@ -413,7 +486,9 @@ class ClaudeLaunch {
         },
       }),
       '--allowedTools',
-      sdkServers.map((name) => 'mcp__$name').join(','),
+      frozenReview
+          ? 'mcp__baocode__session_changes'
+          : sdkServers.map((name) => 'mcp__$name').join(','),
     ],
     if (promptPath case final path?) ...[
       ownPrompt ? '--system-prompt-file' : '--append-system-prompt-file',
@@ -492,3 +567,6 @@ Writing style:
 typedef ClaudeTransportFactory = Future<ClaudeCodeTransport> Function(
   ClaudeLaunch launch,
 );
+
+/// Local CLI process owned by a session. Never evict a shared host or in-process engine.
+abstract interface class SessionProcess {}

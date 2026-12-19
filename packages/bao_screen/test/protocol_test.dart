@@ -265,7 +265,7 @@ void main() {
     test('UnicodeText supports Chinese UTF-8, emoji, and empty text', () {
       for (final text in [
         '',
-        'Hello, BaoCode!',
+        'Hello, Open-BaoCode!',
         '你好世界，端到端加密远程控制测试！',
         '代码修改完成 🚀🎉 café 日本語',
       ]) {

@@ -8,6 +8,12 @@ import '../../ide/ide_button.dart';
 import '../../ide/ide_input.dart';
 import '../../ide/ide_menu.dart';
 import '../../kernel/claude_code/claude_core_setting.dart';
+import '../../kernel/claude_code/claude_path_setting.dart';
+import '../../kernel/omp/omp_locator.dart';
+import '../../models/model_providers.dart';
+import '../../theme/workbench_theme.dart' show themeColors;
+import 'global_rules_group.dart';
+import 'omp_group.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/codicons.dart';
 import '../user_settings.dart';
@@ -18,7 +24,15 @@ import 'settings_widgets.dart';
 /// core (`claudeCode.core.systemPromptMode` and `claudeCode.core.systemPrompt`
 /// in settings.json).
 class BuiltinCoreSettingsPage extends StatefulWidget {
-  const BuiltinCoreSettingsPage({super.key, this.settings});
+  const BuiltinCoreSettingsPage({
+    super.key,
+    this.settings,
+    this.claudeStatus,
+    this.store,
+  });
+
+  final Future<LocalClaudeStatus?> Function()? claudeStatus;
+  final ModelProviders? store;
 
   /// settings.json; none under test, where choices are not kept.
   final UserSettings? settings;
@@ -152,6 +166,78 @@ class _BuiltinCoreSettingsPageState extends State<BuiltinCoreSettingsPage> {
     });
   }
 
+  Widget _engineSettings(BuildContext context) {
+    final l = context.l10n;
+    final store = widget.store ?? ModelProviders.current;
+    String label(ClaudeCore value) => value == ClaudeCore.cli
+        ? l.generalSettingsClaudeCoreCli
+        : l.generalSettingsClaudeCoreBuiltin;
+    return ListenableBuilder(
+      listenable: store,
+      builder: (context, _) {
+        final core = _settings == null
+            ? ClaudeCore.current()
+            : ClaudeCore.parse(_settings?[ClaudeCore.settingKey]);
+        return SettingsCard(
+          children: [
+            SettingsRow(
+              label: l.engineFallback,
+              trailing: SettingsDropdown(
+                current: label(core),
+                semanticLabel: l.engineFallback,
+                entries: () => [
+                  for (final value in ClaudeCore.values)
+                    IdeMenuAction(
+                      label(value),
+                      checked: core == value,
+                      onSelected: () =>
+                          _write(ClaudeCore.settingKey, value.name),
+                    ),
+                ],
+              ),
+            ),
+            if (!store.autoEngine)
+              SettingsSwitchRow(
+                label: l.engineMatch,
+                value: false,
+                onChanged: (yes) => store.setAutoEngine(yes),
+              ),
+            EngineFileRow(
+              label: l.engineCli,
+              path: store.codexPath ?? '',
+              detected: store.codexExecutable ?? '',
+              executable: true,
+              onSave: store.setCodexPath,
+            ),
+            EngineFileRow(
+              label: 'Oh My Pi',
+              path: store.ompPath ?? '',
+              detected: OmpBundle.fromEntry(store.ompExecutable ?? '') != null
+                  ? '${l.ompBundled} ${OmpInstallation.supported}'
+                  : store.ompExecutable ?? '',
+              executable: true,
+              invalidExecutable: store.ompExecutable == null,
+              resetLabel: OmpBundle.requiredInBuild ? l.ompRestore : null,
+              onSave: store.setOmpPath,
+              missingLabel: l.ompMissingCli,
+            ),
+            if (widget.claudeStatus case final status?)
+              _ClaudePathSetting(
+                status: status,
+                path: ClaudePathSetting.parse(
+                  _settings?[ClaudePathSetting.settingKey],
+                ),
+                onChanged: (path) => _write(
+                  ClaudePathSetting.settingKey,
+                  path.isEmpty ? null : path,
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
   static String _modeLabel(AppLocalizations l10n, CoreSystemPromptMode mode) =>
       switch (mode) {
         CoreSystemPromptMode.defaultPrompt => l10n.builtinCoreModeDefault,
@@ -176,14 +262,20 @@ class _BuiltinCoreSettingsPageState extends State<BuiltinCoreSettingsPage> {
 
     return SettingsPage(
       title: l10n.builtinCoreSettingsTitle,
-      description: l10n.builtinCoreSettingsDescription,
       children: [
+        if (widget.claudeStatus != null || widget.store != null) ...[
+          _engineSettings(context),
+          GlobalRulesGroup(store: widget.store ?? ModelProviders.current),
+          OmpSettingsGroup(store: widget.store ?? ModelProviders.current),
+        ],
         SettingsGroup(
           title: l10n.builtinCoreSystemPromptGroup,
           children: [
             SettingsRow(
               label: l10n.builtinCoreSystemPromptMode,
-              description: _modeDetail(l10n, mode),
+              description: mode == CoreSystemPromptMode.replace
+                  ? _modeDetail(l10n, mode)
+                  : null,
               trailing: SettingsDropdown(
                 current: modeName,
                 semanticLabel: l10n.builtinCoreSystemPromptModeLabel(modeName),
@@ -281,6 +373,85 @@ class _BuiltinCoreSettingsPageState extends State<BuiltinCoreSettingsPage> {
           ],
         ),
       ],
+    );
+  }
+}
+
+/// The Claude Code to run: the path set (none for the newest found), and
+/// under it the one that runs now, read again as the path changes.
+class _ClaudePathSetting extends StatefulWidget {
+  const _ClaudePathSetting({
+    required this.path,
+    required this.status,
+    required this.onChanged,
+  });
+
+  final String? path;
+  final Future<LocalClaudeStatus?> Function() status;
+  final ValueChanged<String> onChanged;
+
+  @override
+  State<_ClaudePathSetting> createState() => _ClaudePathSettingState();
+}
+
+class _ClaudePathSettingState extends State<_ClaudePathSetting> {
+  late Future<LocalClaudeStatus?> _status = widget.status();
+
+  @override
+  void didUpdateWidget(_ClaudePathSetting old) {
+    super.didUpdateWidget(old);
+    if (old.path != widget.path) _status = widget.status();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return SettingsRow(
+      label: l10n.engineClaudePath,
+      below: [
+        FutureBuilder(
+          future: _status,
+          builder: (context, snapshot) {
+            final (text, failed) = switch (snapshot.data) {
+              _ when snapshot.connectionState != ConnectionState.done => (
+                l10n.claudePathChecking,
+                false,
+              ),
+              LocalClaudeFound(:final version?, downloaded: true) => (
+                l10n.claudePathInUseDownloaded(version),
+                false,
+              ),
+              LocalClaudeFound(:final path, :final version?) => (
+                l10n.claudePathInUse(path, version),
+                false,
+              ),
+              LocalClaudeFound(:final path) => (
+                l10n.claudePathInUseUnknown(path),
+                false,
+              ),
+              LocalClaudeMissing() => (l10n.claudePathMissing, false),
+              LocalClaudeFailed(:final message) => (message, true),
+              null => ('', false),
+            };
+            if (text.isEmpty) return const SizedBox.shrink();
+            return SelectableText(
+              text,
+              style: failed
+                  ? SettingsText.path.copyWith(
+                      color: themeColors['errorForeground'],
+                    )
+                  : SettingsText.path,
+            );
+          },
+        ),
+      ],
+      trailing: SettingsTextField(
+        value: widget.path ?? '',
+        hint: l10n.claudePathSettingHint,
+        semanticLabel: 'Claude Code ${l10n.claudePathSetting}',
+        width: 260,
+        onSubmitted: widget.onChanged,
+      ),
     );
   }
 }

@@ -1,11 +1,11 @@
 import 'package:flutter/foundation.dart';
 
-/// Settings → General → Claude Code: what runs a Claude Code session
+/// Settings → Engines → Claude Code: what runs a Claude Code session
 /// (`claudeCode.core` in settings.json).
 enum ClaudeCore {
   /// BaoCode's own core, written in Dart (package:bao_agent): the same
   /// protocol, files and settings as the CLI, in the app itself. It runs
-  /// on the upstreams of Settings → Models alone, never on a model the
+  /// on the upstreams of Settings → Channels alone, never on a model the
   /// machine's Claude Code setup names.
   builtin,
 
@@ -37,12 +37,12 @@ enum ClaudeCore {
 
   /// Why [builtin] has nothing to run on: no upstream turned on.
   static const noModel =
-      'No model to run on: BaoCode\'s own core runs on the upstreams of '
-      'Settings → Models. Add one there, or switch the core to the Claude '
-      'Code CLI in Settings → General.';
+      'No model to run on: Open-BaoCode\'s own core runs on the upstreams of '
+      'Settings → Channels. Add one there, or switch the core to the Claude '
+      'Code CLI in Settings → Engines.';
 }
 
-/// How Settings → Built-in Core customizes the built-in core's system prompt
+/// How Settings → Engines customizes the built-in core's system prompt
 /// (`claudeCode.core.systemPromptMode` in settings.json).
 enum CoreSystemPromptMode {
   /// Use BaoCode's built-in core instructions as-is.

@@ -5,9 +5,10 @@ import 'dart:convert';
 
 import 'package:bao_remote/client.dart' show SshCore;
 
-import '../../channel/channel_setup.dart';
 import '../../chat/chat_models.dart' show ImageAttachment;
-import '../../models/model_provider.dart' show ProviderProtocol;
+import '../../models/channel_routing.dart';
+import '../../models/model_provider.dart'
+    show ProviderProtocol, modelRef, parseModelRef;
 import '../../models/model_providers.dart';
 import '../../models/model_runtime.dart';
 import '../../remote/remote_claude.dart';
@@ -57,26 +58,52 @@ Future<String> askClaudeHaiku(
 }) async {
   final host = location == null ? null : RemoteLocation.hostOf(location);
   final providers = ModelProviders.current;
-  final builtinAvailable = host != null
-      ? !ChannelSetup.channelBuild && remoteCoreOf(host) != SshCore.builtin
-      : providers.builtinAvailable;
+  bool projectRestricted() =>
+      location != null && providers.projectRestricted(location);
+  final restricted = projectRestricted();
+  final builtinAvailable =
+      !restricted &&
+      (host != null
+          ? remoteCoreOf(host) != SshCore.builtin
+          : providers.builtinAvailable);
+  if (providers.retiredSelection(model)) {
+    throw const ClaudeHaikuException(ProviderProtocol.retiredMessage);
+  }
   var custom = providers.resolve(model);
   if (custom != null &&
       custom.$1.protocolOf(custom.$2) == ProviderProtocol.agy) {
     custom = null;
+  }
+  if (restricted && model != null) {
+    final trusted = providers.channels
+        .candidates(model, restricted: true)
+        .firstOrNull;
+    if (trusted == null) {
+      throw const ClaudeHaikuException(
+        'No trusted auxiliary channel. No request was sent.',
+      );
+    }
+    custom = (trusted.provider, trusted.model);
+    exact = true;
   }
   if (custom == null && !builtinAvailable) {
     for (final provider in providers.enabled) {
       if (provider.protocol == ProviderProtocol.agy) continue;
       for (final info in provider.enabledModels) {
         if (provider.protocolOf(info) == ProviderProtocol.agy) continue;
+        if (restricted &&
+            !providers.channels
+                .rule(ChannelRule.providerKey(provider.id))
+                .trusts(provider)) {
+          continue;
+        }
         custom = (provider, info);
         break;
       }
       if (custom != null) break;
     }
     if (custom == null) throw const ClaudeHaikuException(ClaudeCore.noModel);
-    exact = false;
+    exact = restricted;
   }
   if (custom == null) {
     if (host != null) {
@@ -98,35 +125,51 @@ Future<String> askClaudeHaiku(
   }
   final (provider, info) = custom;
   final name = exact ? info.id : provider.roles.haiku ?? info.id;
-  Map<String, String> env;
+  if (provider.protocol.retired || providers.retiredSelection(name)) {
+    throw const ClaudeHaikuException(ProviderProtocol.retiredMessage);
+  }
+  final scope = restricted || providers.channels.enabled
+      ? ChannelScope(
+          origin: parseModelRef(name) == null
+              ? modelRef(provider.id, name)
+              : name,
+          catalog: () => providers.channels,
+          restricted: () => restricted || projectRestricted(),
+        )
+      : null;
   try {
-    env = await providerLaunchEnvironment(provider, name);
-  } on Object catch (error) {
-    throw ClaudeHaikuException('${provider.name}: $error');
-  }
-  // Through the proxy, which keeps it under [session].
-  if (session != null && UsageLedger.current.enabled) {
-    env = withUsageSession(env, session);
-  }
-  if (host != null) {
-    return askRemoteHaiku(
-      SshHosts.instance[host],
+    Map<String, String> env;
+    try {
+      env = await providerLaunchEnvironment(provider, name, scope: scope);
+    } on Object catch (error) {
+      throw ClaudeHaikuException('${provider.name}: $error');
+    }
+    // Through the proxy, which keeps it under [session].
+    if (session != null && UsageLedger.current.enabled) {
+      env = withUsageSession(env, session);
+    }
+    if (host != null) {
+      return await askRemoteHaiku(
+        SshHosts.instance[host],
+        system,
+        prompt,
+        cancel: cancel,
+        model: name,
+        env: env,
+      );
+    }
+    return await platform.askClaudeHaiku(
       system,
       prompt,
       cancel: cancel,
       model: name,
       env: env,
+      images: images,
+      tools: tools,
     );
+  } finally {
+    scope?.close();
   }
-  return platform.askClaudeHaiku(
-    system,
-    prompt,
-    cancel: cancel,
-    model: name,
-    env: env,
-    images: images,
-    tools: tools,
-  );
 }
 
 /// [env] with a header naming the conversation [session] a call is for
@@ -253,6 +296,9 @@ Future<ClaudeTimedAnswer> timeClaudeAnswer(
   required String model,
   Future<void>? cancel,
 }) async {
+  if (ModelProviders.current.retiredSelection(model)) {
+    throw const ClaudeHaikuException(ProviderProtocol.retiredMessage);
+  }
   final custom = ModelProviders.current.resolve(model);
   if (custom == null) throw ClaudeHaikuException('No model $model.');
   final (provider, info) = custom;

@@ -2,11 +2,16 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
-import '../channel/channel_setup.dart' show ChannelSetup;
 import '../kernel/claude_code/claude_core_setting.dart';
 import '../settings/user_settings.dart';
+import 'channel_routing.dart';
+import 'engine_route.dart';
+import 'global_rules.dart';
 import 'model_provider.dart';
+import 'omp_policy.dart';
 import 'secret_store.dart';
+
+part 'model_plan.dart';
 
 /// The upstreams Settings → Models keeps, read from settings.json and
 /// written back to it; their keys in the keychain ([SecretStore]).
@@ -61,6 +66,162 @@ class ModelProviders extends ChangeNotifier {
   /// The app's; main() points it at settings.json.
   static ModelProviders current = ModelProviders.memory();
 
+  // A conversation asks for the same plan repeatedly as tokens arrive.
+  // Cache the decisions only, never a rule file's contents or a scope.
+  final _plans =
+      <
+        (String?, String?, ModelEngine, String, bool, ClaudeCore, bool),
+        ModelPlan
+      >{};
+  ChannelCatalog? _channelCache;
+  ChannelCatalog get channels =>
+      _channelCache ??= ChannelCatalog(providers, _read(ChannelCatalog.key));
+
+  Future<void> setChannelRule(String key, ChannelRule rule) async {
+    final next = ChannelCatalog(providers, _read(ChannelCatalog.key));
+    if (rule.toJson().isEmpty) {
+      next.rules.remove(key);
+    } else {
+      next.rules[key] = rule;
+    }
+    await _write(ChannelCatalog.key, next.enabled ? next.toJson() : null);
+  }
+
+  Future<void> setGroupAutomatically(bool enabled) async {
+    final next = ChannelCatalog(providers, _read(ChannelCatalog.key))
+      ..automatic = enabled;
+    await _write(ChannelCatalog.key, next.enabled ? next.toJson() : null);
+  }
+
+  Set<String> get privateProjects =>
+      switch (_read(ChannelCatalog.projectsKey)) {
+        final List paths =>
+          paths
+              .whereType<String>()
+              .map(ChannelCatalog.normalize)
+              .where((path) => path.isNotEmpty)
+              .toSet(),
+        _ => {},
+      };
+
+  bool projectRestricted(String path) {
+    final projects = privateProjects;
+    if (projects.isEmpty) return false;
+    if (projects.any((root) => ChannelCatalog.covers(root, path))) return true;
+    final target = ChannelCatalog.projectDirectory(path);
+    return projects.any(
+      (root) =>
+          ChannelCatalog.covers(ChannelCatalog.projectDirectory(root), target),
+    );
+  }
+
+  bool managesProject(String path) {
+    final projects = privateProjects;
+    if (projects.isEmpty) return false;
+    final target = ChannelCatalog.projectDirectory(path);
+    return projects.any(
+      (root) =>
+          root == ChannelCatalog.normalize(path) ||
+          ChannelCatalog.projectDirectory(root) == target,
+    );
+  }
+
+  Future<void> setProjectRestricted(String path, bool value) async {
+    final normalized = ChannelCatalog.projectDirectory(path);
+    if (normalized.isEmpty) throw ArgumentError('Missing project path');
+    final paths = privateProjects;
+    if (value) {
+      paths.add(normalized);
+    } else {
+      paths.removeWhere(
+        (root) =>
+            root == ChannelCatalog.normalize(path) ||
+            ChannelCatalog.projectDirectory(root) == normalized,
+      );
+    }
+    await _write(
+      ChannelCatalog.projectsKey,
+      paths.isEmpty ? null : paths.toList(),
+    );
+  }
+
+  static const ompProfileKey = 'models.ompProfile';
+  OmpProfile get ompProfile => OmpProfile.read(_read(ompProfileKey));
+  Future<void> setOmpProfile(OmpProfile profile) =>
+      _write(ompProfileKey, profile.toJson());
+
+  static const ompPathKey = 'models.ompExecutable';
+  static String? Function(String? configured) findOmp = (_) => null;
+  String? get ompPath => switch (_read(ompPathKey)) {
+    final String value when value.trim().isNotEmpty => value.trim(),
+    _ => null,
+  };
+  String? get ompExecutable => findOmp(ompPath);
+  Future<void> setOmpPath(String path) =>
+      _write(ompPathKey, path.trim().isEmpty ? null : path.trim());
+
+  static const enginesKey = 'models.engines';
+  static const codexPathKey = 'models.codexExecutable';
+  static const autoEngineKey = 'models.autoEngine';
+  static String? Function(String? configured) findCodex = (_) => null;
+
+  bool get autoEngine => _read(autoEngineKey) != false;
+  Future<void> setAutoEngine(bool value) => _write(autoEngineKey, value);
+  String? get codexPath => switch (_read(codexPathKey)) {
+    final String value when value.trim().isNotEmpty => value.trim(),
+    _ => null,
+  };
+  String? get codexExecutable => findCodex(codexPath);
+  Future<void> setCodexPath(String path) =>
+      _write(codexPathKey, path.trim().isEmpty ? null : path.trim());
+
+  Map<String, ModelEngine> get engines => switch (_read(enginesKey)) {
+    final Map settings => {
+      for (final entry in settings.entries)
+        if (entry.key is String && entry.value is String)
+          entry.key as String: ?ModelEngine.parse(entry.value as String),
+    },
+    _ => const {},
+  };
+
+  Future<void> setEngine(String key, ModelEngine engine) {
+    final updated = {...engines};
+    if (engine == ModelEngine.auto) {
+      updated.remove(key);
+    } else {
+      updated[key] = engine;
+    }
+    return _write(
+      enginesKey,
+      updated.isEmpty
+          ? null
+          : updated.map((k, value) => MapEntry(k, value.name)),
+    );
+  }
+
+  bool get autoRules => _read(GlobalRules.autoKey) != false;
+  Future<void> setAutoRules(bool value) => _write(GlobalRules.autoKey, value);
+  Map<String, String> get globalRules => switch (_read(GlobalRules.key)) {
+    final Map map => {
+      for (final e in map.entries)
+        if (e.key is String &&
+            e.value is String &&
+            (e.value as String).trim().isNotEmpty)
+          e.key as String: (e.value as String).trim(),
+    },
+    _ => {},
+  };
+
+  Future<void> setGlobalRule(String target, String path) async {
+    final updated = globalRules;
+    if (path.trim().isEmpty) {
+      updated.remove(target);
+    } else {
+      updated[target] = path.trim();
+    }
+    await _write(GlobalRules.key, updated.isEmpty ? null : updated);
+  }
+
   static const providersKey = 'models.providers';
   static const providersOrderedKey = 'models.providers.ordered';
   static const builtinHiddenKey = 'models.builtin.hidden';
@@ -83,6 +244,8 @@ class ModelProviders extends ChangeNotifier {
   bool? _orderedOverride;
 
   void _changed() {
+    _plans.clear();
+    _channelCache = null;
     _cache = null;
     notifyListeners();
   }
@@ -97,7 +260,7 @@ class ModelProviders extends ChangeNotifier {
   ];
 
   /// Whether the user has ordered [providers] themselves: Settings → Models
-  /// then keeps this order instead of leading with magpie or a featured site.
+  /// keeps the order across restarts.
   bool get providersOrdered =>
       _orderedOverride ?? (_read(providersOrderedKey) == true);
 
@@ -126,17 +289,30 @@ class ModelProviders extends ChangeNotifier {
             modelRef(provider.id, model.id),
   ];
 
-  /// Whether a session on [provider] runs on BaoCode's own core alone:
-  /// Antigravity's are spoken to by it only, whether its model is
-  /// Antigravity's or one of its roles (a subagent's, the background
-  /// work's) picks one.
-  bool builtinCoreOnly(ModelProvider provider) =>
-      provider.protocol == ProviderProtocol.antigravity ||
-      provider.roles
-          .upstreamsBesides(provider.id)
-          .any(
-            (id) => this.provider(id)?.protocol == ProviderProtocol.antigravity,
-          );
+  /// Old settings are readable, but a retired selection (including a
+  /// role override) must never fall through to a different paid upstream.
+  bool retiredSelection(String? ref) {
+    final id = parseModelRef(ref);
+    if (id == null) return false;
+    final source = provider(id.provider);
+    return source != null &&
+        (source.protocol.retired ||
+            source.model(id.model)?.protocol?.retired == true);
+  }
+
+  bool hasRetiredRole(ModelProvider source) {
+    for (final key in ProviderRoles.keys) {
+      final model = source.roles[key];
+      if (model == null) continue;
+      if (retiredSelection(model) ||
+          source.model(model)?.protocol?.retired == true) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  bool builtinCoreOnly(ModelProvider provider) => provider.protocol.retired;
 
   /// The provider and model [ref] (a [modelRef]) picks, if both are there;
   /// the provider's main model when the one picked is gone, or is an image
@@ -164,12 +340,8 @@ class ModelProviders extends ChangeNotifier {
   /// picker.
   bool get builtinHidden => _read(builtinHiddenKey) == true;
 
-  /// Whether there is Claude Code as set up on this machine (its login,
-  /// its models, its settings') to run on: only for the CLI. BaoCode's own
-  /// core runs on the upstreams here alone, and the channel build on its
-  /// account's (lib/channel/): never on this machine's.
-  bool get builtinAvailable =>
-      !ChannelSetup.channelBuild && ClaudeCore.current() == ClaudeCore.cli;
+  /// The CLI can also use its own local configuration and account.
+  bool get builtinAvailable => ClaudeCore.current() == ClaudeCore.cli;
 
   /// Whether Claude Code as set up on this machine is in the picker.
   bool get builtinOffered => builtinAvailable && !builtinHidden;
@@ -265,6 +437,24 @@ class ModelProviders extends ChangeNotifier {
     return [all[index], ...all.take(index), ...all.skip(index + 1)];
   }
 
+  /// Explicit migration opens an existing native channel or an empty one.
+  /// No legacy credentials, model IDs or billing defaults are copied.
+  Future<String> openAgyChannel() async {
+    final existing = providers
+        .where((p) => p.protocol == ProviderProtocol.agy)
+        .firstOrNull;
+    if (existing != null) return existing.id;
+    final id = newId('Antigravity ACP');
+    await save(
+      ModelProvider(
+        id: id,
+        name: 'Antigravity ACP',
+        protocol: ProviderProtocol.agy,
+      ),
+    );
+    return id;
+  }
+
   /// Adds [provider], or replaces the one of its id.
   Future<void> save(ModelProvider provider) async {
     final list = [...providers];
@@ -296,6 +486,8 @@ class ModelProviders extends ChangeNotifier {
         Iterable<int>.generate(current.length)
             .every((i) => ordered[i].id == current[i].id);
     if (unchanged) return;
+    _plans.clear();
+    _channelCache = null;
     _cache = ordered;
     _orderedOverride = true;
     notifyListeners();
@@ -367,7 +559,23 @@ class ModelProviders extends ChangeNotifier {
     if (parseModelRef(imageModel)?.provider == id) {
       await setImageModel(null);
     }
+    final current = channels;
+    if (current.rules.keys.any(
+      (key) =>
+          key == ChannelRule.providerKey(id) ||
+          parseModelRef(key)?.provider == id,
+    )) {
+      final next = ChannelCatalog(providers, _read(ChannelCatalog.key));
+      next.rules.removeWhere(
+        (key, _) =>
+            key == ChannelRule.providerKey(id) ||
+            parseModelRef(key)?.provider == id,
+      );
+      await _write(ChannelCatalog.key, next.enabled ? next.toJson() : null);
+    }
     _errors.remove(id);
+    _keys.remove(id);
+    _credentialVersions[id] = credentialVersion(id) + 1;
     try {
       await secrets.delete(ModelProvider.keyRefFor(id));
       for (final account in accounts) {
@@ -379,6 +587,8 @@ class ModelProviders extends ChangeNotifier {
   }
 
   Future<void> _writeProviders(List<ModelProvider> list) async {
+    _plans.clear();
+    _channelCache = null;
     _cache = list;
     notifyListeners();
     await _write(providersKey, [
@@ -408,6 +618,11 @@ class ModelProviders extends ChangeNotifier {
   // --- Keys -------------------------------------------------------------------------
 
   final Map<String, Future<String?>> _keys = {};
+
+  // Approval scopes need to notice a replacement without loading, logging
+  // or persisting the account secret. Unrelated channels remain independent.
+  final _credentialVersions = <String, int>{};
+  int credentialVersion(String id) => _credentialVersions[id] ?? 0;
 
   /// Provider [id]'s key, from the keychain (read once: the requests that
   /// arrive while the read is under way wait for that same read).
@@ -442,6 +657,7 @@ class ModelProviders extends ChangeNotifier {
       await secrets.write(ModelProvider.keyRefFor(id), trimmed);
       _keys[id] = Future.value(trimmed);
     }
+    _credentialVersions[id] = credentialVersion(id) + 1;
     notifyListeners();
   }
 

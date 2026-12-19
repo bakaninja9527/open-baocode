@@ -555,10 +555,12 @@ void main() {
       var top = paragraph
           .getOffsetForCaret(TextPosition(offset: offset), Rect.zero)
           .dy;
-      if (offset > 0) {
+      // An empty editable line is laid out with a zero-width placeholder.
+      final end = offset > 0 ? offset : paragraph.text.toPlainText().length;
+      if (end > 0) {
         final box = paragraph
             .getBoxesForSelection(
-              TextSelection(baseOffset: 0, extentOffset: offset),
+              TextSelection(baseOffset: 0, extentOffset: end),
               boxHeightStyle: ui.BoxHeightStyle.max,
             )
             .first;
@@ -644,7 +646,7 @@ void main() {
     expect(controller.shownText, '\uFFFC ');
   });
 
-  testWidgets('files put in the draft from outside (Open with BaoCode) go '
+  testWidgets('files put in the draft from outside (Open with Open-BaoCode) go '
       'in as if pasted: before the composer shows, and while it does', (
     tester,
   ) async {
@@ -1815,12 +1817,17 @@ void main() {
       final controller = editController(tester);
       final state = tester.state<MarkdownEditorState>(editorInHistory());
       final from = state.caretRect(0)!.center;
-      final to = state.caretRect(4)!.center;
+
       final drag = await tester.startGesture(
         from,
         kind: PointerDeviceKind.mouse,
       );
       await tester.pump();
+      // Move past drag slop, then target the rendered glyph after focus.
+      await drag.moveTo(state.caretRect(2)!.center);
+      await tester.pump();
+      final to = state.caretRect(4)!.center;
+      expect(state.offsetAt(to), 4);
       await drag.moveTo(to);
       await tester.pump();
       await drag.up();

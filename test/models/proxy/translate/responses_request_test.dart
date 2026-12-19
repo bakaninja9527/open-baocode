@@ -7,6 +7,9 @@
 
 import 'dart:convert';
 
+import 'package:baocode/models/model_provider.dart';
+import 'package:bao_agent/bao_agent.dart' show ApiError;
+
 import 'package:baocode/models/proxy/translate/json_value.dart';
 import 'package:baocode/models/proxy/translate/responses_request.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -32,6 +35,62 @@ const grokSignature =
     'HmlYdr2aCAqCYP/m9mr8PS6KOsdMs72FGDigmydR+Jsmuv8KX97yWPlbOwmXJgWn0CbHaCacdQD3+n5EvpgLfPNmafS3kdICBjRuDf4bzHy7uBiUhNVhqPtp/ee1y9q4imPE4LYgD1VZ4J+bp9mTeqA1+nC9Oue58CiNEMV9SVaGenCD+aBnVuSTzQhD32Y+68i6HLJW0Dx6ifaRfb8hxYtA/sPM+/FTvAMW11nRho5a2BBSkpnzfqqAz/e/vGJ77/bygpXM823QA9wL9i0X';
 
 void main() {
+  test('Astra fixed effort and experimental persistent mode are exclusive', () {
+    const astra = ProviderModel(id: 'gpt-6.3-astra');
+    expect(astra.levelsFor(ProviderProtocol.openaiResponses), [
+      'low',
+      'medium',
+      'high',
+      'xhigh',
+      'max',
+      'persistent',
+    ]);
+    expect(
+      astra.levelsFor(ProviderProtocol.codex),
+      isNot(contains('persistent')),
+    );
+    const relay = ProviderModel(id: 'gpt-6.3-astra', efforts: ['max', 'ultra']);
+    expect(relay.levelsFor(ProviderProtocol.openaiResponses), ['max', 'ultra']);
+    final request = <String, Object?>{
+      'tools': [
+        {'type': 'function', 'name': 'read'},
+      ],
+    };
+    applyResponsesEffort(request, astra.id, 'max');
+    expect(request['reasoning'], containsPair('effort', 'max'));
+    applyResponsesEffort(request, astra.id, 'persistent');
+    applyResponsesEffort(request, astra.id, 'persistent');
+    expect(request['reasoning'], {
+      'experimental': {
+        'persistent': {'deadline': '24h'},
+      },
+    });
+    expect(request['tools'], [
+      {'type': 'function', 'name': 'read'},
+      {'type': 'clock'},
+    ]);
+  });
+
+  test(
+    'Responses length errors trigger compaction only for invalid requests',
+    () {
+      expect(
+        const ApiError('Prompt is too long', status: 400).promptTooLong,
+        isTrue,
+      );
+      expect(
+        const ApiError(
+          'context_length_exceeded',
+          type: 'invalid_request_error',
+        ).promptTooLong,
+        isTrue,
+      );
+      expect(
+        const ApiError('context window', status: 429).promptTooLong,
+        isFalse,
+      );
+    },
+  );
   test('standard Responses request shape', () {
     final out = convert('{"messages":[{"role":"user","content":"hi"}]}');
     expect(out.get('model').string, 'test-model');

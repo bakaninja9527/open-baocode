@@ -57,6 +57,9 @@ void main() {
       enabled: () => on,
       clock: () => now,
     );
+    final providers = ModelProviders.memory();
+    await providers.setAutoRules(false);
+    addTearDown(providers.dispose);
     late final KernelDescriptor descriptor;
     descriptor = KernelDescriptor(
       id: 'claude-code',
@@ -69,7 +72,7 @@ void main() {
         context,
         start: (launch) async => clis[launch.resume!] = FakeCli(),
         readHistory: (_) async => const [],
-        providers: ModelProviders.memory(),
+        providers: providers,
       ),
     );
     workspace = Workspace(kernels: [descriptor], resumes: resumes);

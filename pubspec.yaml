@@ -1,5 +1,5 @@
 name: baocode
-description: "A new Flutter project."
+description: "Open-BaoCode desktop coding assistant and IDE."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 2.0.13+46
+version: 2.1.0+47
 
 environment:
   sdk: ^3.13.4
@@ -34,6 +34,7 @@ workspace:
   - packages/bao_remote
   - packages/bao_sampler
   - packages/bao_screen
+  - packages/bao_shared
   - packages/bao_websearch
   - packages/bao_xterm
 
@@ -58,6 +59,8 @@ dependencies:
     path: packages/bao_sampler
   bao_screen:
     path: packages/bao_screen
+  bao_shared:
+    path: packages/bao_shared
   bao_websearch:
     path: packages/bao_websearch
   bao_xterm:
@@ -119,6 +122,9 @@ flutter:
   generate: true
 
   assets:
+    - LICENSE
+    - NOTICE.md
+    - assets/omp/
     - assets/lsp/
     - assets/material_icons/
     - assets/material_icons/icons/

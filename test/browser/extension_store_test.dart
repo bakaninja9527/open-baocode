@@ -46,13 +46,12 @@ void main() {
     expect(await fetch(), ExtensionStore.fallback);
     expect(
       '${ExtensionStore.fallback}',
-      'https://chromewebstore.google.com/detail/'
-          'jfjagocghaaheooicmdnhcholmgdkngk',
+      'https://github.com/bakaninja9527/open-baocode/releases',
     );
 
     const listed =
         'https://chromewebstore.google.com/detail/baocode/'
-        'jfjagocghaaheooicmdnhcholmgdkngk';
+        'poackcidbdmcfmjplhifbkiifceclcbp';
     answer = {'version': '0.1.0', 'store': listed};
     expect('${await fetch()}', listed);
     expect('${ExtensionStore.page}', listed);

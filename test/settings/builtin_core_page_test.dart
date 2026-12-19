@@ -66,6 +66,7 @@ void main() {
     (tester) async {
       await showPage(tester);
 
+      expect(find.text('Built-in Engine System Prompt'), findsOneWidget);
       // Default mode hides the editor; Default System Prompt starts collapsed.
       expect(
         tester.widget<SettingsDropdown>(find.byType(SettingsDropdown)).current,
@@ -73,7 +74,9 @@ void main() {
       );
       expect(find.byType(IdeInputBox), findsNothing);
       expect(
-        find.textContaining('You are the coding agent built into BaoCode.'),
+        find.textContaining(
+          'You are the coding agent built into Open-BaoCode.',
+        ),
         findsNothing,
       );
 
@@ -81,7 +84,9 @@ void main() {
       await tester.tap(find.text('Default System Prompt'));
       await tester.pumpAndSettle();
       expect(
-        find.textContaining('You are the coding agent built into BaoCode.'),
+        find.textContaining(
+          'You are the coding agent built into Open-BaoCode.',
+        ),
         findsOneWidget,
       );
       expect(find.text('Copy'), findsOneWidget);
@@ -159,7 +164,7 @@ void main() {
   });
 
   testWidgets(
-    'Built-in Core menu item is always shown and searchable regardless of active core',
+    'Engines menu item is always shown and searchable regardless of active core',
     (tester) async {
       tester.view.physicalSize = const Size(1000, 700);
       tester.view.devicePixelRatio = 1;
@@ -176,13 +181,15 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Built-in Core'), findsOneWidget);
+      expect(find.text('Engines'), findsOneWidget);
 
-      await tester.enterText(find.byType(TextField), 'prompt');
-      await tester.pump();
-      expect(find.text('Built-in Core'), findsOneWidget);
+      for (final query in ['prompt', 'Oh My Pi', 'OMP', 'MCP']) {
+        await tester.enterText(find.byType(TextField), query);
+        await tester.pump();
+        expect(find.text('Engines'), findsOneWidget, reason: query);
+      }
 
-      await tester.tap(find.text('Built-in Core'));
+      await tester.tap(find.text('Engines'));
       await tester.pumpAndSettle();
       expect(find.text('page builtinCore'), findsOneWidget);
     },

@@ -8,37 +8,30 @@ import '../../l10n/l10n.dart';
 import '../../link/link_host.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/codicons.dart';
-import '../../tips/star_prompt.dart' show StarPrompt;
 import '../../update/version.dart';
 import '../../workspace/editor_launcher.dart' show openExternal;
 import '../../workspace/window_header/about_dialog.dart' show aboutIconAsset;
+import 'legal_notices.dart';
 import 'settings_widgets.dart';
 
-/// Settings → About: what BaoCode is, which build this is, and where it
-/// is made in the open: its repository (a star there helps others find
-/// it), its site, its changelog, and where to tell of a problem; and this
-/// computer's device id, for a relay's list of devices admitted.
+/// Settings → About, including the source revision and offline license.
 class AboutSettingsPage extends StatelessWidget {
   const AboutSettingsPage({super.key, this.host});
 
   /// The phones' link, whose key is the device id; none, none shown.
   final LinkHost? host;
 
-  static final website = Uri.parse('https://baocode.dev');
-  static final issues = StarPrompt.repository.replace(
-    path: '${StarPrompt.repository.path}/issues',
+  static final repository = Uri.parse(
+    'https://github.com/bakaninja9527/open-baocode',
   );
+  static final issues = Uri.parse('$repository/issues');
 
   void _open(Uri url) => unawaited(openExternal('$url'));
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final zh = Localizations.localeOf(context).languageCode == 'zh';
-    final changelog = website.replace(
-      path: zh ? '/zh/changelog' : '/changelog',
-    );
-    final repository = StarPrompt.repository;
+    final changelog = Uri.parse('$repository/releases');
     return SettingsPage(
       title: l10n.settingsSectionAbout,
       lead: Padding(
@@ -59,19 +52,19 @@ class AboutSettingsPage extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.baseline,
-                    textBaseline: TextBaseline.alphabetic,
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Text(
-                        'BaoCode',
+                        'Open-BaoCode',
                         style: TextStyle(
                           color: AppColors.textPrimary,
                           fontSize: 17,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
-                      const SizedBox(width: 8),
                       Text(
                         l10n.aboutVersion(
                           currentAppVersion.marketing,
@@ -88,15 +81,8 @@ class AboutSettingsPage extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(l10n.aboutTagline, style: SettingsText.lead),
-                  const SizedBox(height: 6),
-                  Text(
-                    l10n.starPromptDetail,
-                    style: TextStyle(
-                      color: AppColors.textMuted,
-                      fontSize: 12,
-                      height: 1.5,
-                    ),
-                  ),
+                  if (buildRevision.isNotEmpty)
+                    Text(buildRevision, style: SettingsText.lead),
                 ],
               ),
             ),
@@ -108,22 +94,20 @@ class AboutSettingsPage extends StatelessWidget {
           children: [
             SettingsRow(
               label: 'GitHub',
-              description: l10n.aboutRepository(
-                '${repository.host}${repository.path}',
-              ),
+              description: '${repository.host}${repository.path}',
               trailing: IdeButton(
-                label: l10n.starPromptStar,
-                icon: Codicons.star,
+                label: l10n.aboutOpen,
+                secondary: true,
                 onPressed: () => _open(repository),
               ),
             ),
             SettingsRow(
-              label: l10n.aboutWebsite,
-              description: website.host,
+              label: l10n.aboutLicense,
+              description: 'GPL-3.0-only',
               trailing: IdeButton(
                 label: l10n.aboutOpen,
                 secondary: true,
-                onPressed: () => _open(website),
+                onPressed: () => showLegalNotices(context),
               ),
             ),
             SettingsRow(

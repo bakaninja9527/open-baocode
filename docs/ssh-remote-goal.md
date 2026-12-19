@@ -1,7 +1,7 @@
-# Goal：BaoCode 支持 SSH 远程项目（Claude Code 在远端运行）
+# Goal：Open-BaoCode 支持 SSH 远程项目（Claude Code 在远端运行）
 
 ## 背景
-BaoCode 是 Flutter 桌面应用（macOS / Windows），给 Claude Code 做 UI，并自带 IDE（文件、搜索、git、终端、LSP）。
+Open-BaoCode 是 Flutter 桌面应用（macOS / Windows），给 Claude Code 做 UI，并自带 IDE（文件、搜索、git、终端、LSP）。
 现在所有能力都只针对本机：各服务通过条件导入在编译期选 `*_io.dart` 或 `*_stub.dart`，`Project` 只有 `name + path`（lib/workspace/workspace.dart:31）。
 目标：用户能打开 `ssh 主机 + 远端目录` 作为项目。Claude Code、文件、git、搜索、终端、语言服务器都在远端执行，UI、凭据、模型配置留在本机。
 
@@ -133,7 +133,7 @@ BaoCode 是 Flutter 桌面应用（macOS / Windows），给 Claude Code 做 UI�
 - 工作区是共享的，别人正在同时修改这份 checkout。**在新的 git worktree 和分支上开发**，不要碰、不要提交、不要 stash 或 reset 主工作区里别人的改动。
 - 代码风格和周边保持一致：注释密度、`///` 文档注释的写法、命名、`*_io.dart` / `*_stub.dart` 的分层方式。
 - 在自己的分支上分步提交，commit message 末尾加：
-  `Co-Authored-By: BaoCode <noreply@baocode.dev>`
+  `Co-Authored-By: Example <author@example.org>`
 
 ## 合并进 main（完成并通过测试后）
 main 的工作区里有别人未提交的改动，`git merge` 会拒绝，**不要 stash、不要 reset --hard**：

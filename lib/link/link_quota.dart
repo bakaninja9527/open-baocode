@@ -45,7 +45,8 @@ class LinkQuota {
     final ref = parseModelRef(session.selected(KernelChoiceKind.model));
     return switch (providers.provider(ref?.provider)) {
       final provider?
-          when provider.protocol.usesAccounts && provider.accounts.isNotEmpty =>
+          when provider.protocol == ProviderProtocol.codex &&
+              provider.accounts.isNotEmpty =>
         provider,
       _ => null,
     };

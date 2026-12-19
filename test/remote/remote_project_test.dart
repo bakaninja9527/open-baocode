@@ -341,8 +341,8 @@ void main() {
 
       connector.failure = const SshConnectException(
         SshFailure.server,
-        'The BaoCode server for Linux x64 could not be downloaded',
-        detail: 'https://dl.baocode.dev/x.gz: HTTP 404',
+        'The Open-BaoCode server for Linux x64 could not be downloaded',
+        detail: 'https://dl.example.test/x.gz: HTTP 404',
       );
       await tester.runAsync(
         () => hosts['dev'].ready.then((_) {}, onError: (_) {}),
@@ -351,14 +351,14 @@ void main() {
       expect(
         find.text(
           'Could not connect to dev: '
-          'The BaoCode server for Linux x64 could not be downloaded',
+          'The Open-BaoCode server for Linux x64 could not be downloaded',
         ),
         findsOneWidget,
       );
       await tester.tap(find.text('Details'));
       await tester.pump();
       expect(
-        find.text('https://dl.baocode.dev/x.gz: HTTP 404'),
+        find.text('https://dl.example.test/x.gz: HTTP 404'),
         findsOneWidget,
       );
 
@@ -471,7 +471,7 @@ void main() {
         'once it is, to be read again', () async {
       connector.failure = const SshConnectException(
         SshFailure.server,
-        'The BaoCode server could not be downloaded',
+        'The Open-BaoCode server could not be downloaded',
       );
       final host = hosts['dev'];
       final files = host.files(root) as RemoteIdeFileService;
@@ -1007,7 +1007,7 @@ printf '%s\n' "$line"
           isA<ClaudeUnavailable>().having(
             (error) => error.message,
             'message',
-            ClaudeCore.noModel,
+            remoteClaudeNoModel('dev'),
           ),
         ),
       );

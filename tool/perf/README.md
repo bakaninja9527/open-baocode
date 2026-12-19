@@ -152,7 +152,7 @@ For each phase of each scenario:
 | `cpu.pctOfCore` | The process's CPU time (all threads) over the phase, in % of one core. |
 | `frames.perSecond` | Frames drawn a second. Each draws the whole window again (macOS's engine hands over the whole surface), however little changed: what the GPU does is about this many times the window. |
 | `gpu.pct` | The GPU's time for the app's frames, in % of the phase (macOS on Apple's GPUs: the GPU driver's count in the I/O registry, as Activity Monitor's GPU column). |
-| `gpu.windowServerPct` | The same for WindowServer, which composites the app's window with all others: the machine's, so only to compare runs made alike (other apps at rest, the installed BaoCode hidden). |
+| `gpu.windowServerPct` | The same for WindowServer, which composites the app's window with all others: the machine's, so only to compare runs made alike (other apps at rest, the installed Open-BaoCode hidden). |
 | `memoryMb` | The physical footprint (Activity Monitor's memory, the GPU's for the app in it): at the start, its peak, at the end; and, on macOS, the end's parts, by `footprint`: `gpu` (Metal textures, IOSurfaces), `malloc` (the engine, Skia, fonts), `vmAllocate` (mostly the Dart heap). |
 
 The marks: `delta` (streamed text read from the CLI), `key` (a key typed),
@@ -224,7 +224,7 @@ see happen.
 
 ## Caveats
 
-- On macOS the app is the profile build of BaoCode itself, with its bundle
+- On macOS the app is the profile build of Open-BaoCode itself, with its bundle
   id: it shares the installed app's user defaults. It leaves alone what
   would reach past its window ([perf_app.dart](perf_app.dart)'s binding):
   it does not move, resize or restyle the window, whose frame and

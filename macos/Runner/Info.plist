@@ -34,10 +34,10 @@
 	<array>
 		<dict>
 			<key>CFBundleURLName</key>
-			<string>dev.baocode.desktop</string>
+			<string>io.github.bakaninja9527.openbaocode</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>baocode</string>
+				<string>open-baocode</string>
 			</array>
 		</dict>
 	</array>
@@ -78,9 +78,7 @@
 	     Without this string it refuses at once, with no dialog and no
 	     entry under Privacy & Security → Automation. -->
 	<key>NSAppleEventsUsageDescription</key>
-	<string>A program run in BaoCode wants to control another app.</string>
-	<key>NSScreenCaptureUsageDescription</key>
-	<string>BaoCode shares your screen with paired mobile devices when remote screen viewing is enabled.</string>
+	<string>A program run in Open-BaoCode wants to control another app.</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>$(PRODUCT_COPYRIGHT)</string>
 	<key>NSMainNibFile</key>
@@ -88,7 +86,7 @@
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>BaoCode lets the phones paired with it find it on the local network.</string>
+	<string>Open-BaoCode lets the phones paired with it find it on the local network.</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_baocode._tcp</string>

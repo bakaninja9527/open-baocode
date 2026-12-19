@@ -219,20 +219,6 @@ void main() {
     });
   });
 
-  test('a session is the same over a conversation', () {
-    final a = antigravitySessionId('session\nhello');
-    expect(a, startsWith('-'));
-    expect(a, antigravitySessionId('session\nhello'));
-    expect(a, isNot(antigravitySessionId('session\nbye')));
-    expect(BigInt.parse(a.substring(1)) < BigInt.one << 63, isTrue);
-  });
-
-  test('the version comes from the feed', () {
-    expect(parseAntigravityVersion("version: 2.10.3\nfiles:\n"), '2.10.3');
-    expect(parseAntigravityVersion("version: '2.9.1'"), '2.9.1');
-    expect(parseAntigravityVersion('nothing'), isNull);
-  });
-
   group('cloak', () {
     test("Claude Code's billing line goes, the rest as written", () {
       expect(

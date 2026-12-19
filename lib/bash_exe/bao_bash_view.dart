@@ -3,29 +3,21 @@ import 'dart:async';
 import 'package:flutter/material.dart' show SelectableText;
 import 'package:flutter/widgets.dart';
 
-import '../chat/panels/interaction_panel.dart' show PanelButton;
-import '../chat/panels/panel_card.dart' show DockRadius;
 import '../ide/ide_button.dart';
 import '../ide/ide_menu.dart';
 import '../l10n/l10n.dart';
 import '../settings/pages/settings_dropdown.dart';
 import '../settings/pages/settings_widgets.dart';
-import '../theme/app_theme.dart';
-import '../theme/codicons.dart';
 import '../theme/workbench_theme.dart' show themeColors;
-import '../workspace/editor_launcher.dart' show openExternal;
 import 'bao_bash.dart';
 
 /// [size] bytes, as a download's size reads: `13 MB`.
 String _megabytes(int size) => '${(size / (1024 * 1024)).round()} MB';
 
-/// Where BaoCode Bash's source is.
-final _repository = Uri.parse('https://github.com/baocode-dev/bash-exe');
-
 /// [shell]'s name in the list.
 String windowsShellName(BuildContext context, WindowsShell shell) =>
     switch (shell) {
-      WindowsShell.baoBash => context.l10n.baoBashRecommended,
+      WindowsShell.baoBash => context.l10n.bundledBash,
       WindowsShell.gitBash => 'Git Bash',
       WindowsShell.cmd => 'cmd',
       WindowsShell.powershell => 'PowerShell',
@@ -34,15 +26,12 @@ String windowsShellName(BuildContext context, WindowsShell shell) =>
 
 /// Settings → General → Command Line (Windows): the shell agents run
 /// commands in, picked from a list (Git Bash where it is installed); under
-/// it BaoCode Bash's version, download and updates when it is the one
+/// it Open-BaoCode Bash's version, download and updates when it is the one
 /// picked, or the file of a custom one.
 class CommandLineSettings extends StatefulWidget {
-  const CommandLineSettings({super.key, required this.bash, this.open});
+  const CommandLineSettings({super.key, required this.bash});
 
   final BaoBash bash;
-
-  /// Opens a link; the browser when not given.
-  final void Function(Uri url)? open;
 
   @override
   State<CommandLineSettings> createState() => _CommandLineSettingsState();
@@ -120,7 +109,7 @@ class _CommandLineSettingsState extends State<CommandLineSettings> {
     final progress = bash.progress;
     final error = bash.error;
     return SettingsRow(
-      label: 'BaoCode Bash',
+      label: 'Open-BaoCode Bash',
       description: l10n.baoBashDescription,
       below: [
         Text(switch ((installed, progress)) {
@@ -140,11 +129,6 @@ class _CommandLineSettingsState extends State<CommandLineSettings> {
               color: themeColors['errorForeground'],
             ),
           ),
-        _Link(
-          label: l10n.baoBashSource,
-          url: _repository,
-          open: widget.open ?? (url) => unawaited(openExternal('$url')),
-        ),
       ],
       trailing: SettingsButtons(
         children: [
@@ -174,120 +158,4 @@ class _CommandLineSettingsState extends State<CommandLineSettings> {
       ),
     );
   }
-}
-
-/// A link under a setting: `label` with the address, opened on a click.
-class _Link extends StatelessWidget {
-  const _Link({required this.label, required this.url, required this.open});
-
-  final String label;
-  final Uri url;
-  final void Function(Uri url) open;
-
-  @override
-  Widget build(BuildContext context) => MouseRegion(
-    cursor: SystemMouseCursors.click,
-    child: GestureDetector(
-      onTap: () => open(url),
-      child: Text.rich(
-        TextSpan(
-          text: '$label ',
-          style: SettingsText.description,
-          children: [
-            TextSpan(
-              text: '${url.host}${url.path}',
-              style: TextStyle(color: themeColors['textLink.foreground']),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
-}
-
-/// Over the composer, on Windows: BaoCode Bash recommended to whoever
-/// runs commands in neither it nor Git Bash ([BaoBash.showsHint]).
-/// Install and Use picks it and downloads it, the progress shown here;
-/// Not Now puts it off for good (Settings → General still picks it).
-class BaoBashHint extends StatelessWidget {
-  const BaoBashHint({super.key, required this.bash});
-
-  final BaoBash bash;
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: bash,
-    builder: (context, _) {
-      if (!bash.showsHint) return const SizedBox.shrink();
-      final l10n = context.l10n;
-      final accent = AppColors.accent;
-      final progress = bash.progress;
-      final error = bash.error;
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(14, 10, 12, 10),
-          decoration: BoxDecoration(
-            color: accent.withValues(alpha: .08),
-            borderRadius: BorderRadius.circular(DockRadius.interactive),
-            border: Border.all(color: accent.withValues(alpha: .35)),
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(top: 1),
-                child: Icon(Codicons.terminal, size: 15, color: accent),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      l10n.baoBashNoticeTitle,
-                      style: TextStyle(
-                        color: AppColors.textPrimary,
-                        fontSize: 12.5,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      switch ((progress, error)) {
-                        (final progress?, _) => l10n.baoBashDownloading(
-                          (progress * 100).round(),
-                        ),
-                        (null, final error?) => l10n.baoBashFailed(error),
-                        _ => l10n.baoBashNoticeBody,
-                      },
-                      style: TextStyle(
-                        color: error != null && progress == null
-                            ? themeColors['errorForeground']
-                            : AppColors.textMuted,
-                        fontSize: 12,
-                        height: 1.5,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              PanelButton(
-                label: l10n.baoBashNoticeLater,
-                onTap: bash.busy ? null : bash.dismissHint,
-              ),
-              const SizedBox(width: 6),
-              PanelButton(
-                label: l10n.baoBashHintInstall,
-                primary: true,
-                onTap: bash.busy
-                    ? null
-                    : () => unawaited(bash.choose(WindowsShell.baoBash)),
-              ),
-            ],
-          ),
-        ),
-      );
-    },
-  );
 }

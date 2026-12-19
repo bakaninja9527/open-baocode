@@ -34,7 +34,7 @@ class WebSearch {
   }) : engines = engines ?? builtInEngines;
 
   static const defaultUserAgent =
-      'Mozilla/5.0 (compatible; BaoCode/1.0; +https://baocode.dev)';
+      'Mozilla/5.0 (compatible; Open-BaoCode/1.0; +https://github.com/bakaninja9527/open-baocode)';
   static const rrfK = 60.0;
   static const maxResults = 15;
   static const maxBytes = 5 * 1024 * 1024;

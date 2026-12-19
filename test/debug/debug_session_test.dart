@@ -202,6 +202,58 @@ void main() {
     f.service.dispose();
   });
 
+  test('a real stop confirms only pending breakpoint ids from that adapter', () async {
+    final f = await createFakeDebugService();
+    final session = await _startStopped(f.service);
+    addTearDown(() async {
+      await f.service.stopSession(null);
+      f.service.dispose();
+    });
+    final adapter = f.factory.last;
+    final model = f.service.model;
+    final added = await f.service.addBreakpoints(_program, [
+      const BreakpointData(lineNumber: 8),
+      const BreakpointData(lineNumber: 9),
+    ]);
+    await f.service.addFunctionBreakpoint(FunctionBreakpoint(name: 'compute'));
+    final function = model.getFunctionBreakpoints().single;
+    final id = session.getId();
+    // Older lldb-dap can report pending locations, then hit the actual
+    // breakpoint without first emitting a breakpoint/changed notification.
+    model.setBreakpointSessionData(id, session.capabilities, {
+      added.first.getId(): {'id': 50, 'verified': false, 'line': 8, 'message': 'Pending'},
+      added.last.getId(): {'id': 51, 'verified': false, 'line': 9},
+      function.getId(): {'id': 52, 'verified': false, 'reason': 'pending'},
+    });
+    model.setBreakpointSessionData('other', session.capabilities, {
+      added.last.getId(): {'id': 50, 'verified': false, 'line': 9},
+    });
+    final sent = adapter.commands.where((c) => c == 'setBreakpoints').length;
+    adapter.stopAt(8, reason: 'step', hitBreakpointIds: [51]);
+    adapter.stopAt(8);
+    adapter.stopAt(8, hitBreakpointIds: [50, 50, 52, 999]);
+    await until(() => f.service.viewModel.focusedThread?.stoppedDetails?.hitBreakpointIds?.last == 999);
+    expect(added.first.verified, isTrue);
+    expect(added.first.sessionsThatVerified, [id]);
+    expect(added.first.message, isNull);
+    expect(added.first.lineNumber, 8);
+    expect(function.verified, isTrue);
+    expect(function.getIdFromAdapter(id), 52);
+    expect(added.last.verified, isFalse);
+    expect(added.last.sessionsThatVerified, isEmpty);
+    expect(adapter.commands.where((c) => c == 'setBreakpoints'), hasLength(sent));
+
+    // A subsequent adapter change is authoritative, even if the stack is fetched again.
+    adapter.event('breakpoint', {
+      'reason': 'changed',
+      'breakpoint': {'id': 50, 'verified': false, 'message': 'Module unloaded'},
+    });
+    adapter.event('invalidated', {'areas': ['stacks']});
+    await until(() => added.first.message == 'Module unloaded');
+    await until(() => f.service.viewModel.focusedStackFrame != null);
+    expect(added.first.verified, isFalse);
+  });
+
   test('breakpoints changed during a session go to the adapter', () async {
     final f = await createFakeDebugService();
     final session = await _startStopped(f.service);

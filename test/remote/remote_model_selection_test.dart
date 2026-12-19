@@ -85,14 +85,14 @@ void main() {
       kernel.model.options.any((o) => o.group?.id == builtinProviderId),
       isTrue,
     );
-    // Both Antigravity ACP and API upstreams are available on SSH.
+    // SSH offers native ACP and excludes the retired subscription channel.
     expect(
       kernel.model.options.any((o) => o.group?.id == agyProvider.id),
       isTrue,
     );
     expect(
       kernel.model.options.any((o) => o.group?.id == antigravityApiProvider.id),
-      isTrue,
+      isFalse,
     );
     // Both Plan mode and Approve for me ("auto") stay available on Claude Code.
     expect(kernel.mode.options.map((o) => o.id), contains('plan'));

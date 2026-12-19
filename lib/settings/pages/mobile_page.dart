@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:bao_link/bao_link.dart';
-import 'package:bao_screen/bao_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -10,12 +9,9 @@ import '../../ide/ide_hover.dart';
 import '../../ide/ide_menu.dart';
 import '../../l10n/l10n.dart';
 import '../../link/link_host.dart';
-import '../../link/phone_downloads.dart';
 import '../../link/qr_view.dart';
 import '../../platform/app_platform.dart';
-import '../../theme/app_theme.dart';
 import '../../theme/codicons.dart';
-import '../../workspace/editor_launcher.dart' show openExternal;
 import 'settings_dropdown.dart';
 import 'settings_widgets.dart';
 
@@ -62,9 +58,6 @@ class _MobileSettingsPageState extends State<MobileSettingsPage>
     WidgetsBinding.instance.addObserver(this);
     _host.addListener(_changed);
     unawaited(_host.refresh());
-    if (AppPlatform.isMacOS) {
-      unawaited(_host.screenHost.refreshPermissions());
-    }
     if (AppPlatform.isWindows) {
       unawaited(_host.screenHost.refreshVirtualDisplayStatus());
     }
@@ -77,9 +70,6 @@ class _MobileSettingsPageState extends State<MobileSettingsPage>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && AppPlatform.isMacOS) {
-      unawaited(_host.screenHost.refreshPermissions());
-    }
     if (state == AppLifecycleState.resumed && AppPlatform.isWindows) {
       unawaited(_host.screenHost.refreshVirtualDisplayStatus());
     }
@@ -124,7 +114,7 @@ class _MobileSettingsPageState extends State<MobileSettingsPage>
       case LinkHostStatus.failed:
         return l10n.mobileStatusFailed(host.error ?? '');
       case LinkHostStatus.listening:
-        if (host.relayMode == LinkRelayMode.direct) {
+        if (host.relays.isEmpty) {
           return l10n.mobileStatusDirect;
         }
         final info = host.info;
@@ -155,12 +145,6 @@ class _MobileSettingsPageState extends State<MobileSettingsPage>
       title: l10n.settingsSectionMobile,
       description: l10n.mobileSettingsDescription,
       children: [
-        // The app first: no phone pairs without it.
-        SettingsGroup(
-          title: l10n.mobileGetApp,
-          description: l10n.mobileGetAppDescription,
-          children: const [_PhoneDownloads()],
-        ),
         SettingsCard(
           children: [
             SettingsSwitchRow(
@@ -188,11 +172,10 @@ class _MobileSettingsPageState extends State<MobileSettingsPage>
           onToggle: () => setState(() => _relaysOpen = !_relaysOpen),
           children: [
             _relayMode(l10n),
-            if (host.relayMode == LinkRelayMode.pinned) ...[
+            if (host.relayMode != LinkRelayMode.direct) ...[
               for (final (index, url) in host.relays.indexed)
                 _listedRelay(l10n, index, url),
-              _addRelay(l10n),
-              if (_customPicked) _customRelay(l10n),
+              if (_customPicked) _customRelay(l10n) else _addRelay(l10n),
             ],
             if (host.relayMode == LinkRelayMode.direct) ...[
               _directPort(l10n),
@@ -204,11 +187,12 @@ class _MobileSettingsPageState extends State<MobileSettingsPage>
             _portmapRow(l10n),
           ],
         ),
-        SettingsGroup(
-          title: l10n.mobileRemoteScreen,
-          description: l10n.mobileRemoteScreenDescription,
-          children: _remoteScreenRows(l10n),
-        ),
+        if (host.supportsScreen)
+          SettingsGroup(
+            title: l10n.mobileRemoteScreen,
+            description: l10n.mobileRemoteScreenDescription,
+            children: _remoteScreenRows(l10n),
+          ),
         SettingsGroup(title: l10n.mobilePair, children: [_pairing(context)]),
         SettingsGroup(
           title: l10n.mobilePhones,
@@ -286,7 +270,7 @@ class _MobileSettingsPageState extends State<MobileSettingsPage>
     final host = _host;
     return [
       _modeName(l10n, host.relayMode),
-      if (host.relayMode == LinkRelayMode.pinned)
+      if (host.relayMode == LinkRelayMode.pinned && host.relays.isNotEmpty)
         host.relays.map(_relayName).join(' → '),
     ].join(' · ');
   }
@@ -319,7 +303,7 @@ class _MobileSettingsPageState extends State<MobileSettingsPage>
     );
   }
 
-  /// One of the relays listed, at [index]: moved up or down, or removed
+  /// User-provided relays can be removed down to an empty list.
   /// while it is not the last left.
   Widget _listedRelay(AppLocalizations l10n, int index, String url) {
     final host = _host;
@@ -327,11 +311,11 @@ class _MobileSettingsPageState extends State<MobileSettingsPage>
     void move(int to) {
       final moved = [...list]..removeAt(index);
       moved.insert(to, url);
-      unawaited(host.setPinnedRelays(moved));
+      unawaited(host.setRelays(moved));
     }
 
     final notes = [
-      if (!defaultLinkRelays.contains(url)) l10n.mobileRelayCustom,
+      l10n.mobileRelayCustom,
       if (url == host.activeRelay && host.info?.online == true)
         l10n.mobileRelayInUse,
     ];
@@ -354,54 +338,26 @@ class _MobileSettingsPageState extends State<MobileSettingsPage>
           IdeActionButton(
             icon: Codicons.close,
             tooltip: l10n.mobileRelayRemove,
-            onPressed: list.length < 2
-                ? null
-                : () => unawaited(
-                    host.setPinnedRelays([...list]..removeAt(index)),
-                  ),
+            onPressed: () =>
+                unawaited(host.setRelays([...list]..removeAt(index))),
           ),
         ],
       ),
     );
   }
 
-  /// Adds one of BaoCode's relays not listed yet, or Custom: an address
-  /// typed below.
-  Widget _addRelay(AppLocalizations l10n) {
-    final host = _host;
-    final listed = host.relays;
-    final current = _customPicked
-        ? l10n.mobileRelayCustom
-        : l10n.mobileRelayAddPick;
-    return SettingsRow(
-      label: l10n.mobileRelayAdd,
-      trailing: SettingsDropdown(
-        current: current,
-        semanticLabel: '${l10n.mobileRelayAdd}: $current',
-        entries: () => [
-          for (final url in defaultLinkRelays)
-            if (!listed.contains(url))
-              IdeMenuAction(
-                _relayName(url),
-                onSelected: () {
-                  setState(() {
-                    _customPicked = false;
-                    _customError = null;
-                  });
-                  unawaited(host.setPinnedRelays([...listed, url]));
-                },
-              ),
-          if (defaultLinkRelays.any((url) => !listed.contains(url)))
-            const IdeMenuSeparator(),
-          IdeMenuAction(
-            l10n.mobileRelayCustom,
-            checked: _customPicked,
-            onSelected: () => setState(() => _customPicked = true),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _addRelay(AppLocalizations l10n) => SettingsRow(
+    label: l10n.mobileRelayAdd,
+    trailing: IdeButton(
+      label: l10n.mobileRelayCustom,
+      secondary: true,
+      icon: Codicons.add,
+      onPressed: () => setState(() {
+        _customError = null;
+        _customPicked = true;
+      }),
+    ),
+  );
 
   /// Custom: the address of one's own relay, listed last once it is
   /// entered.
@@ -423,7 +379,7 @@ class _MobileSettingsPageState extends State<MobileSettingsPage>
           if (url != null) _customPicked = false;
         });
         if (url != null) {
-          unawaited(_host.setPinnedRelays([..._host.relays, url]));
+          unawaited(_host.setRelays([..._host.relays, url]));
         }
       },
     ),
@@ -625,7 +581,6 @@ class _MobileSettingsPageState extends State<MobileSettingsPage>
 
   List<Widget> _remoteScreenRows(AppLocalizations l10n) {
     final host = _host;
-    final perms = host.screenHost.permissions;
     return [
       SettingsSwitchRow(
         label: l10n.mobileScreenAllowView,
@@ -640,22 +595,6 @@ class _MobileSettingsPageState extends State<MobileSettingsPage>
         enabled: host.allowScreenView,
         onChanged: host.setAllowScreenControl,
       ),
-      if (AppPlatform.isMacOS) ...[
-        _permissionRow(
-          l10n: l10n,
-          label: l10n.mobileScreenPermissionScreen,
-          missingDescription: l10n.mobileScreenPermissionScreenMissing,
-          granted: perms?.screen == true,
-          kind: ScreenPermissionKind.screen,
-        ),
-        _permissionRow(
-          l10n: l10n,
-          label: l10n.mobileScreenPermissionInput,
-          missingDescription: l10n.mobileScreenPermissionInputMissing,
-          granted: perms?.input == true,
-          kind: ScreenPermissionKind.input,
-        ),
-      ],
       if (AppPlatform.isWindows) ..._windowsVirtualDisplayRows(l10n),
     ];
   }
@@ -753,121 +692,9 @@ class _MobileSettingsPageState extends State<MobileSettingsPage>
     ];
   }
 
-  Widget _permissionRow({
-    required AppLocalizations l10n,
-    required String label,
-    required String missingDescription,
-    required bool granted,
-    required ScreenPermissionKind kind,
-  }) {
-    return SettingsRow(
-      label: label,
-      description: granted ? null : missingDescription,
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (granted)
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Codicons.check, size: 15, color: AppColors.added),
-                const SizedBox(width: 4),
-                Text(
-                  l10n.mobileScreenPermissionGranted,
-                  style: SettingsText.description.copyWith(
-                    color: AppColors.added,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            )
-          else
-            IdeButton(
-              label: l10n.mobileScreenOpenSettings,
-              icon: Codicons.linkExternal,
-              secondary: true,
-              onPressed: () =>
-                  unawaited(_host.screenHost.openPermissionSettings(kind)),
-            ),
-          const SizedBox(width: 6),
-          IdeActionButton(
-            icon: Codicons.refresh,
-            tooltip: l10n.mobileScreenRefreshPermissions,
-            onPressed: () => unawaited(_host.screenHost.refreshPermissions()),
-          ),
-        ],
-      ),
-    );
-  }
-
   static String _time(DateTime time) {
     String two(int n) => n.toString().padLeft(2, '0');
     return '${time.year}-${two(time.month)}-${two(time.day)} '
         '${two(time.hour)}:${two(time.minute)}';
-  }
-}
-
-/// The phone app's downloads, as codes to scan: the site's own links
-/// ([phoneDownloadTargets]), the same as its download page's, which lead to
-/// the release current when scanned. Clicked, opened in the browser.
-class _PhoneDownloads extends StatelessWidget {
-  const _PhoneDownloads();
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 16),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _PhoneDownload(
-            os: 'android',
-            name: 'Android',
-            detail: l10n.mobileGetAndroidDetail,
-          ),
-          _PhoneDownload(
-            os: 'ios',
-            name: l10n.mobileGetIos,
-            detail: l10n.mobileGetIosDetail,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _PhoneDownload extends StatelessWidget {
-  const _PhoneDownload({
-    required this.os,
-    required this.name,
-    required this.detail,
-  });
-
-  final String os;
-  final String name;
-  final String detail;
-
-  @override
-  Widget build(BuildContext context) {
-    final url = phoneDownloadUrl(os);
-    return Column(
-      children: [
-        IdeHover(
-          message: context.l10n.mobileGetOpen(url),
-          child: MouseRegion(
-            cursor: SystemMouseCursors.click,
-            child: GestureDetector(
-              onTap: () => unawaited(openExternal(url)),
-              child: QrView(data: url, size: 148),
-            ),
-          ),
-        ),
-        const SizedBox(height: 10),
-        Text(name, style: SettingsText.label),
-        Text(detail, style: SettingsText.description),
-      ],
-    );
   }
 }

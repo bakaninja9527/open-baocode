@@ -1,6 +1,6 @@
 // Writes the welcome demo (assets/welcome/): the conversation a new user
 // first sees, in English and in Chinese: script.dart's reply, played by
-// the showcase's stand-in for Claude Code ([ShowTransport]) in the test's
+// the demo's stand-in for Claude Code ([ShowTransport]) in the test's
 // time, and its stream-json kept with when each line came, for the app to
 // play again as it was (see lib/workspace/welcome.dart).
 //
@@ -18,8 +18,8 @@ import 'package:baocode/kernel/claude_code/claude_code_transport.dart';
 import 'package:baocode/workspace/welcome.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../showcase/show_transport.dart';
-import '../showcase/story.dart';
+import 'show_transport.dart';
+import 'story.dart';
 import 'script.dart';
 
 void main() {

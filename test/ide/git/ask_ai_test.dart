@@ -94,7 +94,7 @@ void main() {
       'lib/a.dart',
     ]);
     expect(
-      git.callsTo('-c').single,
+      git.callsTo('rebase').single,
       containsAllInOrder(['rebase', '-i', '--autosquash', '--autostash']),
     );
   });
