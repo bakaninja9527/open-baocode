@@ -464,84 +464,25 @@ void main() {
     expect(find.text('Public Address or DDNS'), findsNothing);
   });
 
-  testWidgets('remote screen toggles enforce view before control and persist', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(900, 1800);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-
-    final platform = FakeLinkPlatform();
-    final fakeScreen = _TestBaoScreenHost(
-      permissions: const ScreenPermissions(
-        screen: true,
-        input: true,
-        platform: 'macos',
-      ),
-    );
-    final screenService = ScreenHostService(host: fakeScreen);
-    final host = LinkHost(
-      workspace: Workspace.mock(),
-      platform: platform,
-      screenHost: screenService,
-    );
-    addTearDown(() {
-      host.dispose();
-      screenService.dispose();
-    });
-    await host.load();
-
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(body: MobileSettingsPage(host: host)),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    expect(find.text('Remote Screen & Control'), findsOneWidget);
-    expect(host.allowScreenView, isFalse);
-    expect(host.allowScreenControl, isFalse);
-
-    // Control toggle is disabled while viewing is off.
-    await tester.tap(find.text('Allow Remote Mouse & Keyboard'));
-    await tester.pump();
-    expect(host.allowScreenControl, isFalse);
-
-    // Enable viewing first, then enable control.
-    await tester.tap(find.text('Allow Screen Viewing'));
-    await tester.pump();
-    expect(host.allowScreenView, isTrue);
-    expect(host.allowScreenControl, isFalse);
-
-    await tester.tap(find.text('Allow Remote Mouse & Keyboard'));
-    await tester.pump();
-    expect(host.allowScreenControl, isTrue);
-
-    // Disabling viewing also turns off remote control.
-    await tester.tap(find.text('Allow Screen Viewing'));
-    await tester.pump();
-    expect(host.allowScreenView, isFalse);
-    expect(host.allowScreenControl, isFalse);
-  });
-
   testWidgets(
-    'macOS permission rows open system settings and update when granted',
+    'remote screen toggles enforce view before control and persist',
     (tester) async {
       tester.view.physicalSize = const Size(900, 1800);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
 
+      final platform = FakeLinkPlatform();
       final fakeScreen = _TestBaoScreenHost(
         permissions: const ScreenPermissions(
-          screen: false,
-          input: false,
-          platform: 'macos',
+          screen: true,
+          input: true,
+          platform: 'linux',
         ),
       );
       final screenService = ScreenHostService(host: fakeScreen);
       final host = LinkHost(
         workspace: Workspace.mock(),
-        platform: FakeLinkPlatform(),
+        platform: platform,
         screenHost: screenService,
       );
       addTearDown(() {
@@ -557,37 +498,84 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Screen Recording Permission'), findsOneWidget);
-      expect(find.text('Accessibility Permission'), findsOneWidget);
-      expect(find.text('Open System Settings'), findsNWidgets(2));
-      expect(find.text('Granted'), findsNothing);
+      expect(find.text('Remote Screen & Control'), findsOneWidget);
+      expect(host.allowScreenView, isFalse);
+      expect(host.allowScreenControl, isFalse);
 
-      await tester.tap(find.text('Open System Settings').first);
+      // Control toggle is disabled while viewing is off.
+      await tester.tap(find.text('Allow Remote Mouse & Keyboard'));
       await tester.pump();
-      await tester.tap(find.text('Open System Settings').last);
-      await tester.pump();
-      expect(fakeScreen.openedSettings, [
-        ScreenPermissionKind.screen,
-        ScreenPermissionKind.input,
-      ]);
+      expect(host.allowScreenControl, isFalse);
 
-      // Simulate user granting permissions in System Settings and refreshing.
-      fakeScreen.permissions = const ScreenPermissions(
-        screen: true,
-        input: true,
-        platform: 'macos',
+      // Enable viewing first, then enable control.
+      await tester.tap(find.text('Allow Screen Viewing'));
+      await tester.pump();
+      expect(host.allowScreenView, isTrue);
+      expect(host.allowScreenControl, isFalse);
+
+      await tester.tap(find.text('Allow Remote Mouse & Keyboard'));
+      await tester.pump();
+      expect(host.allowScreenControl, isTrue);
+
+      // Disabling viewing also turns off remote control.
+      await tester.tap(find.text('Allow Screen Viewing'));
+      await tester.pump();
+      expect(host.allowScreenView, isFalse);
+      expect(host.allowScreenControl, isFalse);
+    },
+    variant: TargetPlatformVariant({
+      TargetPlatform.windows,
+      TargetPlatform.linux,
+    }),
+  );
+
+  testWidgets(
+    'macOS retains pairing without exposing legacy screen permissions',
+    (tester) async {
+      tester.view.physicalSize = const Size(900, 1800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final platform = FakeLinkPlatform()
+        ..kept = {'allowScreenView': true, 'allowScreenControl': true};
+      final screen = _TestBaoScreenHost();
+      final service = ScreenHostService(host: screen);
+      final host = LinkHost(
+        workspace: Workspace.mock(),
+        platform: platform,
+        screenHost: service,
       );
-      await tester.tap(
-        find
-            .byWidgetPredicate(
-              (w) => w is IdeActionButton && w.tooltip == 'Refresh Permissions',
-            )
-            .first,
+      addTearDown(() {
+        host.dispose();
+        service.dispose();
+      });
+      await host.load();
+      host.setAllowScreenView(true);
+      host.setAllowScreenControl(true);
+      expect(host.supportsScreen, isFalse);
+      expect(host.allowScreenView, isFalse);
+      expect(host.allowScreenControl, isFalse);
+      expect(service.allowView, isFalse);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: MobileSettingsPage(host: host)),
+        ),
       );
       await tester.pumpAndSettle();
-
-      expect(find.text('Open System Settings'), findsNothing);
-      expect(find.text('Granted'), findsNWidgets(2));
+      expect(find.text('Remote Screen & Control'), findsNothing);
+      expect(find.text('Allow Screen Viewing'), findsNothing);
+      expect(find.text('Screen Recording Permission'), findsNothing);
+      expect(find.text('Accessibility Permission'), findsNothing);
+      expect(find.text('Allow Phones to Connect'), findsOneWidget);
+      await tester.tap(find.text('Show QR Code'));
+      await tester.pump();
+      await tester.pump();
+      expect(_pairCode, findsOneWidget);
+      expect(service.permissions, isNull);
+      expect(screen.openedSettings, isEmpty);
+      expect(platform.kept['allowScreenView'], isTrue);
+      expect(platform.kept['allowScreenControl'], isTrue);
+      host.endPairing();
+      await tester.pump();
     },
     variant: TargetPlatformVariant.only(TargetPlatform.macOS),
   );

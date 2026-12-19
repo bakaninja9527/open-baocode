@@ -80,7 +80,7 @@ jobs:
             test/theme/{code_font,ui_zoom}_test.dart test/chat/chat_width_test.dart test/keybindings/keybindings_page_test.dart \
             test/models/model_welcome_test.dart test/workspace/window_zoom_test.dart \
             test/models/{kernel_models,models,upstream_import}_test.dart \
-            test/bash_exe/bao_bash_test.dart test/link/{link_host,virtual_display_manager}_test.dart test/settings/mobile_page_test.dart \
+            test/bash_exe/bao_bash_test.dart test/link/{link_host,screen_host_service,virtual_display_manager}_test.dart test/settings/mobile_page_test.dart \
             test/platform/child_process_registry_test.dart \
             test/diagnostics/{diagnostics_bundle,diagnostics_upload}_test.dart
           flutter test --no-pub test/claude_runtime_test.dart --name 'Settings → Engines'

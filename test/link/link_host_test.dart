@@ -14,6 +14,8 @@ import 'package:baocode/link/phone_push.dart';
 import 'package:baocode/kernel/mock/mock_kernels.dart';
 import 'package:baocode/workspace/project_workspace.dart';
 import 'package:baocode/workspace/workspace.dart';
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, debugDefaultTargetPlatformOverride;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
@@ -420,6 +422,48 @@ void main() {
       expect(host.offer, isNull);
     },
   );
+
+  test('macOS pairs and opens chat without offering screen access', () async {
+    final previous = debugDefaultTargetPlatformOverride;
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = previous);
+    final peer = await pair();
+    addTearDown(peer.close);
+    final state = LinkState.fromJson(
+      (await peer.call(LinkMethods.state))! as Map<String, Object?>,
+    );
+    expect(state.screen, isNull);
+    final unsupported = throwsA(
+      isA<LinkRemoteException>().having(
+        (error) => error.code,
+        'code',
+        LinkErrors.unsupported,
+      ),
+    );
+    for (final method in [
+      LinkMethods.screenStatus,
+      LinkMethods.screenClipboardRead,
+      LinkMethods.screenClipboardWrite,
+      LinkMethods.screenListModes,
+      LinkMethods.screenSetResolution,
+    ]) {
+      await expectLater(peer.call(method), unsupported);
+    }
+    await expectLater(peer.openChannel(LinkMethods.screenStream), unsupported);
+    final chat = state.sessions.firstWhere(
+      (entry) => entry.title == 'Sticky user message on scroll',
+    );
+    final opened = LinkSessionUpdate.fromJson(
+      (await peer.call(LinkMethods.open, {'session': chat.id}))!
+          as Map<String, Object?>,
+    );
+    expect(opened.items, isNotEmpty);
+    await peer.call(LinkMethods.send, {
+      'session': chat.id,
+      'text': 'paired desktop',
+    });
+    expect(host.isConnected(deviceIdOf(phone.publicKey)), isTrue);
+  });
 
   test('the phone lists, follows and drives the agents', () async {
     final peer = await pair();

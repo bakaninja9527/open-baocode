@@ -7,6 +7,8 @@ import 'package:bao_screen/bao_screen.dart';
 import 'package:baocode/link/link_host.dart';
 import 'package:baocode/link/screen_host_service.dart';
 import 'package:baocode/workspace/workspace.dart';
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, debugDefaultTargetPlatformOverride;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'fake_link_platform.dart';
@@ -744,6 +746,9 @@ void main() {
   );
 
   test('LinkHost persists toggles, broadcasts LinkState.screen, and handles screen RPCs', () async {
+    final previous = debugDefaultTargetPlatformOverride;
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    addTearDown(() => debugDefaultTargetPlatformOverride = previous);
     final platform = FakeLinkPlatform();
     final fakeScreen = _FakeBaoScreenHost();
     final screenService = ScreenHostService(host: fakeScreen);

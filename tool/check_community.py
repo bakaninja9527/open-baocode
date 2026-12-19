@@ -29,6 +29,8 @@ def check():
         ['git', 'ls-files', '-z'], cwd=ROOT
     ).decode().strip('\0').split('\0')
     for name in paths:
+        if name.startswith(('packages/bao_screen/ios/', 'packages/bao_screen/macos/')):
+            errors.append('Excluded Apple screen plugin in distribution')
         if name in NOTICES or name == 'tool/check_community.py':
             continue
         if name.split('/')[0] in ('site', 'site-worker', 'site-redesign'):
@@ -43,6 +45,8 @@ def check():
             match = RETIRED.search(head + stream.read())
             if match:
                 errors.append(f'Obsolete service or promotion in {name}: {match[0]!r}')
+    if 'bao_screen' in (ROOT / 'macos/Flutter/GeneratedPluginRegistrant.swift').read_text():
+        errors.append('Unexpected Apple screen plugin registration')
     for name, notice in [
         ('windows/runner/Runner.rc', 'Copyright (C) 2026 BaoCode. All rights reserved.'),
         ('macos/Runner/Configs/AppInfo.xcconfig', 'Copyright © 2026 BaoCode. All rights reserved.'),

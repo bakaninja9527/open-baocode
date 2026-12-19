@@ -26,4 +26,4 @@ Community builds do not install automatic updates. Leave OPEN_BAOCODE_UPDATE_PUB
 
 The Windows installer includes the optional [offline shell](../vendor/windows-bash/README.md), its matching source and licenses. It is unpacked only when selected. Git Bash is also supported. On Linux the package includes the same license inventory as the other desktop targets. For reproducible packaging see [the release workflow](../.github/workflows/release.yml).
 
-Mobile apps are not built in this repository. A compatible client can [pair directly](mobile-link.md). Review the component licensing note in [NOTICE.md](../NOTICE.md) before redistribution.
+Mobile apps are not built in this repository. A compatible client can [pair directly](mobile-link.md). macOS supports pairing and chat. Screen sharing and remote input are available on Windows and Linux only. The [component notices](../NOTICE.md) list the excluded Apple implementations.

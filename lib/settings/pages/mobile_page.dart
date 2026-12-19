@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:bao_link/bao_link.dart';
-import 'package:bao_screen/bao_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -12,7 +11,6 @@ import '../../l10n/l10n.dart';
 import '../../link/link_host.dart';
 import '../../link/qr_view.dart';
 import '../../platform/app_platform.dart';
-import '../../theme/app_theme.dart';
 import '../../theme/codicons.dart';
 import 'settings_dropdown.dart';
 import 'settings_widgets.dart';
@@ -60,9 +58,6 @@ class _MobileSettingsPageState extends State<MobileSettingsPage>
     WidgetsBinding.instance.addObserver(this);
     _host.addListener(_changed);
     unawaited(_host.refresh());
-    if (AppPlatform.isMacOS) {
-      unawaited(_host.screenHost.refreshPermissions());
-    }
     if (AppPlatform.isWindows) {
       unawaited(_host.screenHost.refreshVirtualDisplayStatus());
     }
@@ -75,9 +70,6 @@ class _MobileSettingsPageState extends State<MobileSettingsPage>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && AppPlatform.isMacOS) {
-      unawaited(_host.screenHost.refreshPermissions());
-    }
     if (state == AppLifecycleState.resumed && AppPlatform.isWindows) {
       unawaited(_host.screenHost.refreshVirtualDisplayStatus());
     }
@@ -195,11 +187,12 @@ class _MobileSettingsPageState extends State<MobileSettingsPage>
             _portmapRow(l10n),
           ],
         ),
-        SettingsGroup(
-          title: l10n.mobileRemoteScreen,
-          description: l10n.mobileRemoteScreenDescription,
-          children: _remoteScreenRows(l10n),
-        ),
+        if (host.supportsScreen)
+          SettingsGroup(
+            title: l10n.mobileRemoteScreen,
+            description: l10n.mobileRemoteScreenDescription,
+            children: _remoteScreenRows(l10n),
+          ),
         SettingsGroup(title: l10n.mobilePair, children: [_pairing(context)]),
         SettingsGroup(
           title: l10n.mobilePhones,
@@ -588,7 +581,6 @@ class _MobileSettingsPageState extends State<MobileSettingsPage>
 
   List<Widget> _remoteScreenRows(AppLocalizations l10n) {
     final host = _host;
-    final perms = host.screenHost.permissions;
     return [
       SettingsSwitchRow(
         label: l10n.mobileScreenAllowView,
@@ -603,22 +595,6 @@ class _MobileSettingsPageState extends State<MobileSettingsPage>
         enabled: host.allowScreenView,
         onChanged: host.setAllowScreenControl,
       ),
-      if (AppPlatform.isMacOS) ...[
-        _permissionRow(
-          l10n: l10n,
-          label: l10n.mobileScreenPermissionScreen,
-          missingDescription: l10n.mobileScreenPermissionScreenMissing,
-          granted: perms?.screen == true,
-          kind: ScreenPermissionKind.screen,
-        ),
-        _permissionRow(
-          l10n: l10n,
-          label: l10n.mobileScreenPermissionInput,
-          missingDescription: l10n.mobileScreenPermissionInputMissing,
-          granted: perms?.input == true,
-          kind: ScreenPermissionKind.input,
-        ),
-      ],
       if (AppPlatform.isWindows) ..._windowsVirtualDisplayRows(l10n),
     ];
   }
@@ -714,53 +690,6 @@ class _MobileSettingsPageState extends State<MobileSettingsPage>
         ),
       ),
     ];
-  }
-
-  Widget _permissionRow({
-    required AppLocalizations l10n,
-    required String label,
-    required String missingDescription,
-    required bool granted,
-    required ScreenPermissionKind kind,
-  }) {
-    return SettingsRow(
-      label: label,
-      description: granted ? null : missingDescription,
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (granted)
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Codicons.check, size: 15, color: AppColors.added),
-                const SizedBox(width: 4),
-                Text(
-                  l10n.mobileScreenPermissionGranted,
-                  style: SettingsText.description.copyWith(
-                    color: AppColors.added,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            )
-          else
-            IdeButton(
-              label: l10n.mobileScreenOpenSettings,
-              icon: Codicons.linkExternal,
-              secondary: true,
-              onPressed: () =>
-                  unawaited(_host.screenHost.openPermissionSettings(kind)),
-            ),
-          const SizedBox(width: 6),
-          IdeActionButton(
-            icon: Codicons.refresh,
-            tooltip: l10n.mobileScreenRefreshPermissions,
-            onPressed: () => unawaited(_host.screenHost.refreshPermissions()),
-          ),
-        ],
-      ),
-    );
   }
 
   static String _time(DateTime time) {

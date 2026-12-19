@@ -305,14 +305,16 @@ class LinkHost extends ChangeNotifier {
 
   bool _allowScreenView = false;
 
+  bool get supportsScreen => ScreenHostService.supported;
+
   /// Paired phones may view this computer's screen (Settings → Mobile).
-  bool get allowScreenView => _allowScreenView;
+  bool get allowScreenView => supportsScreen && _allowScreenView;
 
   bool _allowScreenControl = false;
 
   /// Paired phones may control this computer's mouse and keyboard
   /// (requires [allowScreenView]).
-  bool get allowScreenControl => _allowScreenView && _allowScreenControl;
+  bool get allowScreenControl => allowScreenView && _allowScreenControl;
 
   bool _autoVirtualDisplay = true;
 
@@ -484,15 +486,18 @@ class LinkHost extends ChangeNotifier {
     _allowScreenControl =
         _allowScreenView && json['allowScreenControl'] == true;
     _autoVirtualDisplay = json['autoVirtualDisplay'] != false;
-    screenHost.configure(
-      allowView: _allowScreenView,
-      allowControl: _allowScreenControl,
-      autoVirtualDisplay: _autoVirtualDisplay,
-    );
-    if (_allowScreenView) {
-      unawaited(screenHost.refreshPermissions());
+    // Retain saved preferences without enabling a missing native capability.
+    if (supportsScreen) {
+      screenHost.configure(
+        allowView: _allowScreenView,
+        allowControl: _allowScreenControl,
+        autoVirtualDisplay: _autoVirtualDisplay,
+      );
+      if (_allowScreenView) {
+        unawaited(screenHost.refreshPermissions());
+      }
+      unawaited(screenHost.reconcileVirtualDisplayOnStartup());
     }
-    unawaited(screenHost.reconcileVirtualDisplayOnStartup());
     _pinnedRelays = _relayList(json['pinnedRelays']);
     if (_pinnedRelays.isEmpty && json['pinnedRelay'] is String) {
       _pinnedRelays = _relayList([json['pinnedRelay']]);
@@ -558,7 +563,7 @@ class LinkHost extends ChangeNotifier {
     'enabled': _enabled,
     'discoverable': _discoverable,
     'allowScreenView': _allowScreenView,
-    'allowScreenControl': allowScreenControl,
+    'allowScreenControl': _allowScreenControl,
     'autoVirtualDisplay': _autoVirtualDisplay,
     'relayMode': _relayMode.name,
     if (_pinnedRelays.isNotEmpty) 'pinnedRelays': _pinnedRelays,
@@ -697,7 +702,7 @@ class LinkHost extends ChangeNotifier {
   }
 
   void setAllowScreenView(bool allowed) {
-    if (!_loaded || allowed == _allowScreenView) return;
+    if (!_loaded || !supportsScreen || allowed == _allowScreenView) return;
     _allowScreenView = allowed;
     if (!allowed) {
       _allowScreenControl = false;
@@ -714,7 +719,7 @@ class LinkHost extends ChangeNotifier {
   }
 
   void setAllowScreenControl(bool allowed) {
-    if (!_loaded) return;
+    if (!_loaded || !supportsScreen) return;
     final effective = _allowScreenView && allowed;
     if (effective == allowScreenControl) return;
     _allowScreenControl = effective;
@@ -1407,6 +1412,12 @@ class LinkHost extends ChangeNotifier {
     }
     connection.peer.onChannel = (method, params, channel) {
       if (method == LinkMethods.screenStream) {
+        if (!supportsScreen) {
+          throw const LinkRemoteException(
+            LinkErrors.unsupported,
+            'Remote screen is not supported',
+          );
+        }
         final currentPhone = _phones[phone.id] ?? phone;
         final deviceName = currentPhone.name.isNotEmpty
             ? currentPhone.name
@@ -1433,7 +1444,7 @@ class LinkHost extends ChangeNotifier {
         customizations: customizations,
         bots: bots,
         quota: quota,
-        screenHost: screenHost,
+        screenHost: supportsScreen ? screenHost : null,
         acks: acks,
       )..start());
     notifyListeners();

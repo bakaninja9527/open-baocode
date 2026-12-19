@@ -196,6 +196,11 @@ jobs:
           verify_app() {
             local framework="$1/Contents/Frameworks/App.framework"
             local resources="$1/Contents/Resources"
+            test ! -e "$1/Contents/Frameworks/bao_screen.framework"
+            if plutil -extract NSScreenCaptureUsageDescription raw "$1/Contents/Info.plist" >/dev/null 2>&1; then
+              echo "Unexpected mobile screen capture permission"
+              exit 1
+            fi
             local arch=arm64
             if [[ $(lipo -archs "$1/Contents/MacOS/Open-BaoCode") == x86_64 ]]; then arch=x64; fi
             python3 tool/verify_community_release.py --installed "$framework/Resources/flutter_assets" "$framework/App" "$GITHUB_SHA"
